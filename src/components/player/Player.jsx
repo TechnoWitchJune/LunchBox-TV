@@ -1,0 +1,622 @@
+// ── <Player>: the embed backend ───────────────────────────────────────────────
+// One player surface for movies and episodes (design §7.1). Previously the
+// <webview>, its overlays, source menu, PiP, fullscreen interception,
+// controller injection and progress polling were copy-pasted into both
+// MoviePage and TVPage.
+//
+// Mount it only while playing; unmounting stops playback. Page-specific
+// extras (TV autoplay overlay, AniSkip prompt) are passed as children and
+// rendered inside the player frame. Pages that need the guest directly can
+// pass their own `webviewRef`.
+//
+// Phase 4 adds a `direct` backend (our own <video> + hls.js) behind the
+// same props; this file is the `embed` one.
+
+import { useState, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  PLAYER_SOURCES,
+  sourceSupportsProgress,
+  sourceSkipsResetGuard,
+  sourceProgressViaFrames,
+  NEEDS_INTERCEPT,
+  CLEAN_USER_AGENT,
+  sourceUsesCleanUa,
+} from "../../utils/api";
+import { storage, STORAGE_KEYS } from "../../utils/storage";
+import {
+  GAMEPAD_PLAYER_SCRIPT,
+  GAMEPAD_EXIT_CHECK_JS,
+  GAMEPAD_EXIT_RESET_JS,
+  GAMEPAD_CLEANUP_JS,
+} from "../../utils/playerGamepadScript";
+import { setPlayerGamepadActive } from "../../utils/gamepadPlayerState";
+import {
+  SourceIcon,
+  ShieldBlockIcon,
+  PopOutIcon,
+  DownloadIcon,
+} from "../Icons";
+import HiAnimeLoader from "../HiAnimeLoader";
+import {
+  PROBE_VIDEO_JS,
+  seekToJs,
+  evaluateProgressSample,
+  initialProgressState,
+} from "./progress";
+
+const overlayStyle = (zIndex, background) => ({
+  position: "absolute",
+  inset: 0,
+  zIndex,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  background,
+  borderRadius: "inherit",
+});
+
+// Embeds take a moment to create their <video>; then sample every 5s.
+const PROGRESS_START_DELAY_MS = 3000;
+const PROGRESS_SAVE_INTERVAL_MS = 5000;
+
+function useGamepadEnabled() {
+  const read = () => storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false; // default on
+  const [enabled, setEnabled] = useState(read);
+  useEffect(() => {
+    const handler = () => setEnabled(read());
+    window.addEventListener("streambert:gamepad-settings-changed", handler);
+    return () =>
+      window.removeEventListener(
+        "streambert:gamepad-settings-changed",
+        handler,
+      );
+  }, []);
+  return enabled;
+}
+
+/**
+ * @param {object} props
+ * @param {ReturnType<import("./usePlayerStream").usePlayerStream>} props.stream
+ * @param {string|null} props.directUrl   embed URL for non-async sources
+ * @param {string} props.streamKey        changes when title/episode/source changes
+ * @param {{id, error, idLabel}} props.srcId  from useSourceId
+ * @param {string} props.title            pop-out window title
+ * @param {"movie"|"episode"} props.loaderWhat
+ * @param {string} props.resolveErrorTitle
+ * @param {Array}  props.sources          entries offered in the source menu
+ * @param {boolean} props.showDubToggle
+ * @param {number} props.blockedCount
+ * @param {() => void} props.onShowBlocked
+ * @param {object|null} props.download    existing download entry for this media
+ * @param {() => void} props.onDownload   open the download dialog
+ * @param {(id) => void} props.onGoToDownload
+ * @param {() => void} props.onExit       controller "leave player" (B)
+ * @param {string|null} props.progressKey
+ * @param {string} [props.progressResetKey]  re-arms the auto-mark guard
+ * @param {(key, pct) => void} props.onSaveProgress
+ * @param {(key) => void} props.onMarkWatched
+ * @param {number} props.watchedThreshold seconds before the end = watched
+ * @param {number} [props.tickMs]         sample interval (progress still saved every 5s)
+ * @param {(result) => void} [props.onSample]  every sample, before saving
+ * @param {({remaining, duration}) => void} [props.onProgressSaved]
+ * @param {React.RefObject} [props.webviewRef]
+ */
+export default function Player({
+  stream,
+  directUrl,
+  streamKey,
+  srcId,
+  title,
+  loaderWhat,
+  resolveErrorTitle,
+  sources = PLAYER_SOURCES,
+  showDubToggle,
+  blockedCount,
+  onShowBlocked,
+  download,
+  onDownload,
+  onGoToDownload,
+  onExit,
+  progressKey,
+  progressResetKey,
+  onSaveProgress,
+  onMarkWatched,
+  watchedThreshold,
+  tickMs = PROGRESS_SAVE_INTERVAL_MS,
+  onSample,
+  onProgressSaved,
+  webviewRef: externalWebviewRef,
+  children,
+}) {
+  const { t } = useTranslation();
+  const ownWebviewRef = useRef(null);
+  const webviewRef = externalWebviewRef ?? ownWebviewRef;
+  const sourceBtnRef = useRef(null);
+
+  const {
+    playerSource,
+    isAsync,
+    dubMode,
+    resolvedPlayerUrl,
+    resolvingUrl,
+    resolveError,
+    m3u8Url,
+  } = stream;
+  const supportsProgress = sourceSupportsProgress(playerSource);
+  const progressViaFrames = sourceProgressViaFrames(playerSource);
+  const cleanUa = sourceUsesCleanUa(playerSource);
+  const sourceLabel = PLAYER_SOURCES.find((s) => s.id === playerSource)?.label;
+
+  const [loading, setLoading] = useState(true);
+  const [showSourceMenu, setShowSourceMenu] = useState(false);
+  const [menuPos, setMenuPos] = useState(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  // pipOpen: the main webview shows about:blank, the pop-out has the stream
+  const [pipOpen, setPipOpen] = useState(false);
+  const pipWebContentsIdRef = useRef(null);
+
+  // Latest callbacks, read from intervals without restarting them
+  const cb = useRef({});
+  cb.current = {
+    onSaveProgress,
+    onMarkWatched,
+    onSample,
+    onProgressSaved,
+    onExit,
+  };
+
+  // ── Loading overlay: blank instantly on every title/source switch ──────
+  useEffect(() => {
+    setShowSourceMenu(false);
+    setLoading(true);
+  }, [streamKey]);
+
+  // A resolved IMDb/Kinopoisk id swaps in the real URL: show the loader again
+  useEffect(() => {
+    if (srcId.id) setLoading(true);
+  }, [srcId.id]);
+
+  useEffect(() => {
+    const wv = webviewRef.current;
+    if (!wv) return;
+    const done = () => setLoading(false);
+    wv.addEventListener("did-finish-load", done);
+    wv.addEventListener("did-fail-load", done);
+    return () => {
+      wv.removeEventListener("did-finish-load", done);
+      wv.removeEventListener("did-fail-load", done);
+    };
+    // playerSource: the webview is remounted when the UA mode changes
+  }, [playerSource, streamKey, webviewRef]);
+
+  // ── Teardown ───────────────────────────────────────────────────────────
+  // Removing the <webview> destroys its guest, which unloads the page. Don't
+  // navigate it to about:blank here: the element is already detaching, so the
+  // load is aborted (ERR_FAILED) and only produces a console error. The guest
+  // must NOT be destroyed manually either — see index.js.
+  useEffect(() => {
+    return () => window.electron?.playerStopped?.();
+  }, []);
+
+  // ── Source menu: close on scroll or click-outside ──────────────────────
+  useEffect(() => {
+    if (!showSourceMenu) return;
+    const close = () => setShowSourceMenu(false);
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    const handleClick = (e) => {
+      if (
+        sourceBtnRef.current?.contains(e.target) ||
+        e.target.closest?.(".source-dropdown")
+      )
+        return;
+      close();
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => {
+      window.removeEventListener("scroll", close, { capture: true });
+      document.removeEventListener("mousedown", handleClick);
+    };
+  }, [showSourceMenu]);
+
+  // ── Controller: inject the in-guest gamepad loop, poll for B = exit ────
+  const gamepadEnabled = useGamepadEnabled();
+  useEffect(() => {
+    setPlayerGamepadActive(gamepadEnabled);
+    return () => setPlayerGamepadActive(false);
+  }, [gamepadEnabled]);
+
+  useEffect(() => {
+    const wv = webviewRef.current;
+    if (!wv || !gamepadEnabled) return;
+    const inject = () => {
+      wv.executeJavaScript(GAMEPAD_PLAYER_SCRIPT).catch(() => {});
+    };
+    wv.addEventListener("dom-ready", inject);
+    try {
+      inject();
+    } catch {}
+    const exitPoll = setInterval(async () => {
+      try {
+        const requested = await wv.executeJavaScript(GAMEPAD_EXIT_CHECK_JS);
+        if (requested) {
+          wv.executeJavaScript(GAMEPAD_EXIT_RESET_JS).catch(() => {});
+          cb.current.onExit?.();
+        }
+      } catch {}
+    }, 250);
+    return () => {
+      wv.removeEventListener("dom-ready", inject);
+      clearInterval(exitPoll);
+      try {
+        wv.executeJavaScript(GAMEPAD_CLEANUP_JS);
+      } catch {}
+    };
+    // playerSource: the webview is remounted when the UA mode changes
+  }, [gamepadEnabled, playerSource, webviewRef]);
+
+  // ── Fullscreen: keep the native Fullscreen API from taking the whole app
+  // (vidsrc / 2embed). Other sources do fullscreen via CSS internally.
+  useEffect(() => {
+    if (!NEEDS_INTERCEPT.includes(playerSource)) return;
+    const enterH = window.electron?.onWebviewEnterFullscreen?.(() => {
+      // requestFullscreen() is rejected when Electron is already in
+      // fullscreen -> use a CSS overlay instead
+      setFullscreen(true);
+      document.documentElement.setAttribute("data-player-fullscreen", "1");
+    });
+    const leaveH = window.electron?.onWebviewLeaveFullscreen?.(() => {
+      setFullscreen(false);
+      document.documentElement.removeAttribute("data-player-fullscreen");
+      if (document.fullscreenElement) document.exitFullscreen?.();
+    });
+    return () => {
+      if (enterH) window.electron?.offWebviewEnterFullscreen?.(enterH);
+      if (leaveH) window.electron?.offWebviewLeaveFullscreen?.(leaveH);
+      document.documentElement.removeAttribute("data-player-fullscreen");
+    };
+  }, [playerSource]);
+
+  // ── Pop-out: only one stream active at a time ──────────────────────────
+  useEffect(() => {
+    const openH = window.electron?.onPipOpened?.(async () => {
+      setPipOpen(true);
+      pipWebContentsIdRef.current =
+        (await window.electron.getPipWebContentsId?.()) ?? null;
+    });
+    const closeH = window.electron?.onPipClosed?.(() => {
+      pipWebContentsIdRef.current = null;
+      setPipOpen(false);
+    });
+    return () => {
+      if (openH) window.electron?.offPipOpened?.(openH);
+      if (closeH) window.electron?.offPipClosed?.(closeH);
+    };
+  }, []);
+
+  // ── Progress ───────────────────────────────────────────────────────────
+  const progressState = useRef(initialProgressState());
+  useEffect(() => {
+    progressState.current = initialProgressState();
+  }, [progressKey, progressResetKey]);
+
+  useEffect(() => {
+    if (!progressKey || !supportsProgress) return;
+    const skipResetGuard = sourceSkipsResetGuard(playerSource);
+    const savesEvery = Math.max(
+      1,
+      Math.round(PROGRESS_SAVE_INTERVAL_MS / tickMs),
+    );
+    let tickCount = 0;
+    let interval = null;
+
+    const probe = async (wv) => {
+      // While popped out, the main webview is about:blank: ask the pop-out.
+      if (
+        pipWebContentsIdRef.current != null &&
+        window.electron?.queryVideoProgress
+      )
+        return window.electron.queryVideoProgress(pipWebContentsIdRef.current);
+      // Video in a nested cross-origin iframe: main process walks the frames.
+      if (progressViaFrames && window.electron?.queryVideoProgress)
+        return window.electron.queryVideoProgress(wv.getWebContentsId());
+      return wv.executeJavaScript(PROBE_VIDEO_JS);
+    };
+
+    const timer = setTimeout(() => {
+      interval = setInterval(async () => {
+        try {
+          const wv = webviewRef.current;
+          if (!wv) return;
+          const result = await probe(wv);
+          await cb.current.onSample?.(result);
+
+          tickCount++;
+          if (tickCount % savesEvery !== 0) return;
+
+          const r = evaluateProgressSample(result, progressState.current, {
+            now: Date.now(),
+            skipResetGuard,
+            watchedThreshold,
+          });
+          if (r.kind === "seekBack") {
+            try {
+              await wv.executeJavaScript(seekToJs(r.seekTo));
+            } catch {}
+            return;
+          }
+          if (r.kind !== "save") return;
+          cb.current.onSaveProgress(progressKey, r.pct);
+          // Seconds too, so Downloads can show the resume position
+          storage.set("dlTime_" + progressKey, r.seconds);
+          if (r.markWatched) cb.current.onMarkWatched?.(progressKey);
+          cb.current.onProgressSaved?.({
+            remaining: r.remaining,
+            duration: result.duration,
+          });
+        } catch {}
+      }, tickMs);
+    }, PROGRESS_START_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [
+    progressKey,
+    supportsProgress,
+    playerSource,
+    progressViaFrames,
+    watchedThreshold,
+    tickMs,
+    webviewRef,
+  ]);
+
+  // ── Render ─────────────────────────────────────────────────────────────
+  const activeUrl = isAsync ? resolvedPlayerUrl : directUrl;
+  const awaitingUrl = isAsync && !resolvedPlayerUrl;
+
+  return (
+    <div
+      className={`player-wrap${fullscreen ? " player-wrap--fullscreen" : ""}`}
+    >
+      {/* Source-loading overlay, shown instantly on every switch */}
+      {loading && !resolveError && (
+        <div style={{ ...overlayStyle(10, "rgba(0,0,0,0.92)"), gap: 14 }}>
+          {isAsync ? (
+            <HiAnimeLoader
+              what={loaderWhat}
+              playerStarting={!resolvingUrl && !!resolvedPlayerUrl}
+            />
+          ) : (
+            <>
+              <div className="spinner" />
+              <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                {t("player.loadingSource", {
+                  source: sourceLabel ?? t("player.sourceFallback"),
+                })}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Async source lookup failed */}
+      {isAsync && resolveError && !resolvingUrl && (
+        <div style={{ ...overlayStyle(10, "rgba(0,0,0,0.85)"), gap: 10 }}>
+          <span style={{ fontSize: 28 }}>⚠️</span>
+          <span style={{ fontSize: 14, color: "var(--text2)" }}>
+            {resolveErrorTitle}
+          </span>
+          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+            {resolveError}
+          </span>
+          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+            {t("player.tryDifferentSourceOrDub")}
+          </span>
+        </div>
+      )}
+
+      {/* ID conversion failed (sources that need an IMDb / Kinopoisk ID) */}
+      {srcId.error && (
+        <div style={{ ...overlayStyle(11, "rgba(0,0,0,0.85)"), gap: 10 }}>
+          <span style={{ fontSize: 28 }}>⚠️</span>
+          <span style={{ fontSize: 14, color: "var(--text2)" }}>
+            {t("player.couldNotResolveId", { idLabel: srcId.idLabel })}
+          </span>
+          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+            {t("player.idErrorTryDifferent", { error: srcId.error })}
+          </span>
+        </div>
+      )}
+
+      {/* Pop-out active: the pop-out window has the stream */}
+      {pipOpen && (
+        <div style={{ ...overlayStyle(20, "rgba(0,0,0,0.92)"), gap: 16 }}>
+          <PopOutIcon size={36} />
+          <span
+            style={{ fontSize: 15, color: "var(--text1)", fontWeight: 600 }}
+          >
+            {t("player.playingInPopout")}
+          </span>
+          <span
+            style={{
+              fontSize: 12,
+              color: "var(--text2)",
+              textAlign: "center",
+              maxWidth: 260,
+            }}
+          >
+            {t("player.popoutReloadHint")}
+          </span>
+          <button
+            className="player-overlay-btn"
+            onClick={() => window.electron?.closePipWindow?.()}
+            style={{ marginTop: 4 }}
+          >
+            {t("player.closePopoutReturn")}
+          </button>
+        </div>
+      )}
+
+      <webview
+        ref={webviewRef}
+        // A fresh guest per UA mode: loadURL's userAgent override sticks
+        // to the WebContents, so it can't be unset on a reused webview.
+        key={cleanUa ? "ua-clean" : "ua-default"}
+        useragent={cleanUa ? CLEAN_USER_AGENT : undefined}
+        src={pipOpen ? "about:blank" : activeUrl || "about:blank"}
+        partition="persist:player"
+        allowpopups="false"
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          border: "none",
+          outline: "none",
+          boxShadow: "none",
+          background: "black",
+          visibility: loading || awaitingUrl ? "hidden" : "visible",
+        }}
+        tabIndex={-1}
+      />
+
+      {/* Left-side overlay button group */}
+      <div className="player-overlay-group">
+        <button
+          ref={sourceBtnRef}
+          className="player-overlay-btn"
+          onClick={() => {
+            const rect = sourceBtnRef.current?.getBoundingClientRect();
+            if (rect) setMenuPos({ top: rect.bottom + 6, left: rect.left });
+            setShowSourceMenu((v) => !v);
+          }}
+          title={t("player.changeSource")}
+        >
+          <SourceIcon />
+          {sourceLabel ?? t("player.source")}
+        </button>
+        {showDubToggle && (
+          <button
+            className="player-overlay-btn"
+            onClick={stream.toggleDub}
+            title={t("player.toggleSubDub")}
+          >
+            {dubMode === "sub" ? t("player.sub") : t("player.dub")}
+          </button>
+        )}
+        <button
+          className="player-overlay-btn"
+          onClick={() => {
+            setShowSourceMenu(false);
+            onShowBlocked();
+          }}
+          title={t("player.blockedAdsTrackers")}
+        >
+          <ShieldBlockIcon />
+          {blockedCount > 0 && (
+            <span className="player-blocked-badge">{blockedCount}</span>
+          )}
+        </button>
+        <button
+          className="player-overlay-btn"
+          onClick={() => {
+            if (pipOpen) {
+              window.electron?.closePipWindow?.();
+              return;
+            }
+            if (!activeUrl) return;
+            window.electron?.openPipWindow?.(
+              activeUrl,
+              title,
+              cleanUa ? CLEAN_USER_AGENT : null,
+            );
+          }}
+          title={pipOpen ? t("player.closePopout") : t("player.popOutPlayer")}
+          disabled={!pipOpen && (loading || awaitingUrl)}
+          style={pipOpen ? { color: "var(--red)" } : undefined}
+        >
+          <PopOutIcon />
+        </button>
+      </div>
+
+      {showSourceMenu && menuPos && (
+        <div
+          className="source-dropdown source-dropdown--fixed"
+          style={{ top: menuPos.top, left: menuPos.left }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {sources.map((src) => (
+            <button
+              key={src.id}
+              className={
+                "source-dropdown__item" +
+                (playerSource === src.id
+                  ? " source-dropdown__item--active"
+                  : "")
+              }
+              onClick={() => {
+                setShowSourceMenu(false);
+                stream.selectSource(src.id);
+              }}
+            >
+              <span>{src.label}</span>
+              {src.tag && (
+                <span className="source-dropdown__tag">{src.tag}</span>
+              )}
+              {src.note && (
+                <span className="source-dropdown__note">{src.note}</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <button
+        className="player-overlay-btn"
+        onClick={() => {
+          if (download) {
+            onGoToDownload?.(download.id);
+          } else {
+            setShowSourceMenu(false);
+            onDownload();
+          }
+        }}
+        title={
+          download
+            ? download.status === "downloading"
+              ? t("player.downloadingViewInDownloads")
+              : t("player.alreadyDownloadedViewInDownloads")
+            : t("player.download")
+        }
+      >
+        {download ? (
+          <span
+            className="player-downloaded-icon"
+            style={{
+              color:
+                download.status === "downloading" ? "var(--red)" : "#4caf50",
+            }}
+          >
+            {download.status === "downloading" ? "↓" : "✓"}
+          </span>
+        ) : (
+          <DownloadIcon />
+        )}
+        {!download && m3u8Url && <span className="player-overlay-dot" />}
+        {!supportsProgress && (
+          <span
+            className="player-no-progress-hint"
+            title={t("player.noTrackingTitle")}
+          >
+            {t("player.noTracking")}
+          </span>
+        )}
+      </button>
+
+      {children}
+    </div>
+  );
+}

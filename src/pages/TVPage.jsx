@@ -1,12 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useMemo,
-  useCallback,
-  memo,
-} from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import i18n from "../i18n";
 import {
@@ -19,10 +11,6 @@ import {
   imgUrl,
   PLAYER_SOURCES,
   getSourceUrl,
-  sourceSupportsProgress,
-  sourceSkipsResetGuard,
-  sourceProgressViaFrames,
-  sourceIsAsync,
   sourceSupportsAnime,
   sourceIsAnimeCapable,
   sourceIsMovieOnly,
@@ -34,10 +22,6 @@ import {
   isAnimeContent,
   ANIME_DEFAULT_SOURCE,
   NON_ANIME_DEFAULT_SOURCE,
-  NEEDS_INTERCEPT,
-  CLEAN_USER_AGENT,
-  sourceUsesCleanUa,
-  getNextNonAsyncSource,
 } from "../utils/api";
 import {
   BookmarkIcon,
@@ -46,27 +30,17 @@ import {
   StarIcon,
   PlayIcon,
   TVIcon,
-  DownloadIcon,
   WatchedIcon,
   TrailerIcon,
   RatingShieldIcon,
   RatingLockIcon,
-  SourceIcon,
-  ShieldBlockIcon,
-  PopOutIcon,
   CastIcon,
 } from "../components/Icons";
 import DownloadModal from "../components/DownloadModal";
 import TrailerModal from "../components/TrailerModal";
 import BlockedStatsModal from "../components/BlockedStatsModal";
 import { useBlockedStats } from "../utils/useBlockedStats";
-import {
-  storage,
-  STORAGE_KEYS,
-  getFailoverSource,
-  setFailoverSource,
-  clearFailoverSource,
-} from "../utils/storage";
+import { storage, STORAGE_KEYS } from "../utils/storage";
 import { useAutoplay } from "../utils/useAutoplay";
 import { fetchAniSkipTimings } from "../utils/aniSkip";
 import {
@@ -77,15 +51,10 @@ import {
 } from "../utils/ageRating";
 import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
-import {
-  GAMEPAD_PLAYER_SCRIPT,
-  GAMEPAD_EXIT_CHECK_JS,
-  GAMEPAD_EXIT_RESET_JS,
-  GAMEPAD_CLEANUP_JS,
-} from "../utils/playerGamepadScript";
 import { useSourceId } from "../utils/useSourceId";
-import { setPlayerGamepadActive } from "../utils/gamepadPlayerState";
-import HiAnimeLoader from "../components/HiAnimeLoader";
+import Player from "../components/player/Player";
+import { usePlayerStream } from "../components/player/usePlayerStream";
+import { seekToJs } from "../components/player/progress";
 
 // ── Partial-circle progress icon (cached per pct tier) ───────────────────────
 // Uses a single SVG arc. Three instances (25/50/75)
@@ -378,6 +347,9 @@ const INJECT_SKIP_CONTROLS = `
 })();
 `;
 
+// Sources offered in the TV player (movie-only ones can't play series)
+const TV_SOURCES = PLAYER_SOURCES.filter((src) => !src.movieOnly);
+
 // ── Release-date helpers ─────────────────────────────────────────────────────
 // Parses "YYYY-MM-DD" as LOCAL midnight (new Date("YYYY-MM-DD") would be UTC
 // midnight and shift the release day depending on the user's timezone).
@@ -446,70 +418,56 @@ export default function TVPage({
   const [showTrailer, setShowTrailer] = useState(false);
   const [showCast, setShowCast] = useState(false);
   const credits = useCredits("tv", item.id, apiKey);
-  const [m3u8Url, setM3u8Url] = useState(null);
-  const [interceptedSubs, setInterceptedSubs] = useState([]);
-  const [playerSource, setPlayerSource] = useState(
-    () => storage.get("playerSource") || NON_ANIME_DEFAULT_SOURCE,
-  );
   // Accent colour + subtitle lang come from App-level state (via props),
   // so they are always fresh after Settings save without any extra storage reads.
   const playerAccentColor = playerSettings?.accentColor ?? null;
   const playerSubLang = playerSettings?.subtitleLang ?? null;
-  const [showSourceMenu, setShowSourceMenu] = useState(false);
-  // Derived from playerSource, computed once per render instead of 5-6× inline
-  const isAsync = useMemo(() => sourceIsAsync(playerSource), [playerSource]);
-  const supportsProgress = useMemo(
-    () => sourceSupportsProgress(playerSource),
-    [playerSource],
-  );
-  const progressViaFrames = useMemo(
-    () => sourceProgressViaFrames(playerSource),
-    [playerSource],
-  );
-  const [dubMode, setDubMode] = useState(
-    () => storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub",
-  );
-  // async URL resolution
-  const [resolvedPlayerUrl, setResolvedPlayerUrl] = useState(null);
-  const [resolvingUrl, setResolvingUrl] = useState(false);
-  const [resolveError, setResolveError] = useState(null);
-  // Refs mirror the above so the resolve-effect can guard without stale closures
-  const resolvingUrlRef = useRef(false);
-  const resolvedPlayerUrlRef = useRef(null);
   const [anilistData, setAnilistData] = useState(null);
   const [anilistSeasons, setAnilistSeasons] = useState(null); // [{seasonNum, title, episodes, year}]
   const [anilistLoading, setAnilistLoading] = useState(false);
   const [episodeGroupData, setEpisodeGroupData] = useState(null); // Raw TMDB episode group response
   const [episodeGroupMap, setEpisodeGroupMap] = useState(null); // Map built from TMDB episode group
-  // Webview loading overlay
-  const [webviewLoading, setWebviewLoading] = useState(false);
+
+  // Source, sub/dub, async resolution and captured stream URLs
+  const playEpNum = selectedEp?.episode_number;
+  const stream = usePlayerStream({
+    playing,
+    resetKey: `${item.id}|${selectedSeason}|${playEpNum}`,
+    resolve: selectedEp
+      ? {
+          failoverBase: `tv_${item.id}_s${selectedSeason}_e${playEpNum}`,
+          title: (details || item).name || (details || item).title,
+          seasonNumber: selectedSeason,
+          episodeNumber: playEpNum,
+          progressKey: `tv_${item.id}_s${selectedSeason}e${playEpNum}`,
+          errors: {
+            localPlayerFailed: t("tv.errors.localPlayerFailed"),
+            notFound: t("tv.errors.episodeNotFound"),
+            generic: t("tv.errors.generic"),
+          },
+        }
+      : null,
+  });
+  const {
+    playerSource,
+    setPlayerSource,
+    dubMode,
+    isAsync,
+    m3u8Url,
+    interceptedSubs,
+    resetStream,
+  } = stream;
 
   // ID the selected source expects (TMDB id, or converted IMDb id)
   const srcId = useSourceId(playerSource, "tv", item.id, apiKey);
-  // Re-show the loading overlay once a resolved IMDb id swaps in the real URL
-  useEffect(() => {
-    if (srcId.id && playing) setWebviewLoading(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [srcId.id]);
-  const [playerFullscreen, setPlayerFullscreen] = useState(false);
-  const [pipOpen, setPipOpen] = useState(false);
-  const pipUrlRef = useRef(null);
-  const pipWebContentsIdRef = useRef(null); // cached WebContents ID of the pop-out window
-  const [menuPos, setMenuPos] = useState(null);
   // AniSkip
   const [skipTimings, setSkipTimings] = useState(null); // { intro?, outro? }
   const [skipPrompt, setSkipPrompt] = useState(null); // "intro" | "outro" | null
   const [introSkipMode] = useState(
     () => storage.get(STORAGE_KEYS.INTRO_SKIP_MODE) || "off",
   );
-  const sourceRef = useRef(null);
-  const playerWrapRef = useRef(null);
+  // The guest <webview> rendered by <Player>, for AniSkip / skip controls
   const webviewRef = useRef(null);
-  // Always-current refs for interval callbacks, avoids stale closures without restarting the interval
-  const saveProgressRef = useRef(saveProgress);
-  saveProgressRef.current = saveProgress;
-  const onMarkWatchedRef = useRef(onMarkWatched);
-  onMarkWatchedRef.current = onMarkWatched;
   const watchedRef = useRef(watched);
   watchedRef.current = watched;
 
@@ -702,25 +660,6 @@ export default function TVPage({
     };
   }, [item.id, selectedSeason, apiKey, anilistSeasons]);
 
-  // Reset m3u8 URL, subtitle URL and source menu whenever the series, episode, or source changes
-  useEffect(() => {
-    setM3u8Url(null);
-    setInterceptedSubs([]);
-    setShowSourceMenu(false);
-    resolvedPlayerUrlRef.current = null;
-    setResolvedPlayerUrl(null);
-    resolvingUrlRef.current = false;
-    setResolvingUrl(false);
-    setResolveError(null);
-    setWebviewLoading(true); // instantly blank the player on every source/episode switch
-  }, [
-    item.id,
-    selectedEp?.episode_number,
-    selectedSeason,
-    playerSource,
-    dubMode,
-  ]);
-
   // Fetch AniList metadata + auto-set anime source
   useEffect(() => {
     let mounted = true;
@@ -771,142 +710,6 @@ export default function TVPage({
       setPlayerSource(NON_ANIME_DEFAULT_SOURCE);
     }
   }, [playerSource]);
-
-  // Resolve HiAnime episode URL via main-process IPC (scraping, no CORS)
-  useEffect(() => {
-    if (!playing || !selectedEp) return;
-    const epNum = selectedEp.episode_number;
-    const epKey = `tv_${item.id}_s${selectedSeason}_e${epNum}_${dubMode}`;
-
-    // Auto-failover: if a previous attempt taught us HiAnime doesn't have
-    // this episode, skip straight to the cached fallback source.
-    if (isAsync) {
-      const cached = getFailoverSource(epKey);
-      if (cached && cached !== playerSource) {
-        setM3u8Url(null);
-        setInterceptedSubs([]);
-        resolvedPlayerUrlRef.current = null;
-        setResolvedPlayerUrl(null);
-        resolvingUrlRef.current = false;
-        setResolvingUrl(false);
-        setResolveError(null);
-        setPlayerSource(cached);
-        return;
-      }
-    }
-
-    if (!isAsync) return;
-    // Use refs as guards
-    if (resolvedPlayerUrlRef.current || resolvingUrlRef.current) return;
-    resolvingUrlRef.current = true;
-    setResolvingUrl(true);
-    setResolveError(null);
-    const progressKey = `tv_${item.id}_s${selectedSeason}e${epNum}`;
-    const startTime = storage.get("dlTime_" + progressKey) || 0;
-    let mounted = true;
-    window.electron
-      .resolveHiAnime({
-        title,
-        seasonNumber: selectedSeason,
-        episodeNumber: epNum,
-        translationType: dubMode,
-      })
-      .then((res) => {
-        if (!mounted) return;
-        if (res?.ok && res.url) {
-          clearFailoverSource(epKey);
-          if (res.isDirectMp4 !== undefined) {
-            window.electron
-              .setPlayerVideo({
-                url: res.url,
-                referer: res.referer || "https://hianime.at/",
-                subtitle: res.subtitle || null,
-                startTime,
-              })
-              .then((r) => {
-                if (!mounted) return;
-                resolvedPlayerUrlRef.current = r.playerUrl;
-                setResolvedPlayerUrl(r.playerUrl);
-                // Also expose raw url so download button can use it
-                setM3u8Url(res.url);
-              })
-              .catch(() => {
-                if (mounted) setResolveError(t("tv.errors.localPlayerFailed"));
-              });
-          } else {
-            resolvedPlayerUrlRef.current = res.url;
-            setResolvedPlayerUrl(res.url);
-          }
-        } else {
-          // HiAnime doesn't have this episode → switch to the next source
-          // automatically and remember the choice for next time.
-          const next = getNextNonAsyncSource(playerSource);
-          if (next) {
-            setFailoverSource(epKey, next);
-            setM3u8Url(null);
-            setInterceptedSubs([]);
-            resolvedPlayerUrlRef.current = null;
-            setResolvedPlayerUrl(null);
-            setResolveError(null);
-            setPlayerSource(next);
-          } else {
-            setResolveError(res?.error || t("tv.errors.episodeNotFound"));
-          }
-        }
-      })
-      .catch((e) => {
-        if (mounted) setResolveError(e.message || t("tv.errors.generic"));
-      })
-      .finally(() => {
-        if (mounted) {
-          resolvingUrlRef.current = false;
-          setResolvingUrl(false);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [playing, selectedEp, playerSource, selectedSeason, dubMode]);
-
-  useEffect(() => {
-    if (!window.electron) return;
-    const handler = window.electron.onM3u8Found((url) => {
-      setM3u8Url((prev) => (prev !== url ? url : prev));
-    });
-    return () => window.electron.offM3u8Found(handler);
-  }, []);
-
-  // Close source dropdown on scroll or click-outside
-  useEffect(() => {
-    if (!showSourceMenu) return;
-    const close = () => setShowSourceMenu(false);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    const handleClick = (e) => {
-      if (
-        sourceRef.current?.contains(e.target) ||
-        e.target.closest(".source-dropdown")
-      )
-        return;
-      close();
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => {
-      window.removeEventListener("scroll", close, { capture: true });
-      document.removeEventListener("mousedown", handleClick);
-    };
-  }, [showSourceMenu]);
-
-  useEffect(() => {
-    if (!window.electron) return;
-    const handler = window.electron.onSubtitleFound(({ url, lang }) => {
-      if (!url || !url.toLowerCase().includes(".vtt")) return;
-      setInterceptedSubs((prev) => {
-        const filtered = prev.filter((s) => s.lang !== lang);
-        return [...filtered, { url, lang: lang || "unknown" }];
-      });
-    });
-    return () => window.electron.offSubtitleFound(handler);
-  }, []);
 
   const d = details || item;
   const title = d.name || d.title;
@@ -1243,41 +1046,12 @@ export default function TVPage({
     resetAutoplayRef.current?.();
   }, [currentProgressKey]);
 
-  // Show loader instantly when playback starts
-  useEffect(() => {
-    if (playing) setWebviewLoading(true);
-  }, [playing]);
-
-  // ── Webview memory cleanup ────────────────────────────────────────────────
-  // useLayoutEffect fires synchronously BEFORE React mutates the DOM, so the
-  // webview is still attached when we navigate it to about:blank.
-  // This lets Chromium unload the streaming page.
-  useLayoutEffect(() => {
-    if (playing) return; // only act when playing stops
-    const wv = webviewRef.current;
-    if (wv) {
-      try {
-        wv.src = "about:blank";
-      } catch {}
-    }
-  }, [playing]);
-
-  // On unmount: signal main process to destroy the player WebContents and flush session cahce
-  useEffect(() => {
-    return () => {
-      window.electron?.playerStopped?.();
-    };
-  }, []);
-
-  // Attach webview load events so we know when the new source has painted.
-  // Also poll for video duration so AniSkip markers appear without waiting for the 5s progress tick.
+  // Poll for video duration so AniSkip markers appear without waiting for the
+  // 5s progress tick. (Load events / loading overlay live in <Player>.)
   useEffect(() => {
     if (!playing) return;
     const wv = webviewRef.current;
     if (!wv) return;
-    const done = () => setWebviewLoading(false);
-    wv.addEventListener("did-finish-load", done);
-    wv.addEventListener("did-fail-load", done);
 
     // Poll up to 30s for video duration (metadata may load after buffering starts).
     // Only needed for AniSkip markers on async (anime) sources.
@@ -1302,11 +1076,7 @@ export default function TVPage({
           } catch {}
         }, 1000);
 
-    return () => {
-      wv.removeEventListener("did-finish-load", done);
-      wv.removeEventListener("did-fail-load", done);
-      clearInterval(pollDuration);
-    };
+    return () => clearInterval(pollDuration);
   }, [playing, playerSource, isAsync, item.id, selectedEp?.episode_number]);
 
   // ── AniSkip: fetch timings when episode changes ───────────────────────────
@@ -1365,189 +1135,53 @@ export default function TVPage({
     return () => wv.removeEventListener("before-input-event", handler);
   }, [skipPrompt, handleManualSkip]);
 
-  // Unified progress/skip timing tick for HiAnime and other sources.
-  // Skip detection runs every tick, progress is saved every 5th tick (5s).
+  // ── AniSkip + autoplay hooks into <Player>'s progress loop ───────────────
+  // AniSkip samples every second while active; progress is still saved
+  // every 5s by the player.
+  const aniSkipActive =
+    introSkipMode !== "off" && playing && !!skipTimings && isAsync;
   useEffect(() => {
-    const aniSkipActive =
-      introSkipMode !== "off" && playing && !!skipTimings && isAsync;
-
     if (!aniSkipActive) setSkipPrompt(null);
-    if (!playing || !currentProgressKey) return;
+    return () => setSkipPrompt(null);
+  }, [aniSkipActive, currentProgressKey]);
 
-    const TICK = aniSkipActive ? 1000 : 5000;
-    let tickCount = 0;
-    let interval = null;
+  const handleSample = useCallback(
+    async (result) => {
+      if (!aniSkipActive || result?.currentTime == null) return;
+      const ct = result.currentTime;
+      const { intro, outro } = skipTimings;
+      const inIntro = intro && ct >= intro.startTime && ct < intro.endTime - 1;
+      const inOutro = outro && ct >= outro.startTime && ct < outro.endTime - 1;
+      const activeSegment = inIntro ? "intro" : inOutro ? "outro" : null;
+      if (!activeSegment) {
+        setSkipPrompt(null);
+      } else if (introSkipMode === "auto") {
+        setSkipPrompt(null);
+        const endTime = Number(skipTimings[activeSegment].endTime);
+        if (Number.isFinite(endTime)) {
+          try {
+            await webviewRef.current?.executeJavaScript(seekToJs(endTime));
+          } catch {}
+        }
+      } else {
+        setSkipPrompt(activeSegment);
+      }
+    },
+    [aniSkipActive, skipTimings, introSkipMode],
+  );
 
-    const timer = setTimeout(() => {
-      interval = setInterval(async () => {
-        try {
-          const wv = webviewRef.current;
-          if (!wv) return;
-
-          let result;
-          // When the pop-out window is open the main webview shows about:blank
-          // -> query the pip window's webContents directly.
-          if (
-            pipWebContentsIdRef.current != null &&
-            window.electron?.queryVideoProgress
-          ) {
-            result = await window.electron.queryVideoProgress(
-              pipWebContentsIdRef.current,
-            );
-          } else if (progressViaFrames && window.electron?.queryVideoProgress) {
-            result = await window.electron.queryVideoProgress(
-              wv.getWebContentsId(),
-            );
-          } else {
-            result = await wv.executeJavaScript(`
-              (() => {
-                const v = document.querySelector('video')
-                if (!v || !v.duration || v.duration === Infinity || v.paused) return null
-                // Re-attach seek tracker if video element was recreated (e.g. quality change)
-                if (!v._seekTracked) {
-                  v._seekTracked = true
-                  v.addEventListener('seeked', () => {
-                    v._lastUserSeek = Date.now()
-                    v._lastUserSeekTo = v.currentTime
-                  })
-                }
-                return {
-                  currentTime: v.currentTime,
-                  duration: v.duration,
-                  recentUserSeek: v._lastUserSeek ? (Date.now() - v._lastUserSeek < 6000) : false,
-                  lastUserSeekTo: v._lastUserSeekTo ?? null,
-                }
-              })()
-            `);
-          }
-
-          // ── AniSkip logic: runs every tick (only when aniSkipActive) ────
-          if (aniSkipActive && result?.currentTime != null) {
-            const ct = result.currentTime;
-            const { intro, outro } = skipTimings;
-            const inIntro =
-              intro && ct >= intro.startTime && ct < intro.endTime - 1;
-            const inOutro =
-              outro && ct >= outro.startTime && ct < outro.endTime - 1;
-            const activeSegment = inIntro ? "intro" : inOutro ? "outro" : null;
-            if (!activeSegment) {
-              setSkipPrompt(null);
-            } else if (introSkipMode === "auto") {
-              setSkipPrompt(null);
-              const endTime = Number(skipTimings[activeSegment].endTime);
-              if (Number.isFinite(endTime)) {
-                try {
-                  await wv.executeJavaScript(
-                    `(() => { const v = document.querySelector('video'); if (v) v.currentTime = ${endTime}; })()`,
-                  );
-                } catch {}
-              }
-            } else {
-              setSkipPrompt(activeSegment);
-            }
-          }
-
-          // ── Progress logic: every 5s regardless of tick rate ────────────
-          tickCount++;
-          if (aniSkipActive && tickCount % 5 !== 0) return;
-
-          if (result && result.duration > 0) {
-            durationRef.current = result.duration;
-            const ct = result.currentTime;
-
-            // ── Resolution-change reset detection ──────────────────────────
-            // Videasy resets to 0 on quality change. We only seek back if:
-            // - ct is near zero (≤5s)
-            // - we were well into the video (>30s)
-            // - the user did NOT manually seek in the last 6s
-            const now = Date.now();
-            if (
-              !sourceSkipsResetGuard(playerSource) &&
-              lastKnownTimeRef.current > 30 &&
-              ct <= 5 &&
-              !result.recentUserSeek
-            ) {
-              if (now > seekBackCooldownRef.current) {
-                // First reset: seek back and start cooldown
-                const seekTo = lastKnownTimeRef.current;
-                seekBackCooldownRef.current = now + 8000;
-                try {
-                  await wv.executeJavaScript(`
-                    (() => {
-                      const v = document.querySelector('video')
-                      if (v) v.currentTime = ${seekTo}
-                    })()
-                  `);
-                } catch {}
-              }
-              // In both cases (first reset or cooldown): skip progress save with wrong position
-              return;
-            }
-
-            // If user seeked, update ref to their chosen position immediately
-            if (result.recentUserSeek && result.lastUserSeekTo !== null) {
-              lastKnownTimeRef.current = result.lastUserSeekTo;
-            } else {
-              lastKnownTimeRef.current = ct;
-            }
-            const p = Math.floor((ct / result.duration) * 100);
-            saveProgressRef.current(currentProgressKey, Math.min(p, 100));
-            // Also persist actual seconds so DownloadsPage can show resume position
-            storage.set("dlTime_" + currentProgressKey, Math.floor(ct));
-
-            // Auto-mark watched when remaining time ≤ threshold
-            const remaining = result.duration - ct;
-            if (
-              !autoMarkedRef.current &&
-              remaining <= watchedThreshold &&
-              remaining >= 0
-            ) {
-              autoMarkedRef.current = true;
-              onMarkWatchedRef.current?.(currentProgressKey);
-            }
-
-            // Autoplay trigger
-            if (
-              remaining <= watchedThreshold &&
-              !localCountdownStartedRef.current
-            ) {
-              localCountdownStartedRef.current = true;
-              setCountdownStartedRef.current?.(true);
-              triggerAutoplayRef.current?.();
-            }
-          }
-        } catch {}
-      }, TICK);
-    }, 3000);
-
-    return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
-      setSkipPrompt(null);
-    };
-  }, [
-    playing,
-    skipTimings,
-    playerSource,
-    introSkipMode,
-    currentProgressKey,
-    watchedThreshold,
-    progressViaFrames,
-  ]);
-
-  // Skip backward/forward by N seconds via webview JS injection
-  const seekBy = useCallback(async (seconds) => {
-    try {
-      const wv = webviewRef.current;
-      if (!wv) return;
-      await wv.executeJavaScript(`
-        (() => {
-          const v = document.querySelector('video');
-          if (v) v.currentTime = Math.max(0, Math.min(v.duration || 0, v.currentTime + ${seconds}));
-        })()
-      `);
-    } catch {}
-  }, []);
+  const handleProgressSaved = useCallback(
+    ({ remaining, duration }) => {
+      durationRef.current = duration;
+      // Autoplay-next countdown
+      if (remaining <= watchedThreshold && !localCountdownStartedRef.current) {
+        localCountdownStartedRef.current = true;
+        setCountdownStartedRef.current?.(true);
+        triggerAutoplayRef.current?.();
+      }
+    },
+    [watchedThreshold],
+  );
 
   useEffect(() => {
     const wv = webviewRef.current;
@@ -1577,72 +1211,9 @@ export default function TVPage({
     };
   }, [playing, playerSource]);
 
-  // ── Controller support: play/pause, seek, volume, fullscreen ─────────────
-  // Runs for any source (not just async ones) since it only needs a <video>
-  // element inside the webview. Also lets the app-wide gamepad navigation
-  // (App.jsx) know to stand down while a video is actually playing.
-  // Only active while the "controller support" setting is on.
-  const [gamepadEnabled, setGamepadEnabled] = useState(
-    () => storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false, // default on
-  );
-  useEffect(() => {
-    const handler = () =>
-      setGamepadEnabled(storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false);
-    window.addEventListener("streambert:gamepad-settings-changed", handler);
-    return () =>
-      window.removeEventListener(
-        "streambert:gamepad-settings-changed",
-        handler,
-      );
-  }, []);
-
-  useEffect(() => {
-    setPlayerGamepadActive(gamepadEnabled && playing);
-    return () => setPlayerGamepadActive(false);
-  }, [playing, gamepadEnabled]);
-
-  useEffect(() => {
-    const wv = webviewRef.current;
-    if (!wv || !playing || !gamepadEnabled) return;
-
-    const inject = () => {
-      wv.executeJavaScript(GAMEPAD_PLAYER_SCRIPT).catch(() => {});
-    };
-    wv.addEventListener("dom-ready", inject);
-    try {
-      inject();
-    } catch {}
-
-    // Poll for a B-button "leave the player" request from the guest script.
-    const exitPoll = setInterval(async () => {
-      try {
-        const requested = await wv.executeJavaScript(GAMEPAD_EXIT_CHECK_JS);
-        if (requested) {
-          wv.executeJavaScript(GAMEPAD_EXIT_RESET_JS).catch(() => {});
-          setPlaying(false);
-        }
-      } catch {}
-    }, 250);
-
-    return () => {
-      wv.removeEventListener("dom-ready", inject);
-      clearInterval(exitPoll);
-      try {
-        wv.executeJavaScript(GAMEPAD_CLEANUP_JS);
-      } catch {}
-    };
-    // playerSource: the webview is remounted when the UA mode changes
-  }, [playing, gamepadEnabled, playerSource]);
-
   const playEpisode = useCallback(
     (ep) => {
-      setM3u8Url(null);
-      setInterceptedSubs([]);
-      resolvedPlayerUrlRef.current = null;
-      setResolvedPlayerUrl(null);
-      resolvingUrlRef.current = false;
-      setResolvingUrl(false);
-      setResolveError(null);
+      resetStream();
       setSelectedEp(ep);
       setPlaying(true);
       onHistory({
@@ -1654,7 +1225,7 @@ export default function TVPage({
       });
       // d and selectedSeason are stable within a season view; onHistory is useCallback in App
     },
-    [d, selectedSeason, onHistory],
+    [d, selectedSeason, onHistory, resetStream],
   );
 
   const nextEp = useMemo(() => {
@@ -1697,49 +1268,6 @@ export default function TVPage({
     setDownloaderFolder(folder);
     storage.set("downloaderFolder", folder);
   }, []);
-
-  // Intercept fullscreen requests from embedded players (vidsrc / 2embed use
-  // the native Fullscreen API which would otherwise fullscreen the entire app).
-  // Videasy and HiAnime handle fullscreen internally via CSS, skip those.
-  useEffect(() => {
-    if (!playing) return;
-    if (!NEEDS_INTERCEPT.includes(playerSource)) return;
-    const enterH = window.electron?.onWebviewEnterFullscreen?.(() => {
-      // requestFullscreen() is rejected when Electron is already in fullscreen -> use css overlay
-      setPlayerFullscreen(true);
-      document.documentElement.setAttribute("data-player-fullscreen", "1");
-    });
-    const leaveH = window.electron?.onWebviewLeaveFullscreen?.(() => {
-      setPlayerFullscreen(false);
-      document.documentElement.removeAttribute("data-player-fullscreen");
-      if (document.fullscreenElement) document.exitFullscreen?.();
-    });
-    return () => {
-      if (enterH) window.electron?.offWebviewEnterFullscreen?.(enterH);
-      if (leaveH) window.electron?.offWebviewLeaveFullscreen?.(leaveH);
-      // Clean up attribute if component unmounts while fullscreen
-      document.documentElement.removeAttribute("data-player-fullscreen");
-    };
-  }, [playing, playerSource]);
-
-  // ── PiP pop-out: navigate main webview away so only one stream is active ──
-  useEffect(() => {
-    if (!playing) return;
-    const openH = window.electron?.onPipOpened?.(async () => {
-      setPipOpen(true);
-      pipWebContentsIdRef.current =
-        (await window.electron.getPipWebContentsId?.()) ?? null;
-    });
-    const closeH = window.electron?.onPipClosed?.(() => {
-      pipUrlRef.current = null;
-      pipWebContentsIdRef.current = null;
-      setPipOpen(false);
-    });
-    return () => {
-      if (openH) window.electron?.offPipOpened?.(openH);
-      if (closeH) window.electron?.offPipClosed?.(closeH);
-    };
-  }, [playing]);
 
   const effectiveYear =
     year ||
@@ -1910,145 +1438,33 @@ export default function TVPage({
                   </button>
                 )}
               </div>
-              <div
-                className={`player-wrap${playerFullscreen ? " player-wrap--fullscreen" : ""}`}
-                ref={playerWrapRef}
+              <Player
+                stream={stream}
+                directUrl={playerDirectUrl}
+                streamKey={`${item.id}|${selectedSeason}|${selectedEp?.episode_number}|${playerSource}|${dubMode}`}
+                srcId={srcId}
+                title={item.name ?? item.title}
+                loaderWhat="episode"
+                resolveErrorTitle={t("tv.errors.episodeNotFound")}
+                sources={TV_SOURCES}
+                showDubToggle={
+                  isAsync || (isAnime && sourceSupportsAnime(playerSource))
+                }
+                blockedCount={blockedSession}
+                onShowBlocked={() => setShowBlockedModal(true)}
+                download={currentEpDownload}
+                onDownload={() => setShowDownload(true)}
+                onGoToDownload={onGoToDownloads}
+                onExit={() => setPlaying(false)}
+                progressKey={currentProgressKey}
+                onSaveProgress={saveProgress}
+                onMarkWatched={onMarkWatched}
+                watchedThreshold={watchedThreshold}
+                tickMs={aniSkipActive ? 1000 : 5000}
+                onSample={handleSample}
+                onProgressSaved={handleProgressSaved}
+                webviewRef={webviewRef}
               >
-                {/* Universal source-loading overlay, shown instantly on every source/episode switch */}
-                {webviewLoading && !resolveError && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: 10,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: "rgba(0,0,0,0.92)",
-                      gap: 14,
-                      borderRadius: "inherit",
-                    }}
-                  >
-                    {sourceIsAsync(playerSource) ? (
-                      <HiAnimeLoader
-                        what="episode"
-                        playerStarting={!resolvingUrl && !!resolvedPlayerUrl}
-                      />
-                    ) : (
-                      <>
-                        <div className="spinner" />
-                        <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                          {t("tv.player.loadingSource", {
-                            source:
-                              PLAYER_SOURCES.find((s) => s.id === playerSource)
-                                ?.label ?? t("tv.player.sourceFallback"),
-                          })}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )}
-                {/* error if lookup failed */}
-                {isAsync && resolveError && !resolvingUrl && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: 10,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: "rgba(0,0,0,0.85)",
-                      gap: 10,
-                      borderRadius: "inherit",
-                    }}
-                  >
-                    <span style={{ fontSize: 28 }}>⚠️</span>
-                    <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                      {t("tv.errors.episodeNotFound")}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                      {resolveError}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                      {t("tv.errors.trySourceOrDub")}
-                    </span>
-                  </div>
-                )}
-                {/* ID conversion failed (sources that need an IMDb / Kinopoisk ID) */}
-                {srcId.error && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: 11,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: "rgba(0,0,0,0.85)",
-                      gap: 10,
-                      borderRadius: "inherit",
-                    }}
-                  >
-                    <span style={{ fontSize: 28 }}>⚠️</span>
-                    <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                      {t("tv.errors.resolveIdFailed", {
-                        idLabel: srcId.idLabel,
-                      })}
-                    </span>
-                    <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                      {t("tv.errors.errorTrySource", { error: srcId.error })}
-                    </span>
-                  </div>
-                )}
-                {/* Pop-out active: main stream paused, pop-out has real player */}
-                {pipOpen && (
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      zIndex: 20,
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: "rgba(0,0,0,0.92)",
-                      gap: 16,
-                      borderRadius: "inherit",
-                    }}
-                  >
-                    <PopOutIcon size={36} />
-                    <span
-                      style={{
-                        fontSize: 15,
-                        color: "var(--text1)",
-                        fontWeight: 600,
-                      }}
-                    >
-                      {t("tv.popout.playing")}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text2)",
-                        textAlign: "center",
-                        maxWidth: 260,
-                      }}
-                    >
-                      {t("tv.popout.closingReloads")}
-                    </span>
-                    <button
-                      className="player-overlay-btn"
-                      onClick={() => window.electron?.closePipWindow?.()}
-                      style={{ marginTop: 4 }}
-                    >
-                      {t("tv.popout.closeReturn")}
-                    </button>
-                  </div>
-                )}
                 {autoplayCountdown !== null && (
                   <div
                     style={{
@@ -2227,229 +1643,6 @@ export default function TVPage({
                     </div>
                   </div>
                 )}
-                <webview
-                  ref={webviewRef}
-                  // A fresh guest per UA mode: loadURL's userAgent override sticks
-                  // to the WebContents, so it can't be unset on a reused webview.
-                  key={
-                    sourceUsesCleanUa(playerSource) ? "ua-clean" : "ua-default"
-                  }
-                  useragent={
-                    sourceUsesCleanUa(playerSource)
-                      ? CLEAN_USER_AGENT
-                      : undefined
-                  }
-                  src={
-                    pipOpen
-                      ? "about:blank"
-                      : isAsync
-                        ? resolvedPlayerUrl || "about:blank"
-                        : playerDirectUrl || "about:blank"
-                  }
-                  partition="persist:player"
-                  allowpopups="false"
-                  sandbox="allow-scripts allow-same-origin allow-forms"
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    border: "none",
-                    outline: "none",
-                    boxShadow: "none",
-                    background: "black",
-                    visibility:
-                      webviewLoading || (isAsync && !resolvedPlayerUrl)
-                        ? "hidden"
-                        : "visible",
-                  }}
-                  tabIndex={-1}
-                />
-                {/* Left-side overlay button group, flex row, no fixed px offsets */}
-                <div className="player-overlay-group">
-                  <button
-                    ref={sourceRef}
-                    className="player-overlay-btn"
-                    onClick={() => {
-                      const rect = sourceRef.current?.getBoundingClientRect();
-                      if (rect)
-                        setMenuPos({ top: rect.bottom + 6, left: rect.left });
-                      setShowSourceMenu((v) => !v);
-                    }}
-                    title={t("tv.player.changeSource")}
-                  >
-                    <SourceIcon />
-                    {PLAYER_SOURCES.find((s) => s.id === playerSource)?.label ??
-                      t("tv.player.source")}
-                  </button>
-                  {/* Sub/Dub toggle: HiAnime, and anime-capable sources (Vidnest) on anime titles */}
-                  {(isAsync ||
-                    (isAnime && sourceSupportsAnime(playerSource))) && (
-                    <button
-                      className="player-overlay-btn"
-                      onClick={() => {
-                        const next = dubMode === "sub" ? "dub" : "sub";
-                        setDubMode(next);
-                        storage.set(STORAGE_KEYS.HIANIME_DUB_MODE, next);
-                        setM3u8Url(null);
-                        setInterceptedSubs([]);
-                        resolvedPlayerUrlRef.current = null;
-                        setResolvedPlayerUrl(null);
-                        resolvingUrlRef.current = false;
-                        setResolvingUrl(false);
-                        setResolveError(null);
-                      }}
-                      title={t("tv.player.toggleSubDub")}
-                    >
-                      {dubMode === "sub"
-                        ? t("tv.player.sub")
-                        : t("tv.player.dub")}
-                    </button>
-                  )}
-                  {/* Blocked ads & trackers button */}
-                  <button
-                    className="player-overlay-btn"
-                    onClick={() => {
-                      setShowSourceMenu(false);
-                      setShowBlockedModal(true);
-                    }}
-                    title={t("tv.player.blockedAdsTrackers")}
-                  >
-                    <ShieldBlockIcon />
-                    {blockedSession > 0 && (
-                      <span className="player-blocked-badge">
-                        {blockedSession}
-                      </span>
-                    )}
-                  </button>
-                  {/* Pop-out button */}
-                  <button
-                    className="player-overlay-btn"
-                    onClick={() => {
-                      if (pipOpen) {
-                        window.electron?.closePipWindow?.();
-                        return;
-                      }
-                      const url = isAsync ? resolvedPlayerUrl : playerDirectUrl;
-                      if (!url) return;
-                      pipUrlRef.current = url;
-                      window.electron?.openPipWindow?.(
-                        url,
-                        item.name ?? item.title,
-                        sourceUsesCleanUa(playerSource)
-                          ? CLEAN_USER_AGENT
-                          : null,
-                      );
-                    }}
-                    title={
-                      pipOpen
-                        ? t("tv.player.closePopout")
-                        : t("tv.player.popOutPlayer")
-                    }
-                    disabled={
-                      !pipOpen &&
-                      (webviewLoading || !!(isAsync && !resolvedPlayerUrl))
-                    }
-                    style={pipOpen ? { color: "var(--red)" } : undefined}
-                  >
-                    <PopOutIcon />
-                  </button>
-                </div>
-                {showSourceMenu && menuPos && (
-                  <div
-                    className="source-dropdown source-dropdown--fixed"
-                    style={{ top: menuPos.top, left: menuPos.left }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {PLAYER_SOURCES.filter((src) => !src.movieOnly).map(
-                      (src) => (
-                        <button
-                          key={src.id}
-                          className={
-                            "source-dropdown__item" +
-                            (playerSource === src.id
-                              ? " source-dropdown__item--active"
-                              : "")
-                          }
-                          onClick={() => {
-                            setShowSourceMenu(false);
-                            if (src.id === playerSource) return;
-                            // Manual selection wins over auto-failover
-                            if (selectedEp) {
-                              clearFailoverSource(
-                                `tv_${item.id}_s${selectedSeason}_e${selectedEp.episode_number}_${dubMode}`,
-                              );
-                            }
-                            setPlayerSource(src.id);
-                            storage.set(STORAGE_KEYS.PLAYER_SOURCE, src.id);
-                            setM3u8Url(null);
-                            setInterceptedSubs([]);
-                            resolvedPlayerUrlRef.current = null;
-                            setResolvedPlayerUrl(null);
-                            resolvingUrlRef.current = false;
-                            setResolvingUrl(false);
-                            setResolveError(null);
-                          }}
-                        >
-                          <span>{src.label}</span>
-                          {src.tag && (
-                            <span className="source-dropdown__tag">
-                              {src.tag}
-                            </span>
-                          )}
-                          {src.note && (
-                            <span className="source-dropdown__note">
-                              {src.note}
-                            </span>
-                          )}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-                <button
-                  className="player-overlay-btn"
-                  onClick={() =>
-                    currentEpDownload
-                      ? onGoToDownloads?.(currentEpDownload.id)
-                      : (setShowSourceMenu(false), setShowDownload(true))
-                  }
-                  title={
-                    currentEpDownload
-                      ? currentEpDownload.status === "downloading"
-                        ? t("tv.player.downloadingViewInDownloads")
-                        : t("tv.player.alreadyDownloadedViewInDownloads")
-                      : t("tv.player.download")
-                  }
-                >
-                  {currentEpDownload ? (
-                    <span
-                      className="player-downloaded-icon"
-                      style={{
-                        color:
-                          currentEpDownload.status === "downloading"
-                            ? "var(--red)"
-                            : "#4caf50",
-                      }}
-                    >
-                      {currentEpDownload.status === "downloading" ? "↓" : "✓"}
-                    </span>
-                  ) : (
-                    <DownloadIcon />
-                  )}
-                  {!currentEpDownload && m3u8Url && (
-                    <span className="player-overlay-dot" />
-                  )}
-                  {!supportsProgress && (
-                    <span
-                      className="player-no-progress-hint"
-                      title={t("tv.player.noTrackingTitle")}
-                    >
-                      ⚠ {t("tv.player.noTracking")}
-                    </span>
-                  )}
-                </button>
-
                 {/* Skip controls are injected directly into the webview DOM*/}
 
                 {/* AniSkip manual prompt, rendered in app UI, outside webview */}
@@ -2509,7 +1702,7 @@ export default function TVPage({
                     </span>
                   </button>
                 )}
-              </div>
+              </Player>
 
               {currentProgressKey &&
                 (() => {
