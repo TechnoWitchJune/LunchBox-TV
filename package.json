@@ -7,6 +7,7 @@
   },
   "license": "GPL-3.0",
   "main": "index.js",
+  "desktopName": "lunchbox-tv.desktop",
   "private": true,
   "engines": {
     "node": ">=22.12.0"
@@ -99,7 +100,8 @@
       "!**/node_modules/rollup/**",
       "!**/node_modules/esbuild/**",
       "!**/node_modules/@esbuild/**",
-      "!**/node_modules/@rollup/**"
+      "!**/node_modules/@rollup/**",
+      "!**/*.test.js"
     ],
     "nsis": {
       "oneClick": false,
@@ -171,18 +173,15 @@
           ]
         }
       ],
-      "category": "AudioVideo",
+      "category": "AudioVideo;Video;Player",
       "icon": "public/sized",
       "desktop": {
-        "entry": {
-          "Name": "LunchBox TV",
-          "Comment": "Couch-first movies and TV",
-          "Categories": "AudioVideo;Video;Player;Multimedia;Internet;",
-          "Icon": "lunchbox-tv",
-          "StartupWMClass": "LunchBox TV"
-        }
+        "entry": {}
       },
-      "executableName": "lunchbox-tv"
+      "executableName": "lunchbox-tv",
+      "maintainer": "TechnoWitchJune <TechnoWitchJune@users.noreply.github.com>",
+      "description": "Couch-first movies and TV",
+      "syncDesktopName": true
     },
     "rpm": {
       "packageCategory": "Applications/Multimedia",
