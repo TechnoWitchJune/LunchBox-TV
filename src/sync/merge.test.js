@@ -181,6 +181,24 @@ describe("mergeWatchState", () => {
       ws(3000, "B", { position_s: 300, last_played: 500 }),
       { position_s: 900 },
     ],
+    [
+      "progress travels with position (it comes from the same side)",
+      ws(3000, "A", { position_s: 100, progress: 5, last_played: 900 }),
+      ws(1000, "B", { position_s: 1800, progress: 60, last_played: 950 }),
+      { position_s: 1800, progress: 60 },
+    ],
+    [
+      "legacy rows (no position) break last_played ties on progress",
+      ws(3000, "A", { position_s: 0, progress: 20, last_played: 500 }),
+      ws(1000, "B", { position_s: 0, progress: 70, last_played: 500 }),
+      { position_s: 0, progress: 70 },
+    ],
+    [
+      "completion zeroes progress too",
+      ws(1000, "A", { progress: 99, completed: 1, last_played: 500 }),
+      ws(3000, "B", { progress: 40, position_s: 900, last_played: 900 }),
+      { progress: 0, position_s: 0, completed: 1 },
+    ],
   ])("%s", (_, a, b, expected) => {
     expect(mergeWatchState(a, b).data).toMatchObject(expected);
     // Commutative: argument order is irrelevant.
@@ -313,6 +331,14 @@ describe("replay converges regardless of order", () => {
         W(5000, "B", { position_s: 2, last_played: 100 }),
         W(3000, "C", { position_s: 10, last_played: 200 }),
         W(4000, "D", { position_s: 70, last_played: 150, play_count: 3 }),
+      ],
+    ],
+    [
+      "legacy progress-only rows with tied last_played",
+      [
+        W(1000, "A", { progress: 20, last_played: 500 }),
+        W(2000, "B", { progress: 70, last_played: 500 }),
+        W(3000, "C", { progress: 70, position_s: 10, last_played: 500 }),
       ],
     ],
     [

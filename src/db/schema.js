@@ -1,0 +1,145 @@
+// library.db schema (design §8.1, with the deviations recorded in
+// notes/phase-1.md). Migrations are append-only: never edit a shipped entry,
+// add a new one. `PRAGMA user_version` holds the number applied.
+//
+// Conventions:
+// - All timestamps are epoch milliseconds.
+// - Every syncable row carries `updated_at`; every deletion of a syncable row
+//   writes a tombstone (repo.js enforces both — never write these tables
+//   with ad-hoc SQL).
+// - media_key: 'movie:<id>' | 'tv:<id>' (a show) | 'tv:<id>:s<S>e<E>'.
+
+"use strict";
+
+const MIGRATIONS = [
+  // 1 — initial schema
+  `
+  CREATE TABLE accounts (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    created    INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE profiles (
+    id         TEXT PRIMARY KEY,
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    avatar     TEXT,                       -- sha256 of avatars/<sha>.png
+    pin_hash   TEXT,                       -- NULL = no PIN; never synced
+    is_kid     INTEGER NOT NULL DEFAULT 0,
+    created    INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE watch_state (
+    profile_id  TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    media_key   TEXT NOT NULL,
+    tmdb_id     INTEGER NOT NULL,
+    media_type  TEXT NOT NULL,
+    season      INTEGER,
+    episode     INTEGER,
+    position_s  REAL NOT NULL DEFAULT 0,
+    duration_s  REAL,
+    progress    REAL NOT NULL DEFAULT 0,   -- 0-100 as displayed; known even when duration isn't
+    completed   INTEGER NOT NULL DEFAULT 0,
+    last_played INTEGER NOT NULL,
+    play_count  INTEGER NOT NULL DEFAULT 0,
+    in_history  INTEGER NOT NULL DEFAULT 0,
+    updated_at  INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, media_key)
+  );
+  CREATE INDEX watch_recent ON watch_state(profile_id, last_played DESC);
+
+  CREATE TABLE playlists (
+    id         TEXT PRIMARY KEY,
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL,
+    kind       TEXT NOT NULL DEFAULT 'user',   -- 'user' | 'watchlist'
+    created    INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE playlist_items (
+    playlist_id TEXT NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+    media_key   TEXT NOT NULL,
+    tmdb_id     INTEGER NOT NULL,
+    media_type  TEXT NOT NULL,
+    ord         REAL NOT NULL,
+    added       INTEGER NOT NULL,
+    updated_at  INTEGER NOT NULL,
+    PRIMARY KEY (playlist_id, media_key)
+  );
+
+  CREATE TABLE profile_settings (
+    profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    key        TEXT NOT NULL,
+    value      TEXT,                       -- JSON
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, key)
+  );
+
+  CREATE TABLE tombstones (
+    entity     TEXT NOT NULL,
+    entity_id  TEXT NOT NULL,
+    deleted_at INTEGER NOT NULL,
+    PRIMARY KEY (entity, entity_id)
+  );
+
+  -- Device-local display cache; not synced (other devices re-fetch TMDB).
+  CREATE TABLE media_meta (
+    media_key    TEXT PRIMARY KEY,
+    tmdb_id      INTEGER NOT NULL,
+    media_type   TEXT NOT NULL,
+    title        TEXT,
+    poster_path  TEXT,
+    year         TEXT,
+    vote_average REAL,
+    episode_name TEXT,
+    updated_at   INTEGER NOT NULL
+  );
+
+  -- Device-local flags (legacy migration done, etc.).
+  CREATE TABLE meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+  );
+  `,
+];
+
+/** Bring `db` (a node:sqlite DatabaseSync) up to the latest schema. */
+function migrate(db) {
+  const current = db.prepare("PRAGMA user_version").get().user_version;
+  if (current > MIGRATIONS.length) {
+    throw new Error(
+      `library.db schema v${current} is newer than this build (v${MIGRATIONS.length}) — refusing to open`,
+    );
+  }
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    db.exec("BEGIN");
+    try {
+      db.exec(MIGRATIONS[v]);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+  return MIGRATIONS.length;
+}
+
+function openDatabase(file) {
+  // Required lazily so the renderer bundle never sees node:sqlite.
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA foreign_keys = ON");
+  if (file !== ":memory:") {
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA synchronous = NORMAL");
+  }
+  migrate(db);
+  return db;
+}
+
+module.exports = { MIGRATIONS, migrate, openDatabase };

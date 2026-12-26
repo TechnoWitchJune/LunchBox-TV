@@ -73,10 +73,11 @@ function validateRecord(rec) {
  * - play_count  = max
  * - last_played = max
  * - position_s  = from the side with the greater last_played, or 0 if
- *                 either side is completed. Equal last_played breaks on the
- *                 greater position_s, not on (ts, dev): the position must be
- *                 chosen by a key that travels with it, or a three-way merge
- *                 becomes order-dependent.
+ *   + progress    either side is completed. Equal last_played breaks on the
+ *                 greater (position_s, progress), not on (ts, dev): the
+ *                 position must be chosen by a key that travels with it, or a
+ *                 three-way merge becomes order-dependent. Both fields always
+ *                 come from the same side.
  *
  * Commutative and idempotent, so replay order doesn't matter.
  */
@@ -89,13 +90,15 @@ function mergeWatchState(a, b) {
   const lpA = num(A.last_played);
   const lpB = num(B.last_played);
 
-  let position;
-  if (completed) {
-    position = 0;
-  } else if (lpA !== lpB) {
-    position = lpA > lpB ? A.position_s : B.position_s;
+  // Position fields move as a unit: position_s and the displayed progress
+  // percentage always come from the same side.
+  let positionFrom;
+  if (lpA !== lpB) {
+    positionFrom = lpA > lpB ? A : B;
   } else {
-    position = Math.max(num(A.position_s), num(B.position_s));
+    const byPos = num(A.position_s) - num(B.position_s);
+    const byPct = num(A.progress) - num(B.progress);
+    positionFrom = byPos > 0 || (byPos === 0 && byPct > 0) ? A : B;
   }
 
   const data = {
@@ -103,8 +106,11 @@ function mergeWatchState(a, b) {
     completed: completed ? 1 : 0,
     play_count: Math.max(num(A.play_count), num(B.play_count)),
     last_played: Math.max(lpA, lpB),
-    position_s: position,
+    position_s: completed ? 0 : positionFrom.position_s,
   };
+  if ("progress" in A || "progress" in B) {
+    data.progress = completed ? 0 : num(positionFrom.progress);
+  }
   return { data, ts: newer.ts, dev: newer.dev };
 }
 
