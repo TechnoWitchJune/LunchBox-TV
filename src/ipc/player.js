@@ -62,7 +62,8 @@ const STREAM_META_MAX = 50;
 // (no header or option injection via CR/LF) and cap the length.
 const cleanHeader = (v, max = 4096) =>
   typeof v === "string"
-    ? v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max)
+    ? // eslint-disable-next-line no-control-regex -- stripping control chars is the point
+      v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max)
     : "";
 
 function hasStreamMeta(url) {
