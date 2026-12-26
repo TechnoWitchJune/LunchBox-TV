@@ -120,7 +120,7 @@ export default function App() {
       try {
         const settings = await window.electron.getScheduledBackupSettings();
         if (!settings?.enabled || !settings?.path) return;
-        const data = collectBackupData();
+        const data = await collectBackupData();
         await window.electron.performScheduledBackup({ data, settings });
       } catch {
         // silently ignore errors on scheduled backup

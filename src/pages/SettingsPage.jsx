@@ -32,7 +32,7 @@ import {
   loadHomeViewMode,
   saveHomeViewMode,
 } from "../utils/homeLayout";
-import { collectBackupData, restoreBackupData } from "../utils/backup";
+import { collectBackupData, backupFile, restoreBackup } from "../utils/backup";
 import { sessionStore } from "../store/session";
 import { formatBytes } from "../utils/storage";
 import brand from "../brand.json";
@@ -1182,12 +1182,8 @@ function BackupRestoreSection({ onRestored }) {
   const { t } = useTranslation();
   const [restoreStatus, setRestoreStatus] = useState(null);
 
-  const handleExport = () => {
-    const backup = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      data: collectBackupData(),
-    };
+  const handleExport = async () => {
+    const backup = backupFile(await collectBackupData());
     const blob = new Blob([JSON.stringify(backup, null, 2)], {
       type: "application/json",
     });
@@ -1203,11 +1199,11 @@ function BackupRestoreSection({ onRestored }) {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
+    reader.onload = async (ev) => {
       try {
         const backup = JSON.parse(ev.target.result);
         if (!backup?.data) throw new Error(t("settings.backup.invalidFile"));
-        restoreBackupData(backup.data);
+        await restoreBackup(backup, sessionStore.getState().activeProfileId);
         setRestoreStatus(t("settings.backup.restored"));
         setTimeout(() => window.location.reload(), 1200);
         onRestored?.();

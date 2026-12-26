@@ -221,6 +221,9 @@ contextBridge.exposeInMainWorld("electron", {
     importAvatar: () => ipcRenderer.invoke("library:importAvatar"),
     avatarUrl: (sha) => ipcRenderer.invoke("library:avatarUrl", sha),
     resetAll: () => ipcRenderer.invoke("library:resetAll"),
+    exportBundle: () => ipcRenderer.invoke("library:exportBundle"),
+    importBundle: (bundle) =>
+      ipcRenderer.invoke("library:importBundle", bundle),
   },
 });
 

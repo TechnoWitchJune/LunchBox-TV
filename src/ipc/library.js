@@ -55,6 +55,7 @@ const ALLOWED_OPS = new Set([
   "setSetting",
   "upsertMeta",
   "importLegacy",
+  "importLegacyInto",
   "snapshot",
 ]);
 
@@ -233,6 +234,54 @@ function register(getMainWindow) {
   ipcMain.handle(
     "library:avatarUrl",
     guard((sha) => avatarDataUrl(sha)),
+  );
+
+  // ── Export / import bundles (with avatar images) ───────────────────────
+  ipcMain.handle(
+    "library:exportBundle",
+    guard(() => {
+      const bundle = getRepo().exportBundle();
+      const avatars = {};
+      for (const p of getRepo().listProfiles()) {
+        if (!p.avatar || !SHA_RE.test(p.avatar)) continue;
+        try {
+          avatars[p.avatar] = fs
+            .readFileSync(path.join(avatarDir(), `${p.avatar}.png`))
+            .toString("base64");
+        } catch {
+          /* missing file: the profile falls back to its initial */
+        }
+      }
+      return { ...bundle, avatars };
+    }),
+  );
+
+  ipcMain.handle(
+    "library:importBundle",
+    guard((bundle) => {
+      const { nativeImage } = require("electron");
+      let avatarsWritten = 0;
+      for (const [sha, b64] of Object.entries(bundle?.avatars || {})) {
+        if (!SHA_RE.test(sha) || typeof b64 !== "string") continue;
+        const buf = Buffer.from(b64, "base64");
+        // Content-addressed: the name must be the hash, and it must be a
+        // real image no larger than we would have produced ourselves.
+        if (crypto.createHash("sha256").update(buf).digest("hex") !== sha)
+          continue;
+        const img = nativeImage.createFromBuffer(buf);
+        const { width, height } = img.getSize();
+        if (img.isEmpty() || width > AVATAR_MAX || height > AVATAR_MAX)
+          continue;
+        fs.mkdirSync(avatarDir(), { recursive: true });
+        const file = path.join(avatarDir(), `${sha}.png`);
+        if (!fs.existsSync(file)) {
+          fs.writeFileSync(file, buf);
+          avatarsWritten++;
+        }
+      }
+      const result = getRepo().importBundle(bundle);
+      return { ...result, avatarsWritten };
+    }),
   );
 
   // Settings → Reset app: drop the whole library (all profiles) and avatars.

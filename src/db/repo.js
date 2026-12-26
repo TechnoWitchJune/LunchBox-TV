@@ -10,6 +10,7 @@
 "use strict";
 
 const crypto = require("crypto");
+const { mergeRecord } = require("../sync/merge");
 
 const HOUSEHOLD_ID = "household";
 const HISTORY_LIMIT = 100;
@@ -624,6 +625,327 @@ function createRepo(db, { now = Date.now } = {}) {
     });
   }
 
+  // ── Export / import bundles (§8.3 "Phase 1-4: export/import") ──────────
+  //
+  // A bundle is the library as whole-row change records — the same shape
+  // onChange emits and Phase 5's logs will carry — so import is an offline
+  // replay through sync/merge.js: LWW on (ts, dev), tombstones, per-field
+  // watch_state rules. Importing the same bundle twice is a no-op.
+  // pin_hash never leaves the device (§16.1.4).
+
+  function deviceId() {
+    let id = getFlag("device_id");
+    if (!id) {
+      id = crypto.randomBytes(4).toString("hex").toUpperCase();
+      setFlag("device_id", id);
+    }
+    return id;
+  }
+
+  // Parents before children, so foreign keys hold during import.
+  const ENTITY_ORDER = [
+    "accounts",
+    "profiles",
+    "playlists",
+    "playlist_items",
+    "watch_state",
+    "profile_settings",
+  ];
+
+  function exportBundle() {
+    const dev = deviceId();
+    let seq = 0;
+    const records = [];
+    for (const entity of ENTITY_ORDER) {
+      const def = ENTITIES[entity];
+      for (const row of all(`SELECT * FROM ${entity}`)) {
+        const data = {};
+        for (const c of def.cols) if (c !== "updated_at") data[c] = row[c];
+        if (entity === "profiles") data.pin_hash = null;
+        records.push({
+          v: 1,
+          op: "upsert",
+          entity,
+          id: idOf(entity, row),
+          ts: row.updated_at,
+          dev,
+          seq: seq++,
+          data,
+        });
+      }
+    }
+    for (const t of all("SELECT * FROM tombstones ORDER BY deleted_at")) {
+      records.push({
+        v: 1,
+        op: "delete",
+        entity: t.entity,
+        id: t.entity_id,
+        ts: t.deleted_at,
+        dev,
+        seq: seq++,
+      });
+    }
+    return {
+      format: "lunchbox-tv-library",
+      version: 1,
+      exported_at: now(),
+      device: dev,
+      records,
+      meta: all("SELECT * FROM media_meta"),
+    };
+  }
+
+  const pkWhere = (entity) =>
+    ENTITIES[entity].pk.map((c) => `${c}=?`).join(" AND ");
+
+  /** Apply one replayed record with its own timestamp (no re-stamping). */
+  function applyRecord(rec, { now: nowMs = now() } = {}) {
+    const def = rec && ENTITIES[rec.entity];
+    if (!def) return { action: "reject", reason: "unknown-entity" };
+    const pkVals = String(rec.id).split("|");
+    if (pkVals.length !== def.pk.length) {
+      return { action: "reject", reason: "bad-id" };
+    }
+    const cur = get(
+      `SELECT * FROM ${rec.entity} WHERE ${pkWhere(rec.entity)}`,
+      ...pkVals,
+    );
+    const tomb = get(
+      "SELECT deleted_at FROM tombstones WHERE entity=? AND entity_id=?",
+      rec.entity,
+      rec.id,
+    );
+    // Rows don't record which device wrote them; treat them as ours.
+    const localDev = deviceId();
+    const row = cur
+      ? {
+          ts: cur.updated_at,
+          dev: localDev,
+          data: Object.fromEntries(
+            def.cols.filter((c) => c !== "updated_at").map((c) => [c, cur[c]]),
+          ),
+        }
+      : null;
+    const tombstone = tomb ? { ts: tomb.deleted_at, dev: localDev } : null;
+    let result = mergeRecord(rec, { row, tombstone }, { now: nowMs });
+
+    // Same version, same content (e.g. re-importing a bundle whose rows came
+    // from another device): nothing to do.
+    if (
+      result.action === "upsert" &&
+      row &&
+      result.row.ts === row.ts &&
+      def.cols.every(
+        (c) =>
+          c === "updated_at" ||
+          (c === "pin_hash" && rec.entity === "profiles") ||
+          (result.row.data[c] ?? null) === (row.data[c] ?? null),
+      )
+    ) {
+      result = { action: "skip", reason: "duplicate" };
+    }
+    if (
+      (result.action === "delete" || result.action === "tombstone") &&
+      tomb &&
+      tomb.deleted_at >= result.tombstone.ts &&
+      !cur
+    ) {
+      result = { action: "skip", reason: "duplicate" };
+    }
+
+    const writeTomb = (t) =>
+      run(
+        `INSERT INTO tombstones (entity, entity_id, deleted_at) VALUES (?,?,?)
+         ON CONFLICT(entity, entity_id) DO UPDATE SET deleted_at=max(deleted_at, excluded.deleted_at)`,
+        rec.entity,
+        rec.id,
+        t.ts,
+      );
+
+    if (result.action === "upsert") {
+      const data = { ...result.row.data };
+      // Primary key must match the envelope id.
+      def.pk.forEach((c, i) => {
+        if (String(data[c]) !== pkVals[i]) data[c] = pkVals[i];
+      });
+      if (rec.entity === "profiles") {
+        data.pin_hash = cur?.pin_hash ?? null; // PINs are device-local
+      }
+      const cols = def.cols;
+      const values = cols.map((c) =>
+        c === "updated_at" ? result.row.ts : (data[c] ?? null),
+      );
+      const nonPk = cols.filter((c) => !def.pk.includes(c));
+      run(
+        `INSERT INTO ${rec.entity} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})
+         ON CONFLICT(${def.pk.join(",")}) DO UPDATE SET ${nonPk.map((c) => `${c}=excluded.${c}`).join(",")}`,
+        ...values,
+      );
+    } else if (result.action === "delete") {
+      run(`DELETE FROM ${rec.entity} WHERE ${pkWhere(rec.entity)}`, ...pkVals);
+      writeTomb(result.tombstone);
+    } else if (result.action === "tombstone") {
+      writeTomb(result.tombstone);
+    }
+    if (Number.isFinite(rec.ts)) lastTs = Math.max(lastTs, rec.ts);
+    return result;
+  }
+
+  /** A profile nobody has used: safe to replace with imported ones. */
+  function isPristine(profileId) {
+    const p = getProfileRow(profileId);
+    if (!p || p.avatar || p.pin_hash) return false;
+    const n = (sql) => get(sql, profileId).n;
+    return (
+      n("SELECT count(*) AS n FROM watch_state WHERE profile_id=?") === 0 &&
+      n(
+        "SELECT count(*) AS n FROM playlist_items i JOIN playlists p ON p.id=i.playlist_id WHERE p.profile_id=?",
+      ) === 0 &&
+      n(
+        "SELECT count(*) AS n FROM playlists WHERE profile_id=? AND kind='user'",
+      ) === 0 &&
+      n("SELECT count(*) AS n FROM profile_settings WHERE profile_id=?") === 0
+    );
+  }
+
+  /**
+   * Merge a bundle into this library. Pristine local profiles (e.g. the
+   * empty "Me" a fresh install creates) are replaced when the bundle brings
+   * profiles of its own, so a reinstall + import doesn't leave a stray.
+   */
+  function importBundle(bundle, { now: nowMs = now() } = {}) {
+    if (!bundle || bundle.format !== "lunchbox-tv-library") {
+      throw new Error("Not a LunchBox TV library export");
+    }
+    if (!Number.isInteger(bundle.version) || bundle.version > 1) {
+      throw new Error("This export is from a newer version of LunchBox TV");
+    }
+    const records = Array.isArray(bundle.records) ? bundle.records : [];
+    const order = (e) => {
+      const i = ENTITY_ORDER.indexOf(e);
+      return i === -1 ? ENTITY_ORDER.length : i;
+    };
+    // Upserts parent-first; deletes last (children-first) so cascades and
+    // foreign keys never trip mid-import.
+    const sorted = [...records].sort((a, b) => {
+      const da = a?.op === "delete" ? 1 : 0;
+      const dbb = b?.op === "delete" ? 1 : 0;
+      if (da !== dbb) return da - dbb;
+      const oa = order(a?.entity);
+      const ob = order(b?.entity);
+      return da ? ob - oa : oa - ob;
+    });
+
+    return tx(() => {
+      const importedProfiles = new Set(
+        records
+          .filter((r) => r?.entity === "profiles" && r.op === "upsert")
+          .map((r) => r.id),
+      );
+      const replaced = [];
+      if (importedProfiles.size) {
+        for (const p of listProfiles()) {
+          if (!importedProfiles.has(p.id) && isPristine(p.id)) {
+            deleteProfile(p.id);
+            replaced.push(p.id);
+          }
+        }
+      }
+
+      const counts = { applied: 0, skipped: 0, rejected: 0 };
+      const reasons = {};
+      for (const rec of sorted) {
+        let r;
+        try {
+          r = applyRecord(rec, { now: nowMs });
+        } catch (e) {
+          r = { action: "reject", reason: e.code || "constraint" };
+        }
+        if (r.action === "skip") counts.skipped++;
+        else if (r.action === "reject") counts.rejected++;
+        else counts.applied++;
+        if (r.reason) reasons[r.reason] = (reasons[r.reason] || 0) + 1;
+      }
+      upsertMeta(Array.isArray(bundle.meta) ? bundle.meta : []);
+      return { ...counts, reasons, replaced };
+    });
+  }
+
+  /**
+   * Upstream-format (v1 localStorage) backup → records for an existing
+   * profile, then merged like a bundle. Timestamped `ts` so they lose to
+   * anything newer already in the library.
+   */
+  function importLegacyInto(profileId, payload, ts = now()) {
+    if (!getProfileRow(profileId)) throw new Error("No such profile");
+    const records = [];
+    let seq = 0;
+    const env = (entity, id, data) => ({
+      v: 1,
+      op: "upsert",
+      entity,
+      id,
+      ts,
+      dev: "legacy-backup",
+      seq: seq++,
+      data,
+    });
+    for (const w of payload.watch || []) {
+      records.push(
+        env("watch_state", `${profileId}|${w.media_key}`, {
+          ...watchBase(profileId, w),
+          progress: clampPct(w.progress ?? 0),
+          completed: w.completed ? 1 : 0,
+          play_count: w.completed ? 1 : 0,
+          in_history: w.in_history ? 1 : 0,
+          last_played: Number.isFinite(w.last_played) ? w.last_played : 0,
+        }),
+      );
+    }
+    const wl = ensureWatchlist(profileId).id;
+    const baseOrd =
+      (get("SELECT max(ord) AS m FROM playlist_items WHERE playlist_id=?", wl)
+        .m ?? 0) + 1;
+    (payload.watchlist || []).forEach((it, idx) => {
+      if (
+        get(
+          "SELECT 1 AS x FROM playlist_items WHERE playlist_id=? AND media_key=?",
+          wl,
+          it.media_key,
+        )
+      )
+        return;
+      records.push(
+        env("playlist_items", `${wl}|${it.media_key}`, {
+          playlist_id: wl,
+          media_key: it.media_key,
+          tmdb_id: it.tmdb_id,
+          media_type: it.media_type,
+          ord: baseOrd + idx,
+          added: ts,
+        }),
+      );
+    });
+    for (const [k, v] of Object.entries(payload.settings || {})) {
+      records.push(
+        env("profile_settings", `${profileId}|${k}`, {
+          profile_id: profileId,
+          key: k,
+          value: JSON.stringify(v),
+        }),
+      );
+    }
+    return importBundle(
+      {
+        format: "lunchbox-tv-library",
+        version: 1,
+        records,
+        meta: payload.meta || [],
+      },
+      { now: ts },
+    );
+  }
+
   // ── Snapshot for renderer hydration ────────────────────────────────────
 
   function snapshot(profileId) {
@@ -682,6 +1004,11 @@ function createRepo(db, { now = Date.now } = {}) {
     getFlag,
     setFlag,
     importLegacy,
+    importLegacyInto,
+    exportBundle,
+    importBundle,
+    applyRecord,
+    deviceId,
     snapshot,
   };
 }
