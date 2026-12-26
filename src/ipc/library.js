@@ -137,6 +137,19 @@ function avatarDataUrl(sha) {
   }
 }
 
+// A deleted profile's cookies and site storage go with it.
+function wipeProfilePartition(profileId) {
+  const { session } = require("electron");
+  const { partitionFor, isPlayerPartition } = require("./playerPartitions");
+  const name = partitionFor(profileId);
+  if (!isPlayerPartition(name)) return;
+  const ses = session.fromPartition(name);
+  ses
+    .clearStorageData()
+    .then(() => ses.clearCache())
+    .catch((e) => console.warn("[library] partition wipe failed", e.message));
+}
+
 function register(getMainWindow) {
   const fromApp = (event) => {
     const win = getMainWindow?.();
@@ -171,7 +184,9 @@ function register(getMainWindow) {
     "library:call",
     guard((op, ...args) => {
       if (!ALLOWED_OPS.has(op)) throw new Error(`library: unknown op ${op}`);
-      return getRepo()[op](...args);
+      const result = getRepo()[op](...args);
+      if (op === "deleteProfile") wipeProfilePartition(args[0]);
+      return result;
     }),
   );
 

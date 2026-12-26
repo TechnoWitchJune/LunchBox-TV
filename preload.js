@@ -120,7 +120,8 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
-  clearWatchData: () => ipcRenderer.invoke("clear-watch-data"),
+  clearWatchData: (profileId) =>
+    ipcRenderer.invoke("clear-watch-data", profileId),
   deleteAllDownloads: () => ipcRenderer.invoke("delete-all-downloads"),
   resetApp: () => ipcRenderer.invoke("reset-app"),
   // Subtitles
@@ -139,8 +140,8 @@ contextBridge.exposeInMainWorld("electron", {
   secureSet: (key, value) =>
     ipcRenderer.invoke("secure-store-set", { key, value }),
   // Picture-in-Picture pop-out (full player UI, only one stream active at a time)
-  openPipWindow: (url, title, userAgent = null) =>
-    ipcRenderer.invoke("open-pip-window", { url, title, userAgent }),
+  openPipWindow: (url, title, userAgent = null, partition = null) =>
+    ipcRenderer.invoke("open-pip-window", { url, title, userAgent, partition }),
   closePipWindow: () => ipcRenderer.invoke("close-pip-window"),
   getPipWebContentsId: () => ipcRenderer.invoke("get-pip-webcontents-id"),
   onPipOpened: (cb) => {

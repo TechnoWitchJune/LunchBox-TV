@@ -49,6 +49,7 @@ const hianimeIpc = require("./src/ipc/hianime");
 const playerIpc = require("./src/ipc/player");
 const discordRpc = require("./src/ipc/discordRpc");
 const libraryIpc = require("./src/ipc/library");
+const playerPartitions = require("./src/ipc/playerPartitions");
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -286,7 +287,7 @@ let mainWindow = null;
 const getMainWindow = () => mainWindow;
 
 const playerWcIds = new Set();
-let sessionsConfigured = false;
+let trailerConfigured = false;
 
 // Returns the default Chromium user agent without Electron/app identifiers.
 // Electron inserts "<app.getName()>/<version>", and our name contains a
@@ -369,17 +370,40 @@ function setYoutubeConsentCookies(sess) {
   }
 }
 
-function setupSession(playerSession, trailerSession) {
-  const stripHeaders = (details, callback) => {
-    const headers = { ...details.responseHeaders };
-    for (const key of Object.keys(headers)) {
-      const lower = key.toLowerCase();
-      if (lower === "x-frame-options" || lower === "content-security-policy")
-        delete headers[key];
-    }
-    callback({ responseHeaders: headers });
-  };
+// Shared by player and trailer sessions.
+function stripFrameHeaders(details, callback) {
+  const headers = { ...details.responseHeaders };
+  for (const key of Object.keys(headers)) {
+    const lower = key.toLowerCase();
+    if (lower === "x-frame-options" || lower === "content-security-policy")
+      delete headers[key];
+  }
+  callback({ responseHeaders: headers });
+}
 
+const blockDownloads = (event) => event.preventDefault();
+
+function ensureTrailerSession() {
+  const trailerSession = session.fromPartition("persist:trailer");
+  if (trailerConfigured) return trailerSession;
+  trailerConfigured = true;
+  trailerSession.on("will-download", blockDownloads);
+  trailerSession.webRequest.onHeadersReceived(
+    { urls: ["*://*/*"] },
+    stripFrameHeaders,
+  );
+  // Trailer: block ads only (no media intercept needed)
+  trailerSession.webRequest.onBeforeRequest({ urls: BLOCKED_HOSTS }, (_, cb) =>
+    cb({ cancel: true }),
+  );
+  // YouTube consent cookie → suppress consent gate (trailer session only)
+  setYoutubeConsentCookies(trailerSession);
+  return trailerSession;
+}
+
+// Configures one profile's player partition (called once per partition by
+// playerPartitions.ensure).
+function setupPlayerSession(playerSession) {
   // Use the REAL Chromium UA of this Electron build, only without the
   // "Electron/x.y.z" and app-name tokens.
   const UA = buildCleanUserAgent();
@@ -392,22 +416,10 @@ function setupSession(playerSession, trailerSession) {
   // No browser downloads from player/trailer pages (also covers the pop-out,
   // which uses the player partition). Video/subtitle downloads go exclusively
   // through the app's own download manager, never through the webview.
-  const blockDownloads = (event) => event.preventDefault();
   playerSession.on("will-download", blockDownloads);
-  trailerSession.on("will-download", blockDownloads);
-
   playerSession.webRequest.onHeadersReceived(
     { urls: ["*://*/*"] },
-    stripHeaders,
-  );
-  trailerSession.webRequest.onHeadersReceived(
-    { urls: ["*://*/*"] },
-    stripHeaders,
-  );
-
-  // Trailer: block ads only (no media intercept needed)
-  trailerSession.webRequest.onBeforeRequest({ urls: BLOCKED_HOSTS }, (_, cb) =>
-    cb({ cancel: true }),
+    stripFrameHeaders,
   );
 
   // Player session: block ads + intercept m3u8/vtt URLs for renderer
@@ -490,10 +502,8 @@ function setupSession(playerSession, trailerSession) {
       } catch {}
     },
   );
-
-  // YouTube consent cookie → suppress consent gate (trailer session only)
-  setYoutubeConsentCookies(trailerSession);
 }
+playerPartitions.setSetup(setupPlayerSession);
 
 function createWindow() {
   storageIpc.applySecretMigrationIfNeeded();
@@ -544,27 +554,26 @@ function createWindow() {
 
   // Configure the player/trailer sessions BEFORE the guest is created, so the
   // very first player load already has ad blocking + document-start guards.
-  mainWindow.webContents.on("will-attach-webview", () => {
-    if (sessionsConfigured) return;
-    sessionsConfigured = true;
-    setupSession(
-      session.fromPartition("persist:player"),
-      session.fromPartition("persist:trailer"),
-    );
+  // The partition comes from the <webview partition> attribute: player
+  // webviews use persist:profile-<id>, trailers persist:trailer. Anything
+  // else is refused rather than run unconfigured (no ad blocking).
+  mainWindow.webContents.on("will-attach-webview", (event, _prefs, params) => {
+    const partition = params.partition;
+    if (partition === "persist:trailer") {
+      ensureTrailerSession();
+    } else if (playerPartitions.isPlayerPartition(partition)) {
+      playerPartitions.ensure(partition);
+    } else {
+      console.warn("[webview] refused unknown partition", partition);
+      event.preventDefault();
+    }
   });
 
   // Block popups from webviews, intercept fullscreen, lazy-init sessions
   mainWindow.webContents.on("did-attach-webview", (_, wc) => {
-    if (!sessionsConfigured) {
-      sessionsConfigured = true;
-      const playerSession = session.fromPartition("persist:player");
-      const trailerSession = session.fromPartition("persist:trailer");
-      setupSession(playerSession, trailerSession);
-    }
-
     // Track player webviews for cleanup on player-stopped
     try {
-      if (wc.session === session.fromPartition("persist:player")) {
+      if (playerPartitions.isPlayerSession(wc.session)) {
         playerWcIds.add(wc.id);
         wc.once("destroyed", () => playerWcIds.delete(wc.id));
         // Per-site CSS (e.g. show only the player on KinoHub)
@@ -692,92 +701,102 @@ ipcMain.handle(
 // with subtitles and controls). The Main Window closes the stream to avoid duplication.
 let pipWindow = null;
 let pipUaCustom = false;
+let pipPartition = null;
 const getPipWindow = () => pipWindow;
 
-ipcMain.handle("open-pip-window", (_, { url, title, userAgent }) => {
-  if (!url || url === "about:blank") return { ok: false, reason: "no-url" };
-
-  // Guarantee tracker/ad blocking is active in persist:player before any load
-  if (!sessionsConfigured) {
-    sessionsConfigured = true;
-    const playerSession = session.fromPartition("persist:player");
-    const trailerSession = session.fromPartition("persist:trailer");
-    setupSession(playerSession, trailerSession);
-  }
-
-  // Per-source UA (null = Electron default). loadURL's userAgent sticks to the
-  // WebContents, so always pass the explicit value when reusing the window.
-  const loadOpts = {};
-  if (typeof userAgent === "string" && userAgent) {
-    loadOpts.userAgent = userAgent;
-  }
-
-  if (pipWindow && !pipWindow.isDestroyed()) {
-    // Drop a previously applied custom UA when the new source uses the default
-    if (pipUaCustom && !loadOpts.userAgent) {
-      pipWindow.webContents.setUserAgent(app.userAgentFallback);
+ipcMain.handle(
+  "open-pip-window",
+  (event, { url, title, userAgent, partition }) => {
+    if (event.sender !== mainWindow?.webContents) return { ok: false };
+    if (!url || url === "about:blank") return { ok: false, reason: "no-url" };
+    if (!playerPartitions.isPlayerPartition(partition)) {
+      return { ok: false, reason: "bad-partition" };
     }
+
+    // Guarantee tracker/ad blocking is active in the partition before any load
+    playerPartitions.ensure(partition);
+
+    // A pop-out from another profile must not reuse this window's session.
+    if (pipWindow && !pipWindow.isDestroyed() && pipPartition !== partition) {
+      pipWindow.destroy();
+      pipWindow = null;
+    }
+    pipPartition = partition;
+
+    // Per-source UA (null = Electron default). loadURL's userAgent sticks to the
+    // WebContents, so always pass the explicit value when reusing the window.
+    const loadOpts = {};
+    if (typeof userAgent === "string" && userAgent) {
+      loadOpts.userAgent = userAgent;
+    }
+
+    if (pipWindow && !pipWindow.isDestroyed()) {
+      // Drop a previously applied custom UA when the new source uses the default
+      if (pipUaCustom && !loadOpts.userAgent) {
+        pipWindow.webContents.setUserAgent(app.userAgentFallback);
+      }
+      pipUaCustom = !!loadOpts.userAgent;
+      pipWindow.loadURL(url, loadOpts);
+      pipWindow.focus();
+      return { ok: true };
+    }
+
+    pipWindow = new BrowserWindow({
+      width: 640,
+      height: 360,
+      minWidth: 320,
+      minHeight: 180,
+      alwaysOnTop: true,
+      title: title ? `${title} - Pop-out` : "Pop-out Player",
+      backgroundColor: "#000000",
+      // Same custom title bar as the main window
+      titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
+      frame: process.platform !== "win32",
+      webPreferences: {
+        partition,
+        nodeIntegration: false,
+        contextIsolation: true,
+        // Injects the custom title bar and wires window-control IPC
+        preload: path.join(__dirname, "popout-preload.js"),
+      },
+    });
+
+    // Block all popup windows from the streaming site and any nested frames
+    installPopupHandler(pipWindow.webContents);
+    siteTweaks.attach(pipWindow.webContents);
+
+    // If the site uses <webview> elements (unlikely but safe), block there too
+    pipWindow.webContents.on("did-attach-webview", (_, wc) => {
+      wc.setWindowOpenHandler(() => ({ action: "deny" }));
+    });
+
     pipUaCustom = !!loadOpts.userAgent;
     pipWindow.loadURL(url, loadOpts);
-    pipWindow.focus();
+
+    // Push maximize state into the popout renderer so the title bar icon updates
+    pipWindow.on("maximize", () => {
+      if (!pipWindow.isDestroyed())
+        pipWindow.webContents.send("popout-window-maximized", true);
+    });
+    pipWindow.on("unmaximize", () => {
+      if (!pipWindow.isDestroyed())
+        pipWindow.webContents.send("popout-window-maximized", false);
+    });
+
+    const notifyMain = (channel) => {
+      const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) mw.webContents.send(channel);
+    };
+
+    pipWindow.on("closed", () => {
+      pipWindow = null;
+      notifyMain("pip-window-closed");
+    });
+
+    notifyMain("pip-window-opened");
     return { ok: true };
-  }
-
-  pipWindow = new BrowserWindow({
-    width: 640,
-    height: 360,
-    minWidth: 320,
-    minHeight: 180,
-    alwaysOnTop: true,
-    title: title ? `${title} - Pop-out` : "Pop-out Player",
-    backgroundColor: "#000000",
-    // Same custom title bar as the main window
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "hidden",
-    frame: process.platform !== "win32",
-    webPreferences: {
-      partition: "persist:player",
-      nodeIntegration: false,
-      contextIsolation: true,
-      // Injects the custom title bar and wires window-control IPC
-      preload: path.join(__dirname, "popout-preload.js"),
-    },
-  });
-
-  // Block all popup windows from the streaming site and any nested frames
-  installPopupHandler(pipWindow.webContents);
-  siteTweaks.attach(pipWindow.webContents);
-
-  // If the site uses <webview> elements (unlikely but safe), block there too
-  pipWindow.webContents.on("did-attach-webview", (_, wc) => {
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-  });
-
-  pipUaCustom = !!loadOpts.userAgent;
-  pipWindow.loadURL(url, loadOpts);
-
-  // Push maximize state into the popout renderer so the title bar icon updates
-  pipWindow.on("maximize", () => {
-    if (!pipWindow.isDestroyed())
-      pipWindow.webContents.send("popout-window-maximized", true);
-  });
-  pipWindow.on("unmaximize", () => {
-    if (!pipWindow.isDestroyed())
-      pipWindow.webContents.send("popout-window-maximized", false);
-  });
-
-  const notifyMain = (channel) => {
-    const mw = getMainWindow();
-    if (mw && !mw.isDestroyed()) mw.webContents.send(channel);
-  };
-
-  pipWindow.on("closed", () => {
-    pipWindow = null;
-    notifyMain("pip-window-closed");
-  });
-
-  notifyMain("pip-window-opened");
-  return { ok: true };
-});
+  },
+);
 
 ipcMain.handle("close-pip-window", () => {
   if (pipWindow && !pipWindow.isDestroyed()) pipWindow.close();

@@ -3668,7 +3668,7 @@ export default function SettingsPage({
     if (isElectron && profileId) {
       await window.electron.library.call("clearWatchData", profileId);
     }
-    if (isElectron) await window.electron.clearWatchData();
+    if (isElectron) await window.electron.clearWatchData(profileId);
     setTimeout(() => window.location.reload(), 800);
     return { msg: t("settings.storage.watchDataCleared") };
   };

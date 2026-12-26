@@ -29,6 +29,9 @@ const api = () => {
 const canAutoEnter = (profiles) =>
   profiles.length === 1 && !profiles[0].has_pin;
 
+/** Partition for a profile's player webviews (must match ipc/playerPartitions). */
+export const playerPartitionFor = (profileId) => `persist:profile-${profileId}`;
+
 let startPromise = null;
 
 export const sessionStore = createStore((set, get) => ({

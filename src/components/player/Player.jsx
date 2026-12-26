@@ -13,6 +13,7 @@
 // same props; this file is the `embed` one.
 
 import { useState, useEffect, useRef } from "react";
+import { useSession, playerPartitionFor } from "../../store/session";
 import { useTranslation } from "react-i18next";
 import {
   PLAYER_SOURCES,
@@ -150,6 +151,8 @@ export default function Player({
   const sourceLabel = PLAYER_SOURCES.find((s) => s.id === playerSource)?.label;
 
   const [loading, setLoading] = useState(true);
+  // Per-profile partition (§8.2): cookies/logins on sources stay per profile.
+  const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
   const [showSourceMenu, setShowSourceMenu] = useState(false);
   const [menuPos, setMenuPos] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
@@ -466,7 +469,7 @@ export default function Player({
         key={cleanUa ? "ua-clean" : "ua-default"}
         useragent={cleanUa ? CLEAN_USER_AGENT : undefined}
         src={pipOpen ? "about:blank" : activeUrl || "about:blank"}
-        partition="persist:player"
+        partition={partition}
         allowpopups="false"
         sandbox="allow-scripts allow-same-origin allow-forms"
         style={{
@@ -532,6 +535,7 @@ export default function Player({
               activeUrl,
               title,
               cleanUa ? CLEAN_USER_AGENT : null,
+              partition,
             );
           }}
           title={pipOpen ? t("player.closePopout") : t("player.popOutPlayer")}
