@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
 import PinPad from "./PinPad";
@@ -22,6 +22,20 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
   const [pendingPin, setPendingPin] = useState(null); // new profiles only
   const [pinStep, setPinStep] = useState(null); // null | {first?: string}
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const deleteBtn = useRef(null);
+  const confirmCancelBtn = useRef(null);
+  const confirmOpened = useRef(false);
+  // The clicked button unmounts when the row swaps, so move focus explicitly:
+  // onto the safe choice when the confirm opens, back to Delete when it closes.
+  useEffect(() => {
+    if (confirmDelete) {
+      confirmOpened.current = true;
+      confirmCancelBtn.current?.focus();
+    } else if (confirmOpened.current) {
+      confirmOpened.current = false;
+      deleteBtn.current?.focus();
+    }
+  }, [confirmDelete]);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
@@ -205,53 +219,62 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
           )}
         </div>
       </div>
-      <div className="profiles-actions">
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={save}
-          disabled={busy || !name.trim()}
+      {confirmDelete ? (
+        <div
+          key="confirm"
+          className="profiles-actions profile-confirm-delete"
+          role="alertdialog"
         >
-          {t("profiles.save")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost"
-          onClick={onDone}
-          disabled={busy}
-        >
-          {t("profiles.cancel")}
-        </button>
-        {!isNew && canDelete && !confirmDelete && (
+          <span>{t("profiles.deleteConfirm", { name: profile.name })}</span>
           <button
             type="button"
-            className="btn btn-ghost profile-delete"
-            onClick={() => setConfirmDelete(true)}
+            className="btn btn-primary"
+            onClick={remove}
+            disabled={busy}
           >
-            {t("profiles.delete")}
+            {t("profiles.deleteYes")}
           </button>
-        )}
-        {confirmDelete && (
-          <span className="profile-confirm-delete">
-            {t("profiles.deleteConfirm", { name: profile.name })}
+          <button
+            type="button"
+            className="btn btn-ghost"
+            ref={confirmCancelBtn}
+            onClick={() => setConfirmDelete(false)}
+            disabled={busy}
+          >
+            {t("profiles.cancel")}
+          </button>
+        </div>
+      ) : (
+        <div key="actions" className="profiles-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={save}
+            disabled={busy || !name.trim()}
+          >
+            {t("profiles.save")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={onDone}
+            disabled={busy}
+          >
+            {t("profiles.cancel")}
+          </button>
+          {!isNew && canDelete && (
             <button
               type="button"
-              className="btn btn-primary"
-              onClick={remove}
+              ref={deleteBtn}
+              className="btn btn-ghost profile-delete"
+              onClick={() => setConfirmDelete(true)}
               disabled={busy}
             >
-              {t("profiles.deleteYes")}
+              {t("profiles.delete")}
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setConfirmDelete(false)}
-            >
-              {t("profiles.cancel")}
-            </button>
-          </span>
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

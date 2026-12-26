@@ -4259,9 +4259,7 @@ html[data-win-titlebar][data-maximized] .main {
 }
 
 .profile-confirm-delete {
-    display: flex;
     align-items: center;
-    gap: 10px;
     color: var(--text2);
     font-size: 14px;
 }
