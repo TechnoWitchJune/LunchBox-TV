@@ -376,7 +376,9 @@ export default function MoviePage({
         <div
           className="detail-bg"
           style={{
-            backgroundImage: `url(${imgUrl(d.backdrop_path, "w1280")})`,
+            backgroundImage: d.backdrop_path
+              ? `url(${imgUrl(d.backdrop_path, "w1280")})`
+              : undefined,
           }}
         />
         <div className="detail-gradient" />

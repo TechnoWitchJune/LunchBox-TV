@@ -466,6 +466,16 @@ body,
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 
+/* Endless home rows in list view */
+.load-more-row {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+}
+.load-more-sentinel {
+    height: 1px;
+}
+
 body.compact-mode .cards-grid {
     grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
     gap: 10px;

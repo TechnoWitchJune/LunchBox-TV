@@ -896,6 +896,8 @@
       "trendingTV": "Trending Series",
       "topRated": "Top Rated"
     },
+    "showMore": "Show more",
+    "loadingMore": "Loading…",
     "offline": {
       "title": "No internet connection",
       "text": "Trending and search require an internet connection. Your downloads and library still work offline.",

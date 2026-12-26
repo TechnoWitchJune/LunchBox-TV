@@ -1,5 +1,5 @@
 import { recommendationInputs } from "../utils/recommendations";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import TrendingCarousel from "../components/TrendingCarousel";
@@ -9,6 +9,36 @@ import { useRatings, getRatingForItem } from "../utils/useRatings";
 import { isRestricted } from "../utils/ageRating";
 import { storage } from "../utils/storage";
 import { loadHomeLayout, loadHomeViewMode } from "../utils/homeLayout";
+import { usePagedFeed } from "../utils/usePagedFeed";
+
+const TRENDING_MOVIES = [
+  { media_type: "movie", paths: ["/trending/movie/week"] },
+];
+const TRENDING_TV = [{ media_type: "tv", paths: ["/trending/tv/week"] }];
+const TOP_RATED = [
+  { media_type: "movie", paths: ["/movie/top_rated"] },
+  { media_type: "tv", paths: ["/tv/top_rated"] },
+];
+
+// List view: rows stack vertically, so an endless row in the middle would
+// bury every row below it. Only the bottom row loads on scroll; the others
+// get a button.
+function LoadMoreSentinel({ onVisible }) {
+  const ref = useRef(null);
+  const cb = useRef(onVisible);
+  cb.current = onVisible;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const obs = new IntersectionObserver(
+      ([e]) => e.isIntersecting && cb.current(),
+      { root: document.querySelector(".main"), rootMargin: "600px 0px" },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  return <div ref={ref} className="load-more-sentinel" aria-hidden="true" />;
+}
 
 export default function HomePage({
   trending,
@@ -29,25 +59,100 @@ export default function HomePage({
   const { t } = useTranslation();
   const hero = trending[0];
 
-  const [recommendedItems, setRecommendedItems] = useState([]);
-  const [topRatedItems, setTopRatedItems] = useState([]);
-
   // Load layout config (order + visibility) once on mount
   const [layout] = useState(() => loadHomeLayout());
   const { order: rowOrder, visible: rowVisible } = layout;
 
   const [viewMode] = useState(() => loadHomeViewMode());
 
+  const fetchJson = useCallback((path) => tmdbFetch(path, apiKey), [apiKey]);
+  const live = !!apiKey && !offline;
+
+  // Recommended: each seed's /recommendations, then its /similar once those
+  // run out, interleaved; nothing this profile already played or watched.
+  const recInputs = useMemo(
+    () => recommendationInputs(history, watchedTitles),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [history?.length, watchedTitles?.length],
+  );
+  const recSources = useMemo(
+    () =>
+      recInputs.seeds.map((s) => {
+        const type = s.media_type === "tv" ? "tv" : "movie";
+        return {
+          media_type: type,
+          paths: [
+            `/${type}/${s.id}/recommendations`,
+            `/${type}/${s.id}/similar`,
+          ],
+        };
+      }),
+    [recInputs],
+  );
+  const recommended = usePagedFeed({
+    feedKey: `${apiKey}|${recSources.map((s) => s.paths[0]).join(",")}|${recInputs.exclude.size}`,
+    enabled: live && recSources.length > 0,
+    sources: recSources,
+    exclude: recInputs.exclude,
+    fetchJson,
+  });
+
+  // Trending: page 1 comes from App (it also feeds the hero and is cached).
+  const trendingMovies = usePagedFeed({
+    feedKey: trending, // a new array whenever App refetches (e.g. language)
+    enabled: live && trending.length > 0,
+    sources: TRENDING_MOVIES,
+    initial: trending,
+    fetchJson,
+  });
+  const trendingShows = usePagedFeed({
+    feedKey: trendingTV,
+    enabled: live && trendingTV.length > 0,
+    sources: TRENDING_TV,
+    initial: trendingTV,
+    fetchJson,
+  });
+  const topRated = usePagedFeed({
+    feedKey: apiKey,
+    enabled: live,
+    sources: TOP_RATED,
+    fetchJson,
+  });
+
+  const recommendedItems = recommended.items;
+  const topRatedItems = topRated.items;
+  // Before the feeds' first batch lands, show App's page 1 directly.
+  const trendingMovieItems = useMemo(
+    () =>
+      trendingMovies.items.length
+        ? trendingMovies.items
+        : trending.map((i) => ({ ...i, media_type: "movie" })),
+    [trendingMovies.items, trending],
+  );
+  const trendingTVItems = useMemo(
+    () =>
+      trendingShows.items.length
+        ? trendingShows.items
+        : trendingTV.map((i) => ({ ...i, media_type: "tv" })),
+    [trendingShows.items, trendingTV],
+  );
+
   // All items for batch ratings fetch
   const allItems = useMemo(
     () => [
       ...inProgress,
-      ...trending.map((i) => ({ ...i, media_type: "movie" })),
-      ...trendingTV.map((i) => ({ ...i, media_type: "tv" })),
+      ...trendingMovieItems,
+      ...trendingTVItems,
       ...recommendedItems,
       ...topRatedItems,
     ],
-    [inProgress, trending, trendingTV, recommendedItems, topRatedItems],
+    [
+      inProgress,
+      trendingMovieItems,
+      trendingTVItems,
+      recommendedItems,
+      topRatedItems,
+    ],
   );
 
   const { ratingsMap, ageLimitSetting } = useRatings(allItems);
@@ -77,113 +182,18 @@ export default function HomePage({
     return recommendedItems.filter((item) => !itemRestricted(item));
   }, [recommendedItems, itemRestricted]);
 
-  // Fetch personalised recommendations from multiple recent history items
-  useEffect(() => {
-    if (!apiKey || offline) return;
-    // Seeds include titles marked watched without playing them here.
-    const { seeds: sources, exclude: watchedIds } = recommendationInputs(
-      history,
-      watchedTitles,
-    );
-    if (sources.length === 0) return;
-
-    const controller = new AbortController();
-
-    // For each source, try /recommendations first, fall back to /similar
-    const fetches = sources.map((source) => {
-      const type = source.media_type === "tv" ? "tv" : "movie";
-      return tmdbFetch(`/${type}/${source.id}/recommendations`, apiKey, {
-        signal: controller.signal,
-      })
-        .then((data) => {
-          const results = (data.results || []).map((i) => ({
-            ...i,
-            media_type: type,
-          }));
-          if (results.length > 0) return results;
-          // Fall back to /similar if /recommendations returned nothing
-          return tmdbFetch(`/${type}/${source.id}/similar`, apiKey, {
-            signal: controller.signal,
-          }).then((d) =>
-            (d.results || []).map((i) => ({ ...i, media_type: type })),
-          );
-        })
-        .catch(() => []);
-    });
-
-    Promise.all(fetches)
-      .then((arrays) => {
-        // Interleave results from each source for variety
-        const merged = [];
-        const maxLen = Math.max(...arrays.map((a) => a.length));
-        for (let i = 0; i < maxLen; i++) {
-          for (const arr of arrays) {
-            if (arr[i]) merged.push(arr[i]);
-          }
-        }
-
-        // Deduplicate and filter out already-watched items
-        const seen = new Set();
-        const deduped = merged.filter((item) => {
-          const key = `${item.media_type}_${item.id}`;
-          if (seen.has(key) || watchedIds.has(key)) return false;
-          seen.add(key);
-          return true;
-        });
-
-        setRecommendedItems(deduped.slice(0, 20));
-      })
-      .catch((e) => {
-        if (e.name !== "AbortError")
-          console.warn("Recommendations fetch failed", e);
-      });
-
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiKey, offline, history?.length, watchedTitles?.length]);
-
-  // Fetch top rated movies + TV, merge and shuffle
-  useEffect(() => {
-    if (!apiKey || offline) return;
-    const controller = new AbortController();
-    Promise.all([
-      tmdbFetch("/movie/top_rated?page=1", apiKey, {
-        signal: controller.signal,
-      }),
-      tmdbFetch("/tv/top_rated?page=1", apiKey, { signal: controller.signal }),
-    ])
-      .then(([moviesData, tvData]) => {
-        const movies = (moviesData.results || [])
-          .slice(0, 8)
-          .map((i) => ({ ...i, media_type: "movie" }));
-        const tv = (tvData.results || [])
-          .slice(0, 8)
-          .map((i) => ({ ...i, media_type: "tv" }));
-        // Interleave movies and TV for variety
-        const merged = [];
-        const max = Math.max(movies.length, tv.length);
-        for (let i = 0; i < max; i++) {
-          if (movies[i]) merged.push(movies[i]);
-          if (tv[i]) merged.push(tv[i]);
-        }
-        setTopRatedItems(merged);
-      })
-      .catch((e) => {
-        if (e.name !== "AbortError") console.warn("Top rated fetch failed", e);
-      });
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiKey, offline]);
-
-  // Stable pre-built item arrays for carousels, capped at 10
-  const trendingMovieItems = useMemo(
-    () => trending.slice(0, 10).map((i) => ({ ...i, media_type: "movie" })),
-    [trending],
-  );
-  const trendingTVItems = useMemo(
-    () => trendingTV.slice(0, 10).map((i) => ({ ...i, media_type: "tv" })),
-    [trendingTV],
-  );
+  const pagedRows = {
+    recommended: { items: filteredRecommendedItems, feed: recommended },
+    trendingMovies: { items: trendingMovieItems, feed: trendingMovies },
+    trendingTV: { items: trendingTVItems, feed: trendingShows },
+    topRated: { items: topRatedItems, feed: topRated },
+  };
+  // The bottom-most row on screen may load on scroll (see LoadMoreSentinel).
+  const lastRowId = [...rowOrder].reverse().find((id) => {
+    if (!rowVisible[id]) return false;
+    if (id === "continue") return inProgress.length > 0;
+    return pagedRows[id]?.items.length > 0;
+  });
 
   return (
     <div className="fade-in">
@@ -229,7 +239,9 @@ export default function HomePage({
           <div
             className="hero-bg"
             style={{
-              backgroundImage: `url(${imgUrl(hero.backdrop_path, "original")})`,
+              backgroundImage: hero.backdrop_path
+                ? `url(${imgUrl(hero.backdrop_path, "original")})`
+                : undefined,
             }}
           />
           <div className="hero-gradient" />
@@ -297,128 +309,65 @@ export default function HomePage({
           );
         }
 
-        // Render a section as a flat cards-grid (list view)
-        const renderList = (key, title, titleHighlight, items) => {
-          if (!items || items.length === 0) return null;
+        const row = pagedRows[id];
+        if (!row || row.items.length === 0) return null;
+        const { items, feed } = row;
+        const title = t(`home.rows.${id}`);
+
+        if (viewMode !== "list") {
           return (
-            <div key={key} className="section">
-              <div className="section-title">
-                {titleHighlight ? (
-                  <>
-                    {title}&nbsp;
-                    <span style={{ color: "var(--red)" }}>
-                      {titleHighlight}
-                    </span>
-                  </>
-                ) : (
-                  title
-                )}
-              </div>
-              <div className="cards-grid">
-                {items.map((item) => {
-                  const type = item.media_type === "tv" ? "tv" : "movie";
-                  const rk = `${type}_${item.id}`;
-                  const rd = enrichedRatingsMap[rk] || {};
-                  return (
-                    <MediaCard
-                      key={`${item.media_type}_${item.id}`}
-                      item={item}
-                      onClick={() => onSelect(item)}
-                      progress={0}
-                      watched={watched}
-                      onMarkWatched={onMarkWatched}
-                      onMarkUnwatched={onMarkUnwatched}
-                      ageRating={rd.cert}
-                      restricted={rd.restricted}
-                    />
-                  );
-                })}
-              </div>
+            <TrendingCarousel
+              key={id}
+              items={items}
+              title={title}
+              onSelect={onSelect}
+              ratingsMap={enrichedRatingsMap}
+              hasMore={feed.hasMore}
+              onNearEnd={feed.loadMore}
+            />
+          );
+        }
+
+        // List view: a flat cards-grid
+        return (
+          <div key={id} className="section" data-row={id}>
+            <div className="section-title">{title}</div>
+            <div className="cards-grid">
+              {items.map((item) => {
+                const type = item.media_type === "tv" ? "tv" : "movie";
+                const rk = `${type}_${item.id}`;
+                const rd = enrichedRatingsMap[rk] || {};
+                return (
+                  <MediaCard
+                    key={`${item.media_type}_${item.id}`}
+                    item={item}
+                    onClick={() => onSelect(item)}
+                    progress={0}
+                    watched={watched}
+                    onMarkWatched={onMarkWatched}
+                    onMarkUnwatched={onMarkUnwatched}
+                    ageRating={rd.cert}
+                    restricted={rd.restricted}
+                  />
+                );
+              })}
             </div>
-          );
-        };
-
-        if (id === "recommended") {
-          if (filteredRecommendedItems.length === 0) return null;
-          if (viewMode === "list")
-            return renderList(
-              "recommended",
-              t("home.rows.recommended"),
-              null,
-              filteredRecommendedItems,
-            );
-          return (
-            <TrendingCarousel
-              key="recommended"
-              items={filteredRecommendedItems}
-              title={t("home.rows.recommended")}
-              onSelect={onSelect}
-              ratingsMap={enrichedRatingsMap}
-            />
-          );
-        }
-
-        if (id === "trendingMovies") {
-          if (trendingMovieItems.length === 0) return null;
-          if (viewMode === "list")
-            return renderList(
-              "trendingMovies",
-              t("home.rows.trendingMovies"),
-              null,
-              trendingMovieItems,
-            );
-          return (
-            <TrendingCarousel
-              key="trendingMovies"
-              items={trendingMovieItems}
-              title={t("home.rows.trendingMovies")}
-              onSelect={onSelect}
-              ratingsMap={enrichedRatingsMap}
-            />
-          );
-        }
-
-        if (id === "trendingTV") {
-          if (trendingTVItems.length === 0) return null;
-          if (viewMode === "list")
-            return renderList(
-              "trendingTV",
-              t("home.rows.trendingTV"),
-              null,
-              trendingTVItems,
-            );
-          return (
-            <TrendingCarousel
-              key="trendingTV"
-              items={trendingTVItems}
-              title={t("home.rows.trendingTV")}
-              onSelect={onSelect}
-              ratingsMap={enrichedRatingsMap}
-            />
-          );
-        }
-
-        if (id === "topRated") {
-          if (topRatedItems.length === 0) return null;
-          if (viewMode === "list")
-            return renderList(
-              "topRated",
-              t("home.rows.topRated"),
-              null,
-              topRatedItems,
-            );
-          return (
-            <TrendingCarousel
-              key="topRated"
-              items={topRatedItems}
-              title={t("home.rows.topRated")}
-              onSelect={onSelect}
-              ratingsMap={enrichedRatingsMap}
-            />
-          );
-        }
-
-        return null;
+            {feed.hasMore &&
+              (id === lastRowId ? (
+                <LoadMoreSentinel onVisible={feed.loadMore} />
+              ) : (
+                <div className="load-more-row">
+                  <button
+                    className="btn btn-secondary load-more-btn"
+                    onClick={feed.loadMore}
+                    disabled={feed.loading}
+                  >
+                    {feed.loading ? t("home.loadingMore") : t("home.showMore")}
+                  </button>
+                </div>
+              ))}
+          </div>
+        );
       })}
     </div>
   );
