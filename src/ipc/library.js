@@ -207,6 +207,8 @@ function register(getMainWindow) {
       GUARDED_CALLS[op]?.(getGuard(), ...args);
       const result = getRepo()[op](...args);
       if (op === "createProfile") getGuard().afterCreate(result);
+      // New profiles (created, migrated or imported) get the old cookies.
+      if (PROFILE_CREATING_OPS.has(op)) seedAll();
       if (op === "deleteProfile") wipeProfilePartition(args[0]);
       return result;
     }),
@@ -322,6 +324,7 @@ function register(getMainWindow) {
         }
       }
       const result = getRepo().importBundle(bundle);
+      seedAll();
       return { ...result, avatarsWritten };
     }),
   );
@@ -345,6 +348,49 @@ function register(getMainWindow) {
   app.on("will-quit", close);
 }
 
+/**
+ * Copy the pre-profiles player cookies (captcha clearances etc.) into these
+ * profiles' partitions, once each. See cookieSeed.js. Never throws.
+ */
+async function seedPlayerCookies(profileIds) {
+  try {
+    const { session } = require("electron");
+    const { partitionFor } = require("./playerPartitions");
+    const r = getRepo();
+    const results = await require("./cookieSeed").seedProfiles({
+      profileIds,
+      fromPartition: (p) => session.fromPartition(p),
+      partitionFor,
+      getFlag: (k) => r.getFlag(k),
+      setFlag: (k, v) => r.setFlag(k, v),
+      legacyExists: () =>
+        fs.existsSync(
+          path.join(app.getPath("userData"), "Partitions", "player"),
+        ),
+    });
+    for (const x of results) {
+      console.log(
+        `[library] seeded ${x.copied} player cookies into profile ${x.id}` +
+          (x.failed ? ` (${x.failed} refused)` : ""),
+      );
+    }
+  } catch (e) {
+    console.warn("[library] cookie seeding failed:", e.message);
+  }
+}
+
+const PROFILE_CREATING_OPS = new Set([
+  "createProfile",
+  "importLegacy",
+  "importLegacyInto",
+]);
+const seedAll = () =>
+  seedPlayerCookies(
+    getRepo()
+      .listProfiles()
+      .map((p) => p.id),
+  );
+
 /** For other IPC modules: device-wide destructive actions (see profileGuard). */
 const requireAdultForGeneral = () => getGuard().beforeGeneral();
 
@@ -355,4 +401,5 @@ module.exports = {
   hashPin,
   checkPin,
   requireAdultForGeneral,
+  seedPlayerCookies,
 };

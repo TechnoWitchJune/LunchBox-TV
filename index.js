@@ -838,8 +838,24 @@ if (!gotTheLock) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     _bench("app ready");
+    // Carry the shared pre-profiles player cookies (captcha clearances…)
+    // into each profile once, before any player loads. Bounded so a slow
+    // disk can't hold up startup.
+    try {
+      const ids = libraryIpc
+        .getRepo()
+        .listProfiles()
+        .map((p) => p.id);
+      await Promise.race([
+        libraryIpc.seedPlayerCookies(ids),
+        new Promise((r) => setTimeout(r, 3000)),
+      ]);
+    } catch (e) {
+      console.warn("[startup] cookie seeding skipped:", e.message);
+    }
+    _bench("player cookies seeded");
     createWindow();
   });
   app.on("window-all-closed", () => app.quit());
