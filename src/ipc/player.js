@@ -5,52 +5,44 @@ const { spawn, spawnSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
-const http = require("http");
+const crypto = require("crypto");
 const os = require("os");
 
 let _updateAbortController = null;
 
-// ── Trusted release sources for the auto-updater ──────────────────────────────
-// Same validation logic applies to every entry below, adding a new source
-// means adding a row here, not a new code path.
-//
-// IMPORTANT: GitHub and Codeberg use completely different asset URL structures:
-//   GitHub:   https://github.com/<owner>/<repo>/releases/download/<tag>/<file>
-//   Codeberg: https://codeberg.org/attachments/<uuid>
-//             (Gitea stores release attachments under /attachments/, not under the repo path)
-const TRUSTED_UPDATE_SOURCES = [
-  {
-    id: "github",
-    origin: "https://github.com",
-    // Must match the full repo path so an attacker can't use
-    // a different repo on github.com to serve a malicious binary.
-    pathPrefix: "/truelockmc/streambert/releases/download/",
-    redirectHosts: [
-      "github.com",
-      "objects.githubusercontent.com",
-      "release-assets.githubusercontent.com",
-    ],
-  },
-  {
-    id: "codeberg",
-    origin: "https://codeberg.org",
-    // Codeberg (Gitea) release assets are served from /attachments/<uuid>.
-    // The UUID is random and unguessable.
-    pathPrefix: "/attachments/",
-    redirectHosts: ["codeberg.org"],
-  },
-];
+// ── Auto-updater trust ────────────────────────────────────────────────────────
+// Only release assets of this app's GitHub repo are accepted, and only after
+// their SHA-256 has been resolved from the release and matched on disk. See
+// updateVerify.js for where the expected hash comes from and its limits.
+const updateVerify = require("./updateVerify");
 
-// Returns the matching trusted source for a parsed URL, or null.
-function findTrustedUpdateSource(parsedUrl) {
-  return (
-    TRUSTED_UPDATE_SOURCES.find(
-      (s) =>
-        parsedUrl.origin === s.origin &&
-        parsedUrl.pathname.startsWith(s.pathPrefix),
-    ) || null
-  );
+async function fetchFromGitHub(url, accept) {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "LunchBoxTV-AutoUpdater", Accept: accept },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching release info`);
+  // fetch() follows redirects itself: re-check where we actually ended up.
+  const finalUrl = res.url || url;
+  if (
+    !finalUrl.startsWith("https://api.github.com/") &&
+    !updateVerify.isTrustedAssetDownload(finalUrl)
+  ) {
+    throw new Error("Release info redirected to an untrusted host");
+  }
+  return res;
 }
+
+const updateVerifyDeps = {
+  fetchJson: async (url) =>
+    (await fetchFromGitHub(url, "application/vnd.github+json")).json(),
+  fetchText: async (url) =>
+    (await fetchFromGitHub(url, "application/octet-stream")).text(),
+};
+
+// POSIX single-quote escaping for paths interpolated into the update script.
+const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // ── Stream metadata (Referer / UA) remembered per captured m3u8 URL ──────────
 // The session hook in index.js records these so "open in external player" can
@@ -544,23 +536,28 @@ function register(getMainWindow, { writeSecretMigration }) {
         return { ok: false, error: "Invalid format" };
       }
 
-      let parsed;
-      try {
-        parsed = new URL(url);
-      } catch {
-        return { ok: false, error: "Invalid URL" };
-      }
-
-      // Same check for every trusted source (GitHub, Codeberg, ...)
-      // see TRUSTED_UPDATE_SOURCES above.
-      const trustedSource = findTrustedUpdateSource(parsed);
-      if (!trustedSource) {
+      if (!updateVerify.parseReleaseAssetUrl(url)) {
         return { ok: false, error: "Unauthorized update source" };
       }
-      const ALLOWED_REDIRECT_HOSTS = trustedSource.redirectHosts;
+      const ALLOWED_REDIRECT_HOSTS = updateVerify.RELEASE_REDIRECT_HOSTS;
 
       _updateAbortController = new AbortController();
       const { signal } = _updateAbortController;
+
+      // Resolve the expected hash BEFORE downloading: no hash, no update.
+      let expected;
+      try {
+        expected = await updateVerify.resolveExpectedSha256(
+          url,
+          updateVerifyDeps,
+        );
+      } catch (e) {
+        return {
+          ok: false,
+          error: `Update not verifiable: ${e.message}. Download it manually from the releases page.`,
+        };
+      }
+      if (signal.aborted) return { ok: false, error: "Cancelled" };
 
       const ext =
         format === "exe"
@@ -572,7 +569,14 @@ function register(getMainWindow, { writeSecretMigration }) {
               : format === "dmg"
                 ? ".dmg"
                 : ".AppImage";
-      const destPath = path.join(os.tmpdir(), `streambert-update${ext}`);
+      // Private 0700 directory: on Linux /tmp is shared, and a predictable
+      // path would let another local user swap the file between the hash
+      // check and execution.
+      const workDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "lunchbox-tv-update-"),
+      );
+      const destPath = path.join(workDir, `lunchbox-tv-update${ext}`);
+      const hash = crypto.createHash("sha256");
 
       await new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new Error("Cancelled"));
@@ -588,18 +592,20 @@ function register(getMainWindow, { writeSecretMigration }) {
           } catch {
             return reject(new Error("Invalid redirect URL"));
           }
-          if (!ALLOWED_REDIRECT_HOSTS.includes(reqParsed.hostname)) {
+          if (
+            reqParsed.protocol !== "https:" ||
+            !ALLOWED_REDIRECT_HOSTS.includes(reqParsed.hostname)
+          ) {
             return reject(
               new Error(`Untrusted redirect host: ${reqParsed.hostname}`),
             );
           }
 
-          const lib = reqUrl.startsWith("https") ? https : http;
-          const req = lib.get(
+          const req = https.get(
             reqUrl,
             {
               headers: {
-                "User-Agent": "Streambert-AutoUpdater",
+                "User-Agent": "LunchBoxTV-AutoUpdater",
                 Accept: "application/octet-stream",
               },
             },
@@ -633,6 +639,7 @@ function register(getMainWindow, { writeSecretMigration }) {
                   return;
                 }
                 downloaded += chunk.length;
+                hash.update(chunk);
                 file.write(chunk);
                 const percent =
                   total > 0 ? Math.round((downloaded / total) * 100) : 0;
@@ -664,6 +671,17 @@ function register(getMainWindow, { writeSecretMigration }) {
 
       if (signal.aborted) return { ok: false, error: "Cancelled" };
 
+      const actual = hash.digest("hex");
+      if (actual !== expected.sha256) {
+        try {
+          fs.rmSync(workDir, { recursive: true, force: true });
+        } catch {}
+        return {
+          ok: false,
+          error: "Downloaded update failed its checksum and was deleted.",
+        };
+      }
+
       // ── Helper: send "Installing…" to renderer ──────────────────────────────
       const sendInstalling = () => {
         const mw = getMainWindow();
@@ -680,16 +698,16 @@ function register(getMainWindow, { writeSecretMigration }) {
         fs.chmodSync(destPath, 0o755);
         const currentAppImage = process.env.APPIMAGE;
         if (currentAppImage) {
-          const scriptPath = path.join(os.tmpdir(), "streambert-update.sh");
+          const scriptPath = path.join(workDir, "lunchbox-tv-update.sh");
           const pid = process.pid;
           const target = currentAppImage;
           const scriptContent =
             [
               "#!/bin/sh",
               `while kill -0 ${pid} 2>/dev/null; do sleep 0.2; done`,
-              `mv -f "${destPath}" "${target}"`,
-              `chmod +x "${target}"`,
-              `"${target}" &`,
+              `mv -f ${shQuote(destPath)} ${shQuote(target)}`,
+              `chmod +x ${shQuote(target)}`,
+              `${shQuote(target)} &`,
             ].join("\n") + "\n";
           fs.writeFileSync(scriptPath, scriptContent, { mode: 0o755 });
           spawn("sh", [scriptPath], {
@@ -798,7 +816,6 @@ function register(getMainWindow, { writeSecretMigration }) {
   // CSP. Fetch them here in the main process and return a base64 data-URI.
 
   const ALLOWED_IMAGE_HOSTS = new Set([
-    "codeberg.org",
     "github.com",
     "user-images.githubusercontent.com",
     "private-user-images.githubusercontent.com",

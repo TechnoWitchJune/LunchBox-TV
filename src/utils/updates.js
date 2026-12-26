@@ -1,10 +1,14 @@
 // ── App Update Utilities ──────────────────────────────────────────────────────
 // Centralised update-check logic. Imported by both App.jsx and SettingsPage.jsx.
 //
-// Supports multiple release sources (GitHub + Codeberg).
+// Releases come from this app's GitHub repo only. The upstream Codeberg
+// mirror was removed: a second source is a second place to trust, and the
+// main process now verifies every artifact's SHA-256 against the GitHub
+// release before running it (src/ipc/updateVerify.js).
 
-export const GITHUB_REPO = "truelockmc/streambert";
-export const CODEBERG_REPO = "truelockmc/streambert";
+import brand from "../brand.json";
+
+export const GITHUB_REPO = brand.repo;
 
 // ── Source registry ───────────────────────────────────────────────────────────
 // Each entry just describes *where* to fetch from and how to build the
@@ -17,16 +21,14 @@ export const UPDATE_SOURCES = {
     headers: { Accept: "application/vnd.github+json" },
     fallbackUrl: `https://github.com/${GITHUB_REPO}/releases/latest`,
   },
-  codeberg: {
-    id: "codeberg",
-    label: "Codeberg",
-    apiUrl: `https://codeberg.org/api/v1/repos/${CODEBERG_REPO}/releases?limit=10`,
-    headers: { Accept: "application/json" },
-    fallbackUrl: `https://codeberg.org/${CODEBERG_REPO}/releases`,
-  },
 };
 
 export const DEFAULT_UPDATE_SOURCE = "github";
+
+// A stored preference from upstream may name a source that no longer exists.
+export function resolveUpdateSource(id) {
+  return UPDATE_SOURCES[id] ? id : DEFAULT_UPDATE_SOURCE;
+}
 
 // Normalise "1.3" → "1.3.0" so semver comparison works correctly
 export function normaliseVersion(v) {
@@ -58,7 +60,7 @@ async function getCurrentVersion() {
  * endpoint and headers differ (see UPDATE_SOURCES above).
  */
 export async function checkForUpdates(source = DEFAULT_UPDATE_SOURCE) {
-  const cfg = UPDATE_SOURCES[source];
+  const cfg = UPDATE_SOURCES[resolveUpdateSource(source)];
   if (!cfg) throw new Error(`Unknown update source: ${source}`);
 
   const currentVersion = await getCurrentVersion();

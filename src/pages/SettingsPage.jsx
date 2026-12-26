@@ -641,36 +641,38 @@ function VersionSection() {
             : t("settings.version.check")}
         </button>
 
-        {/* Update source toggle */}
-        <div
-          style={{
-            display: "inline-flex",
-            border: "1px solid var(--border)",
-            borderRadius: 8,
-            overflow: "hidden",
-          }}
-        >
-          {Object.values(UPDATE_SOURCES).map((src) => (
-            <button
-              key={src.id}
-              onClick={() => changeSource(src.id)}
-              disabled={checking}
-              title={t("settings.version.checkVia", { source: src.label })}
-              style={{
-                border: "none",
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                cursor: checking ? "not-allowed" : "pointer",
-                background:
-                  updateSource === src.id ? "var(--red)" : "var(--surface2)",
-                color: updateSource === src.id ? "#fff" : "var(--text3)",
-              }}
-            >
-              {src.label}
-            </button>
-          ))}
-        </div>
+        {/* Update source toggle (hidden while there is only one source) */}
+        {Object.keys(UPDATE_SOURCES).length > 1 && (
+          <div
+            style={{
+              display: "inline-flex",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              overflow: "hidden",
+            }}
+          >
+            {Object.values(UPDATE_SOURCES).map((src) => (
+              <button
+                key={src.id}
+                onClick={() => changeSource(src.id)}
+                disabled={checking}
+                title={t("settings.version.checkVia", { source: src.label })}
+                style={{
+                  border: "none",
+                  padding: "6px 12px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: checking ? "not-allowed" : "pointer",
+                  background:
+                    updateSource === src.id ? "var(--red)" : "var(--surface2)",
+                  color: updateSource === src.id ? "#fff" : "var(--text3)",
+                }}
+              >
+                {src.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {result && !result.error && result.hasUpdate && (
           <button
