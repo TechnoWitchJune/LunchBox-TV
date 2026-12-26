@@ -1,0 +1,5 @@
+{"v":1,"op":"upsert","entity":"watch_state","id":"p_7a1c|tv:1396:s2e5","ts":1766745600123,"dev":"P56IOI7","seq":4182,"data":{"profile_id":"p_7a1c","media_key":"tv:1396:s2e5","tmdb_id":1396,"media_type":"tv","season":2,"episode":5,"position_s":1442.5,"duration_s":2820,"completed":0,"last_played":1766745600,"play_count":1}}
+{"v":1,"op":"delete","entity":"playlists","id":"pl_9f32","ts":1766745611001,"dev":"P56IOI7","seq":4183}
+this line is corrupt {
+{"v":2,"op":"upsert","entity":"watch_state","id":"p_7a1c|tv:1396:s2e6","ts":1766745620000,"dev":"P56IOI7","seq":4184,"data":{},"future":"field"}
+{"v":1,"op":"upsert","entity":"playlists","id":"pl_aa01","ts":17667456
