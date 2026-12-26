@@ -42,6 +42,7 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { libraryStore } from "../store/library";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -557,6 +558,7 @@ export default function MoviePage({
             progressKey={progressKey}
             progressResetKey={String(isWatched)}
             onSaveProgress={saveProgress}
+            resumeAt={libraryStore.getState().resumePositionOf(progressKey)}
             onMarkWatched={onMarkWatched}
             watchedThreshold={watchedThreshold}
           />

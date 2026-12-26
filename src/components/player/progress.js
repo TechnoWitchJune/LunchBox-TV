@@ -99,3 +99,26 @@ export function evaluateProgressSample(
     markWatched,
   };
 }
+
+// ── Resume ──────────────────────────────────────────────────────────────────
+
+export const RESUME = {
+  minS: 15, // don't bother resuming the first few seconds
+  tailS: 30, // never resume into the last stretch (credits)
+  aheadToleranceS: 10, // embed already resumed itself if it's this close
+};
+
+/**
+ * Where to seek on the first usable sample, or null to leave playback alone.
+ * @param result    probe sample { currentTime, duration }
+ * @param target    saved position in seconds
+ */
+export function resumeTarget(result, target, { watchedThreshold = 0 } = {}) {
+  if (!result || !(result.duration > 0)) return null;
+  const t = Number(target);
+  if (!Number.isFinite(t) || t < RESUME.minS) return null;
+  const tail = Math.max(RESUME.tailS, Number(watchedThreshold) || 0);
+  if (t > result.duration - tail) return null;
+  if (result.currentTime >= t - RESUME.aheadToleranceS) return null;
+  return t;
+}

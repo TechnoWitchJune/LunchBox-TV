@@ -44,6 +44,7 @@ import {
   seekToJs,
   evaluateProgressSample,
   initialProgressState,
+  resumeTarget,
 } from "./progress";
 
 const overlayStyle = (zIndex, background) => ({
@@ -96,7 +97,8 @@ function useGamepadEnabled() {
  * @param {() => void} props.onExit       controller "leave player" (B)
  * @param {string|null} props.progressKey
  * @param {string} [props.progressResetKey]  re-arms the auto-mark guard
- * @param {(key, pct) => void} props.onSaveProgress
+ * @param {(key, pct, {seconds, duration}) => void} props.onSaveProgress
+ * @param {number} [props.resumeAt]       saved position (s) to resume from
  * @param {(key) => void} props.onMarkWatched
  * @param {number} props.watchedThreshold seconds before the end = watched
  * @param {number} [props.tickMs]         sample interval (progress still saved every 5s)
@@ -123,6 +125,7 @@ export default function Player({
   progressKey,
   progressResetKey,
   onSaveProgress,
+  resumeAt = 0,
   onMarkWatched,
   watchedThreshold,
   tickMs = PROGRESS_SAVE_INTERVAL_MS,
@@ -163,6 +166,7 @@ export default function Player({
   // Latest callbacks, read from intervals without restarting them
   const cb = useRef({});
   cb.current = {
+    resumeAt,
     onSaveProgress,
     onMarkWatched,
     onSample,
@@ -313,6 +317,17 @@ export default function Player({
     );
     let tickCount = 0;
     let interval = null;
+    // Resume once per (title, source): a source switch starts a new embed at 0.
+    let resumeChecked = false;
+
+    const seek = (wv, seconds) => {
+      const wcId =
+        pipWebContentsIdRef.current ??
+        (progressViaFrames ? wv.getWebContentsId() : null);
+      if (wcId != null && window.electron?.seekVideo)
+        return window.electron.seekVideo(wcId, seconds);
+      return wv.executeJavaScript(seekToJs(seconds));
+    };
 
     const probe = async (wv) => {
       // While popped out, the main webview is about:blank: ask the pop-out.
@@ -335,6 +350,21 @@ export default function Player({
           const result = await probe(wv);
           await cb.current.onSample?.(result);
 
+          if (!resumeChecked && result?.duration > 0) {
+            resumeChecked = true;
+            const target = resumeTarget(result, cb.current.resumeAt, {
+              watchedThreshold,
+            });
+            if (target != null) {
+              try {
+                await seek(wv, target);
+                // Don't let the reset guard "correct" the jump forward.
+                progressState.current.lastKnownTime = target;
+              } catch {}
+              return;
+            }
+          }
+
           tickCount++;
           if (tickCount % savesEvery !== 0) return;
 
@@ -345,12 +375,15 @@ export default function Player({
           });
           if (r.kind === "seekBack") {
             try {
-              await wv.executeJavaScript(seekToJs(r.seekTo));
+              await seek(wv, r.seekTo);
             } catch {}
             return;
           }
           if (r.kind !== "save") return;
-          cb.current.onSaveProgress(progressKey, r.pct);
+          cb.current.onSaveProgress(progressKey, r.pct, {
+            seconds: r.seconds,
+            duration: result.duration,
+          });
           // Seconds too, so Downloads can show the resume position
           storage.set("dlTime_" + progressKey, r.seconds);
           if (r.markWatched) cb.current.onMarkWatched?.(progressKey);

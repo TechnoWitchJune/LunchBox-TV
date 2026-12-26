@@ -120,6 +120,8 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
+  seekVideo: (webContentsId, seconds) =>
+    ipcRenderer.invoke("seek-video", webContentsId, seconds),
   clearWatchData: (profileId) =>
     ipcRenderer.invoke("clear-watch-data", profileId),
   deleteAllDownloads: () => ipcRenderer.invoke("delete-all-downloads"),

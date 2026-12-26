@@ -53,6 +53,7 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { libraryStore } from "../store/library";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { seekToJs } from "../components/player/progress";
 
@@ -1458,6 +1459,9 @@ export default function TVPage({
                 onExit={() => setPlaying(false)}
                 progressKey={currentProgressKey}
                 onSaveProgress={saveProgress}
+                resumeAt={libraryStore
+                  .getState()
+                  .resumePositionOf(currentProgressKey)}
                 onMarkWatched={onMarkWatched}
                 watchedThreshold={watchedThreshold}
                 tickMs={aniSkipActive ? 1000 : 5000}
