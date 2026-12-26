@@ -1,0 +1,240 @@
+// ── IPC: library.db (profiles, watch state, playlists, profile settings) ──────
+//
+// The renderer gets an explicit allowlist of repository operations — never
+// raw SQL, never pin_hash. Calls are accepted only from the app's own main
+// window (not webview guests, not the pop-out player).
+
+"use strict";
+
+const { app, ipcMain } = require("electron");
+const path = require("path");
+const crypto = require("crypto");
+const fs = require("fs");
+const { openDatabase } = require("../db/schema");
+const { createRepo } = require("../db/repo");
+
+let repo = null;
+let db = null;
+
+function getRepo() {
+  if (!repo) {
+    db = openDatabase(path.join(app.getPath("userData"), "library.db"));
+    repo = createRepo(db);
+  }
+  return repo;
+}
+
+function close() {
+  try {
+    db?.close();
+  } catch {
+    /* already closed */
+  }
+  db = null;
+  repo = null;
+}
+
+// Repository methods the renderer may call, by name.
+const ALLOWED_OPS = new Set([
+  "listProfiles",
+  "createProfile",
+  "deleteProfile",
+  "recordPlay",
+  "saveProgress",
+  "setCompleted",
+  "removeFromHistory",
+  "clearWatchData",
+  "listPlaylists",
+  "createPlaylist",
+  "renamePlaylist",
+  "deletePlaylist",
+  "listItems",
+  "addItem",
+  "removeItem",
+  "reorderItems",
+  "setSetting",
+  "upsertMeta",
+  "importLegacy",
+  "snapshot",
+]);
+
+// ── PINs ─────────────────────────────────────────────────────────────────────
+// scrypt, per-profile random salt. A PIN guards a profile on this screen
+// only; pin_hash is never sent to the renderer and never synced (§16.1.4).
+
+const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 32 };
+
+function hashPin(pin) {
+  const salt = crypto.randomBytes(16);
+  const key = crypto.scryptSync(String(pin), salt, SCRYPT.keylen, SCRYPT);
+  return `scrypt$${SCRYPT.N}$${salt.toString("base64")}$${key.toString("base64")}`;
+}
+
+function checkPin(pin, stored) {
+  const [scheme, n, saltB64, keyB64] = String(stored).split("$");
+  if (scheme !== "scrypt") return false;
+  const expected = Buffer.from(keyB64, "base64");
+  const key = crypto.scryptSync(
+    String(pin),
+    Buffer.from(saltB64, "base64"),
+    expected.length,
+    { ...SCRYPT, N: Number(n) },
+  );
+  return crypto.timingSafeEqual(key, expected);
+}
+
+const validPin = (pin) => typeof pin === "string" && /^\d{4,8}$/.test(pin);
+
+// ── Avatars ──────────────────────────────────────────────────────────────────
+// Content-addressed (§16.1.4): avatars/<sha256>.png, so two devices changing
+// the same profile's picture never edit the same file. Resized to ≤512px on
+// import. Served to the renderer as data: URLs (CSP-safe, no file:// access).
+
+const AVATAR_MAX = 512;
+const SHA_RE = /^[0-9a-f]{64}$/;
+const avatarDir = () => path.join(app.getPath("userData"), "avatars");
+
+async function importAvatar(win) {
+  const { dialog, nativeImage } = require("electron");
+  const res = await dialog.showOpenDialog(win, {
+    properties: ["openFile"],
+    filters: [{ name: "Images", extensions: ["png", "jpg", "jpeg", "webp"] }],
+  });
+  if (res.canceled || !res.filePaths[0]) return null;
+  let img = nativeImage.createFromPath(res.filePaths[0]);
+  if (img.isEmpty()) throw new Error("That file isn't a readable image");
+  const { width, height } = img.getSize();
+  // Centre-crop to square, then cap the size.
+  const side = Math.min(width, height);
+  img = img.crop({
+    x: Math.floor((width - side) / 2),
+    y: Math.floor((height - side) / 2),
+    width: side,
+    height: side,
+  });
+  if (side > AVATAR_MAX) {
+    img = img.resize({
+      width: AVATAR_MAX,
+      height: AVATAR_MAX,
+      quality: "best",
+    });
+  }
+  const png = img.toPNG();
+  const sha = crypto.createHash("sha256").update(png).digest("hex");
+  fs.mkdirSync(avatarDir(), { recursive: true });
+  const file = path.join(avatarDir(), `${sha}.png`);
+  if (!fs.existsSync(file)) fs.writeFileSync(file, png);
+  return sha;
+}
+
+function avatarDataUrl(sha) {
+  if (!SHA_RE.test(String(sha))) return null;
+  try {
+    const buf = fs.readFileSync(path.join(avatarDir(), `${sha}.png`));
+    return `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+function register(getMainWindow) {
+  const fromApp = (event) => {
+    const win = getMainWindow?.();
+    return (
+      !!win &&
+      !win.isDestroyed() &&
+      event.sender === win.webContents &&
+      event.senderFrame === win.webContents.mainFrame
+    );
+  };
+
+  const guard =
+    (fn) =>
+    (event, ...args) => {
+      if (!fromApp(event)) throw new Error("library: rejected caller");
+      return fn(...args);
+    };
+
+  ipcMain.handle(
+    "library:bootstrap",
+    guard(() => {
+      const r = getRepo();
+      return {
+        profiles: r.listProfiles(),
+        lastProfileId: r.getFlag("last_profile"),
+        legacyMigrated: !!r.getFlag("legacy_migrated"),
+      };
+    }),
+  );
+
+  ipcMain.handle(
+    "library:call",
+    guard((op, ...args) => {
+      if (!ALLOWED_OPS.has(op)) throw new Error(`library: unknown op ${op}`);
+      return getRepo()[op](...args);
+    }),
+  );
+
+  ipcMain.handle(
+    "library:updateProfile",
+    guard((id, patch = {}) => {
+      // pin_hash is settable only through setPin.
+      const { name, is_kid, avatar } = patch;
+      return getRepo().updateProfile(id, { name, is_kid, avatar });
+    }),
+  );
+
+  ipcMain.handle(
+    "library:setLastProfile",
+    guard((id) => getRepo().setFlag("last_profile", id)),
+  );
+
+  ipcMain.handle(
+    "library:setPin",
+    guard((id, pin) => {
+      if (pin == null || pin === "") {
+        return getRepo().updateProfile(id, { pin_hash: null });
+      }
+      if (!validPin(pin)) throw new Error("PIN must be 4-8 digits");
+      return getRepo().updateProfile(id, { pin_hash: hashPin(pin) });
+    }),
+  );
+
+  ipcMain.handle(
+    "library:verifyPin",
+    guard((id, pin) => {
+      const stored = getRepo().getPinHash(id);
+      if (!stored) return true;
+      if (typeof pin !== "string") return false;
+      return checkPin(pin, stored);
+    }),
+  );
+
+  ipcMain.handle(
+    "library:importAvatar",
+    guard(() => importAvatar(getMainWindow())),
+  );
+
+  ipcMain.handle(
+    "library:avatarUrl",
+    guard((sha) => avatarDataUrl(sha)),
+  );
+
+  // Settings → Reset app: drop the whole library (all profiles) and avatars.
+  ipcMain.handle(
+    "library:resetAll",
+    guard(() => {
+      close();
+      const dir = app.getPath("userData");
+      for (const f of ["library.db", "library.db-wal", "library.db-shm"]) {
+        fs.rmSync(path.join(dir, f), { force: true });
+      }
+      fs.rmSync(avatarDir(), { recursive: true, force: true });
+      return true;
+    }),
+  );
+
+  app.on("will-quit", close);
+}
+
+module.exports = { register, getRepo, close, hashPin, checkPin };

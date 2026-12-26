@@ -48,6 +48,7 @@ const subtitlesIpc = require("./src/ipc/subtitles");
 const hianimeIpc = require("./src/ipc/hianime");
 const playerIpc = require("./src/ipc/player");
 const discordRpc = require("./src/ipc/discordRpc");
+const libraryIpc = require("./src/ipc/library");
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -631,6 +632,7 @@ playerIpc.register(getMainWindow, {
 });
 blockStats.init(getMainWindow);
 discordRpc.register(ipcMain);
+libraryIpc.register(getMainWindow);
 
 // get-block-stats lives with its data
 ipcMain.handle("get-block-stats", () => blockStats.getBlockStats());

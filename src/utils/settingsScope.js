@@ -1,0 +1,39 @@
+// Which settings belong to a profile and which to this device (§8.1, §16.1.4).
+//
+// Profile-scoped keys live in library.db `profile_settings` and follow the
+// profile (and later sync). Everything not listed here is device-scoped and
+// stays in localStorage: theme/accent/scale, paths, API keys, caches, and
+// anything tied to this machine's network or files.
+//
+// Adding a key here moves it for every user — a key that was device-scoped
+// before is NOT migrated automatically after the one-time legacy import.
+
+export const PROFILE_KEYS = new Set([
+  // Player
+  "playerSource",
+  "hianimeDubMode",
+  "introSkipMode",
+  "watchedThreshold",
+  "autoplayNextEnabled",
+  "autoplayNextDuration",
+  "autoplayNextLayout",
+  // Subtitles
+  "subtitleDownload",
+  "subtitleLang",
+  // Content & language
+  "ageLimit",
+  "ratingCountry",
+  "tmdbLang",
+  // Home / library layout and behaviour
+  "startPage",
+  "homeRowOrder",
+  "homeRowVisible",
+  "homeViewMode",
+  "librarySort",
+  "historyEnabled",
+  "searchHistory",
+  // Notifications about the profile's own titles
+  "notifyNewEpisode",
+]);
+
+export const isProfileKey = (key) => PROFILE_KEYS.has(key);

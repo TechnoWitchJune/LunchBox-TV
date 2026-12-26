@@ -33,6 +33,7 @@ import {
   saveHomeViewMode,
 } from "../utils/homeLayout";
 import { collectBackupData, restoreBackupData } from "../utils/backup";
+import { sessionStore } from "../store/session";
 import { formatBytes } from "../utils/storage";
 import brand from "../brand.json";
 
@@ -3662,9 +3663,11 @@ export default function SettingsPage({
   };
 
   const handleClearWatchProgress = async () => {
-    storage.remove(STORAGE_KEYS.WATCH_PROGRESS);
-    storage.remove(STORAGE_KEYS.HISTORY);
-    storage.remove(STORAGE_KEYS.WATCHED);
+    // Clears the active profile's progress, watched marks and history.
+    const profileId = sessionStore.getState().activeProfileId;
+    if (isElectron && profileId) {
+      await window.electron.library.call("clearWatchData", profileId);
+    }
     if (isElectron) await window.electron.clearWatchData();
     setTimeout(() => window.location.reload(), 800);
     return { msg: t("settings.storage.watchDataCleared") };
@@ -3690,6 +3693,7 @@ export default function SettingsPage({
   const handleResetApp = async () => {
     setShowResetConfirm(false);
     if (isElectron) await window.electron.resetApp();
+    if (isElectron) await window.electron.library.resetAll();
     storage.clearAll();
     // Clear non-prefixed localStorage caches
     for (const key of Object.keys(localStorage)) {

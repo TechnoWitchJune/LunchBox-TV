@@ -205,6 +205,20 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("discord-rpc-set-enabled", enabled),
   discordRpcUpdateActivity: (activity) =>
     ipcRenderer.invoke("discord-rpc-update-activity", activity),
+
+  // library.db — profiles, watch state, playlists, profile settings
+  library: {
+    bootstrap: () => ipcRenderer.invoke("library:bootstrap"),
+    call: (op, ...args) => ipcRenderer.invoke("library:call", op, ...args),
+    updateProfile: (id, patch) =>
+      ipcRenderer.invoke("library:updateProfile", id, patch),
+    setLastProfile: (id) => ipcRenderer.invoke("library:setLastProfile", id),
+    setPin: (id, pin) => ipcRenderer.invoke("library:setPin", id, pin),
+    verifyPin: (id, pin) => ipcRenderer.invoke("library:verifyPin", id, pin),
+    importAvatar: () => ipcRenderer.invoke("library:importAvatar"),
+    avatarUrl: (sha) => ipcRenderer.invoke("library:avatarUrl", sha),
+    resetAll: () => ipcRenderer.invoke("library:resetAll"),
+  },
 });
 
 if (process.platform === "darwin") {

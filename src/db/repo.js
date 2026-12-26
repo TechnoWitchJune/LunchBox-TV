@@ -319,6 +319,17 @@ function createRepo(db, { now = Date.now } = {}) {
     return put("watch_state", { ...cur, in_history: 0 });
   }
 
+  /** Settings → "Clear watch data": all progress, watched and history. */
+  function clearWatchData(profileId) {
+    return tx(() => {
+      for (const r of all(
+        "SELECT media_key FROM watch_state WHERE profile_id=?",
+        profileId,
+      ))
+        remove("watch_state", [profileId, r.media_key]);
+    });
+  }
+
   const listWatch = (profileId) =>
     all("SELECT * FROM watch_state WHERE profile_id=?", profileId);
 
@@ -571,6 +582,48 @@ function createRepo(db, { now = Date.now } = {}) {
       value == null ? null : String(value),
     );
 
+  // ── One-time import of upstream localStorage data (§8.2) ───────────────
+
+  /**
+   * Create a profile from a normalised legacy payload (built by the renderer,
+   * see store/legacyImport.js). Runs at most once per database.
+   * Returns the new profile, or null if the import already happened.
+   */
+  function importLegacy(payload) {
+    return tx(() => {
+      if (getFlag("legacy_migrated")) return null;
+      const profile = createProfile({ name: payload.name || "Me" });
+      for (const w of payload.watch || []) {
+        put("watch_state", {
+          ...watchBase(profile.id, w),
+          progress: clampPct(w.progress ?? 0),
+          completed: w.completed ? 1 : 0,
+          play_count: w.completed ? 1 : 0,
+          in_history: w.in_history ? 1 : 0,
+          last_played: Number.isFinite(w.last_played) ? w.last_played : 0,
+        });
+      }
+      const wl = watchlistIdFor(profile.id);
+      (payload.watchlist || []).forEach((it, idx) => {
+        put("playlist_items", {
+          playlist_id: wl,
+          media_key: it.media_key,
+          tmdb_id: it.tmdb_id,
+          media_type: it.media_type,
+          ord: idx + 1,
+          added: now(),
+        });
+      });
+      for (const [k, v] of Object.entries(payload.settings || {})) {
+        setSetting(profile.id, k, v);
+      }
+      upsertMeta(payload.meta || []);
+      setFlag("legacy_migrated", String(now()));
+      setFlag("last_profile", profile.id);
+      return profile;
+    });
+  }
+
   // ── Snapshot for renderer hydration ────────────────────────────────────
 
   function snapshot(profileId) {
@@ -606,6 +659,7 @@ function createRepo(db, { now = Date.now } = {}) {
     saveProgress,
     setCompleted,
     removeFromHistory,
+    clearWatchData,
     listWatch,
     listHistory,
     // playlists
@@ -627,6 +681,7 @@ function createRepo(db, { now = Date.now } = {}) {
     metaForProfile,
     getFlag,
     setFlag,
+    importLegacy,
     snapshot,
   };
 }

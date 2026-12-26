@@ -1,9 +1,38 @@
-// localStorage-based persistence (works in both Vite dev and prod)
+// Settings persistence.
+//
+// Device-scoped keys live in localStorage (works in both Vite dev and prod).
+// Profile-scoped keys (utils/settingsScope.js) are served from an in-memory
+// copy of the active profile's library.db settings, bound by the session on
+// profile load — so the ~100 synchronous storage.get() call sites don't
+// change. With no profile bound, profile keys read as unset.
+
+import { isProfileKey } from "./settingsScope";
 
 const PREFIX = "streambert_";
 
+let profileBinding = null; // { values: {key: value}, write(key, value) }
+
+/** Route profile-scoped keys to `values`; writes go through `write`. */
+export function bindProfileSettings(values, write) {
+  profileBinding = { values: { ...values }, write };
+}
+
+export function unbindProfileSettings() {
+  profileBinding = null;
+}
+
+// storage.get() hands out a fresh copy, like JSON.parse does for
+// localStorage values — some callers mutate what they get back.
+const copy = (v) =>
+  v !== null && typeof v === "object" ? structuredClone(v) : v;
+
 export const storage = {
   get(key) {
+    if (isProfileKey(key)) {
+      const v = profileBinding?.values[key];
+      if (key === "playerSource" && v === "allmanga") return "hianime";
+      return v === undefined ? null : copy(v);
+    }
     try {
       let raw = localStorage.getItem(PREFIX + key);
       // Legacy AllManga → HiAnime migration (settings saved by older versions)
@@ -18,11 +47,38 @@ export const storage = {
     }
   },
   set(key, value) {
+    if (isProfileKey(key)) {
+      if (!profileBinding) return;
+      // Normalise through JSON like localStorage would (drops undefined etc.)
+      const v = value === undefined ? null : JSON.parse(JSON.stringify(value));
+      profileBinding.values[key] = v;
+      profileBinding.write(key, v);
+      return;
+    }
     try {
       localStorage.setItem(PREFIX + key, JSON.stringify(value));
     } catch {}
   },
+  /**
+   * Read the raw localStorage value, ignoring profile routing. Only for the
+   * one-time legacy import and device-level code that must see what an
+   * older build wrote.
+   */
+  getLocal(key) {
+    try {
+      const raw = localStorage.getItem(PREFIX + key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
   remove(key) {
+    if (isProfileKey(key)) {
+      if (!profileBinding) return;
+      delete profileBinding.values[key];
+      profileBinding.write(key, null);
+      return;
+    }
     try {
       localStorage.removeItem(PREFIX + key);
     } catch {}

@@ -1,0 +1,143 @@
+// ── Session: which profile is active ──────────────────────────────────────────
+//
+// Startup: bootstrap library.db → (first run) import upstream localStorage
+// into "Me", or create an empty "Me" → pick a profile → activate it.
+//
+// Activating a profile binds its settings into `storage`, hydrates the library
+// store and resets the router; Root then remounts <App key={profileId}>, so
+// every component re-reads settings for the new profile from scratch.
+
+import { createStore } from "zustand/vanilla";
+import { useStore } from "zustand";
+import {
+  storage,
+  STORAGE_KEYS,
+  bindProfileSettings,
+  unbindProfileSettings,
+} from "../utils/storage";
+import { libraryStore } from "./library";
+import { buildLegacyPayload, hasLegacyData } from "./legacyImport";
+import { resetRouter } from "../router";
+
+const api = () => {
+  const lib = typeof window !== "undefined" ? window.electron?.library : null;
+  if (!lib) throw new Error("library backend unavailable");
+  return lib;
+};
+
+/** Skip the picker only for a single profile without a PIN. */
+const canAutoEnter = (profiles) =>
+  profiles.length === 1 && !profiles[0].has_pin;
+
+let startPromise = null;
+
+export const sessionStore = createStore((set, get) => ({
+  status: "loading", // loading | picker | ready | error
+  profiles: [],
+  activeProfileId: null,
+  profile: null,
+  error: null,
+
+  start() {
+    // Idempotent: StrictMode runs mount effects twice in development.
+    if (!startPromise) startPromise = get()._start();
+    return startPromise;
+  },
+
+  async _start() {
+    try {
+      const boot = await api().bootstrap();
+      let profiles = boot.profiles;
+      if (profiles.length === 0) {
+        const readLocal = (k) => storage.getLocal(k);
+        if (!boot.legacyMigrated && hasLegacyData(readLocal)) {
+          const { payload, skipped } = buildLegacyPayload(readLocal);
+          await api().call("importLegacy", payload);
+          if (skipped.length) {
+            console.warn("[library] legacy import skipped:", skipped);
+          }
+        } else {
+          await api().call("createProfile", { name: "Me" });
+        }
+        profiles = await api().call("listProfiles");
+      }
+      set({ profiles });
+
+      if (canAutoEnter(profiles)) {
+        await get().activate(profiles[0].id);
+      } else {
+        set({ status: "picker" });
+      }
+    } catch (e) {
+      console.error("[session] start failed", e);
+      set({ status: "error", error: String(e?.message || e) });
+      startPromise = null; // allow "Try again"
+    }
+  },
+
+  /** Load a profile and make it active. PIN checks happen before this. */
+  async activate(profileId) {
+    const snap = await api().call("snapshot", profileId);
+    if (!snap) throw new Error("No such profile");
+    bindProfileSettings(snap.settings, (key, value) => {
+      api()
+        .call("setSetting", profileId, key, value)
+        .catch((e) => console.error("[session] setting write failed", e));
+    });
+    libraryStore.getState().hydrate(snap);
+    resetRouter(storage.get(STORAGE_KEYS.START_PAGE) || "home");
+    api().setLastProfile(profileId);
+    set({
+      status: "ready",
+      activeProfileId: profileId,
+      profile: snap.profile,
+      error: null,
+    });
+  },
+
+  /** Back to the picker (sidebar "switch profile"). */
+  async switchProfile() {
+    unbindProfileSettings();
+    libraryStore.getState().hydrate(null);
+    const profiles = await api().call("listProfiles");
+    set({ status: "picker", activeProfileId: null, profile: null, profiles });
+  },
+
+  async refreshProfiles() {
+    const profiles = await api().call("listProfiles");
+    const active = profiles.find((p) => p.id === get().activeProfileId);
+    set({ profiles, profile: active ?? get().profile });
+    return profiles;
+  },
+
+  // ── Profile management (used by the picker / manage screen) ───────────
+
+  async createProfile(fields) {
+    const p = await api().call("createProfile", fields);
+    await get().refreshProfiles();
+    return p;
+  },
+
+  async updateProfile(id, patch) {
+    const p = await api().updateProfile(id, patch);
+    await get().refreshProfiles();
+    return p;
+  },
+
+  async deleteProfile(id) {
+    if (id === get().activeProfileId) {
+      throw new Error("Switch to another profile before deleting this one");
+    }
+    await api().call("deleteProfile", id);
+    return get().refreshProfiles();
+  },
+
+  async setPin(id, pin) {
+    await api().setPin(id, pin);
+    return get().refreshProfiles();
+  },
+
+  verifyPin: (id, pin) => api().verifyPin(id, pin),
+}));
+
+export const useSession = (selector) => useStore(sessionStore, selector);

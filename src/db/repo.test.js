@@ -388,3 +388,21 @@ describe("settings and meta", () => {
     expect(repo.snapshot("nope")).toBeNull();
   });
 });
+
+describe("clearWatchData", () => {
+  it("clears one profile's watch state only, with tombstones", () => {
+    const a = repo.createProfile({ name: "A" }).id;
+    const b = repo.createProfile({ name: "B" }).id;
+    repo.recordPlay(a, movie(1));
+    repo.saveProgress(a, movie(2), { progress: 30 });
+    repo.recordPlay(b, movie(1));
+    repo.clearWatchData(a);
+    expect(repo.listWatch(a)).toEqual([]);
+    expect(repo.listWatch(b)).toHaveLength(1);
+    const tombs = db
+      .prepare("SELECT entity_id FROM tombstones WHERE entity='watch_state'")
+      .all()
+      .map((r) => r.entity_id);
+    expect(tombs.sort()).toEqual([`${a}|movie:1`, `${a}|movie:2`]);
+  });
+});

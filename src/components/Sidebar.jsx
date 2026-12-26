@@ -14,6 +14,8 @@ import {
   HelpIcon,
 } from "./Icons";
 import brand from "../brand.json";
+import Avatar from "./profiles/Avatar";
+import { useSession, sessionStore } from "../store/session";
 
 export default function Sidebar({
   page,
@@ -31,6 +33,7 @@ export default function Sidebar({
   const dragItem = useRef(null);
   const dragNode = useRef(null);
   const seasonalEvent = useSeasonalEvent();
+  const profile = useSession((s) => s.profile);
 
   const [tooltip, setTooltip] = useState(null); // { title, y }
   const [contextMenu, setContextMenu] = useState(null); // { item, x, y }
@@ -218,6 +221,15 @@ export default function Sidebar({
       )}
 
       <div className="sidebar-bottom">
+        {profile && (
+          <SideBtn
+            onClick={() => sessionStore.getState().switchProfile()}
+            icon={
+              <Avatar profile={profile} size={28} className="sidebar-avatar" />
+            }
+            label={`${profile.name} · Switch profile`}
+          />
+        )}
         <SideBtn
           onClick={onShowShortcuts}
           icon={<HelpIcon />}
