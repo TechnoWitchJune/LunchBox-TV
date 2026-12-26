@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { imgUrl } from "../utils/api";
 import { useSeasonalEvent } from "../components/seasonalEvents.jsx";
 import {
-  StreambertLogo,
+  AppLogo,
   HomeIcon,
   SearchIcon,
   HistoryIcon,
@@ -13,6 +13,7 @@ import {
   BackIcon,
   HelpIcon,
 } from "./Icons";
+import brand from "../brand.json";
 
 export default function Sidebar({
   page,
@@ -105,10 +106,10 @@ export default function Sidebar({
       <div
         className="sidebar-logo"
         onClick={() => onNavigate("home")}
-        title="Streambert"
+        title={brand.name}
         style={{ position: "relative" }}
       >
-        <StreambertLogo />
+        <AppLogo />
         {seasonalEvent && seasonalEvent.render()}
       </div>
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { StreambertLogo, PlayIcon } from "./Icons";
+import { AppLogo, PlayIcon } from "./Icons";
+import brand from "../brand.json";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 
@@ -119,9 +120,9 @@ export default function SetupScreen({ onSave, onSkip }) {
     <div className="apikey-modal">
       <div className="apikey-box">
         <div className="apikey-logo">
-          <StreambertLogo />
+          <AppLogo />
         </div>
-        <div className="apikey-title">STREAMBERT</div>
+        <div className="apikey-title">{brand.wordmark}</div>
         <p className="apikey-sub">
           Enter your <strong>free</strong> TMDB{" "}
           <strong>Read Access Token</strong> to get started.
@@ -138,7 +139,7 @@ export default function SetupScreen({ onSave, onSkip }) {
           <br />
           <ExternalLink
             className="apikey-link"
-            href="https://github.com/truelockmc/streambert/blob/main/tmdb-tutorial.md"
+            href={`${brand.repoUrl}/blob/main/tmdb-tutorial.md`}
           >
             Step-by-step guide on how to get that Token
           </ExternalLink>

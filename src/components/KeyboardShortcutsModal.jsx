@@ -1,5 +1,6 @@
 // Keyboard Shortcuts reference modal
 import { useTranslation, Trans } from "react-i18next";
+import brand from "../brand.json";
 
 export default function KeyboardShortcutsModal({ onClose }) {
   const { t } = useTranslation();
@@ -246,12 +247,10 @@ export default function KeyboardShortcutsModal({ onClose }) {
               </div>
             </div>
             <a
-              href="https://github.com/truelockmc/streambert"
+              href={brand.repoUrl}
               onClick={(e) => {
                 e.preventDefault();
-                window.electron?.openExternal(
-                  "https://github.com/truelockmc/streambert",
-                );
+                window.electron?.openExternal(brand.repoUrl);
               }}
               style={{
                 display: "inline-flex",

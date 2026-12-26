@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import brand from "../brand.json";
 
 // Only rendered on Windows (platform === 'win32')
 // Provides minimize / maximize / close buttons and a draggable title area.
@@ -66,7 +67,7 @@ export default function WindowTitlebar() {
           textOverflow: "ellipsis",
         }}
       >
-        STREAMBERT
+        {brand.wordmark}
       </div>
 
       {/* Window control buttons, NOT draggable */}
