@@ -278,3 +278,58 @@ describe("playlists", () => {
     expect(s().playlists.map((p) => p.kind)).toEqual(["watchlist"]);
   });
 });
+
+describe("rewatching and marking watched", () => {
+  const tick = () => (clock += 1000);
+
+  it("a finished movie starts over; a rewatch resumes and stays watched", async () => {
+    s().saveProgress("movie_603", 50, { seconds: 4080, duration: 8160 });
+    await flush();
+    tick();
+    s().markWatched("movie_603");
+    await flush();
+    expect(s().watched.movie_603).toBe(true);
+    expect(s().progress.movie_603).toBe(100); // pages read finished as 100
+    expect(s().resumePositionOf("movie_603")).toBe(0);
+
+    tick();
+    s().saveProgress("movie_603", 10, { seconds: 816, duration: 8160 });
+    await flush();
+    expect(s().watched.movie_603).toBe(true);
+    expect(s().progress.movie_603).toBe(10);
+    expect(s().resumePositionOf("movie_603")).toBe(816);
+    expect(repo.getWatch(pid, "movie:603")).toMatchObject({
+      completed: 1,
+      position_s: 816,
+    });
+  });
+
+  it("credits after the finish don't become a rewatch (optimistic and stored)", async () => {
+    s().markWatched("movie_603");
+    await flush();
+    tick();
+    s().saveProgress("movie_603", 99, { seconds: 8100, duration: 8160 });
+    expect(s().progress.movie_603).toBe(100);
+    await flush();
+    expect(s().resumePositionOf("movie_603")).toBe(0);
+  });
+
+  it("marking many episodes (a whole show) is one batch, and feeds recommendations", async () => {
+    const keys = [1, 2, 3].map((e) => `tv_1396_s1e${e}`);
+    s().markManyWatched(keys);
+    expect(keys.every((k) => s().watched[k])).toBe(true); // optimistic
+    await flush();
+    expect(
+      keys.every(
+        (k) => repo.getWatch(pid, `tv:1396:s1e${k.slice(-1)}`).completed,
+      ),
+    ).toBe(true);
+    expect(s().watchedTitles).toEqual([
+      expect.objectContaining({ id: 1396, media_type: "tv" }),
+    ]);
+    s().markManyUnwatched(keys);
+    await flush();
+    expect(keys.some((k) => s().watched[k])).toBe(false);
+    expect(s().watchedTitles).toEqual([]);
+  });
+});

@@ -37,11 +37,25 @@ const watchInfo = (key) => {
 
 // ── Derivations (pure; exported for tests) ──────────────────────────────────
 
+// Once a title is finished, saves at or past this point are the credits
+// rolling on, not a rewatch (must match repo.js CREDITS_PCT).
+const CREDITS_PCT = 90;
+
+/** Finished, and no rewatch position written since. */
+export const isFinished = (w) =>
+  !!w?.completed && !(w.position_at > w.completed_at);
+
+/** A rewatch in progress: watched before, and playing again since. */
+export const isRewatching = (w) =>
+  !!w?.completed && w.position_at > w.completed_at && w.progress > 0;
+
 export function deriveProgress(watch) {
   const out = {};
   for (const w of Object.values(watch)) {
     const k = mediaToLegacyKey(w.media_key);
-    if (k) out[k] = w.progress;
+    // Pages read a finished title as 100% (as upstream did); a rewatch shows
+    // its own progress.
+    if (k) out[k] = isFinished(w) ? 100 : w.progress;
   }
   return out;
 }
@@ -54,6 +68,29 @@ export function deriveWatched(watch) {
     if (k) out[k] = true;
   }
   return out;
+}
+
+/**
+ * Titles this profile has watched, for recommendations: finished movies and
+ * shows with any finished episode (incl. marked watched without playing).
+ * Newest first by when they were (last) finished.
+ */
+export function deriveWatchedTitles(watch) {
+  const byTitle = new Map();
+  for (const w of Object.values(watch)) {
+    if (!w.completed) continue;
+    const k = `${w.media_type}_${w.tmdb_id}`;
+    const at = w.completed_at || w.last_played || 0;
+    const prev = byTitle.get(k);
+    if (!prev || at > prev.watchedAt) {
+      byTitle.set(k, {
+        id: w.tmdb_id,
+        media_type: w.media_type,
+        watchedAt: at,
+      });
+    }
+  }
+  return [...byTitle.values()].sort((a, b) => b.watchedAt - a.watchedAt);
 }
 
 export function deriveHistory(watch, meta) {
@@ -146,6 +183,7 @@ const emptyLibrary = () => ({
   savedOrder: [],
   progress: {},
   watched: {},
+  watchedTitles: [],
   history: [],
 });
 
@@ -175,11 +213,15 @@ export function createLibraryStore(
       get().profileId ? `wl_${get().profileId}` : null;
 
     function setWatchRow(row) {
-      const watch = { ...get().watch, [row.media_key]: row };
+      setWatch({ ...get().watch, [row.media_key]: row });
+    }
+
+    function setWatch(watch) {
       set({
         watch,
         progress: deriveProgress(watch),
         watched: deriveWatched(watch),
+        watchedTitles: deriveWatchedTitles(watch),
         history: deriveHistory(watch, get().meta),
       });
     }
@@ -202,9 +244,11 @@ export function createLibraryStore(
             duration_s: null,
             progress: 0,
             completed: 0,
+            completed_at: 0,
             last_played: now(),
             play_count: 0,
             in_history: 0,
+            position_at: 0,
           };
       if (mutate(row) === false) return Promise.resolve(cur);
       setWatchRow(row);
@@ -220,6 +264,63 @@ export function createLibraryStore(
         }
         return stored;
       });
+    }
+
+    /** Optimistically set/clear `completed` on many rows, persist in one call. */
+    function markMany(keys, completed) {
+      const { profileId, watch } = get();
+      if (!profileId) return Promise.resolve([]);
+      const t = now();
+      const infos = [];
+      const next = { ...watch };
+      for (const key of keys) {
+        const info = watchInfo(key);
+        if (!info) continue;
+        const cur = watch[info.media_key];
+        if (completed ? cur && isFinished(cur) : !cur?.completed) continue;
+        const row = cur
+          ? { ...cur }
+          : {
+              profile_id: profileId,
+              media_key: info.media_key,
+              tmdb_id: info.tmdb_id,
+              media_type: info.media_type,
+              season: info.season,
+              episode: info.episode,
+              position_s: 0,
+              duration_s: null,
+              progress: 0,
+              completed: 0,
+              completed_at: 0,
+              last_played: t,
+              play_count: 0,
+              in_history: 0,
+              position_at: 0,
+            };
+        row.completed = completed ? 1 : 0;
+        row.completed_at = t;
+        if (completed) {
+          row.play_count += 1;
+          row.position_s = 0;
+          row.progress = 0;
+          row.position_at = t;
+        }
+        next[info.media_key] = row;
+        infos.push(info);
+      }
+      if (!infos.length) return Promise.resolve([]);
+      setWatch(next);
+      return persist("setCompletedMany", profileId, infos, completed).then(
+        (stored) => {
+          if (get().profileId !== profileId || !Array.isArray(stored)) {
+            return stored;
+          }
+          const adopt = { ...get().watch };
+          for (const r of stored) if (r?.media_key) adopt[r.media_key] = r;
+          setWatch(adopt);
+          return stored;
+        },
+      );
     }
 
     function setItems(playlistId, items) {
@@ -279,6 +380,7 @@ export function createLibraryStore(
           playlists: snap.playlists,
           progress: deriveProgress(watch),
           watched: deriveWatched(watch),
+          watchedTitles: deriveWatchedTitles(watch),
           history: deriveHistory(watch, meta),
           ...deriveSaved(items[`wl_${profileId}`], meta),
         });
@@ -385,12 +487,17 @@ export function createLibraryStore(
         return updateWatch(
           info,
           (row) => {
+            // Mirrors repo.saveProgress: credits after a finish aren't a
+            // rewatch. (The stored row is adopted afterwards either way.)
+            if (isFinished(row) && pct >= CREDITS_PCT) return false;
+            const t = now();
             row.progress = pct;
             if (seconds !== undefined) row.position_s = seconds;
             else if (row.duration_s)
               row.position_s = (pct / 100) * row.duration_s;
             if (duration) row.duration_s = duration;
-            row.last_played = now();
+            row.last_played = t;
+            row.position_at = t;
           },
           "saveProgress",
           info,
@@ -399,40 +506,28 @@ export function createLibraryStore(
       },
 
       markWatched(key) {
-        const info = watchInfo(key);
-        if (!info) return;
-        return updateWatch(
-          info,
-          (row) => {
-            if (row.completed) return false;
-            row.completed = 1;
-            row.play_count += 1;
-          },
-          "setCompleted",
-          info,
-          true,
-        );
+        return get().markManyWatched([key]);
       },
 
       markUnwatched(key) {
-        const info = watchInfo(key);
-        if (!info || !get().watch[info.media_key]?.completed) return;
-        return updateWatch(
-          info,
-          (row) => {
-            row.completed = 0;
-          },
-          "setCompleted",
-          info,
-          false,
-        );
+        return get().markManyUnwatched([key]);
+      },
+
+      /** Mark several movies/episodes finished (a season, a whole show). */
+      markManyWatched(keys) {
+        return markMany(keys, true);
+      },
+
+      markManyUnwatched(keys) {
+        return markMany(keys, false);
       },
 
       /** Saved resume position in seconds for a legacy key, or 0. */
       resumePositionOf(key) {
         const info = watchInfo(key);
         const w = info && get().watch[info.media_key];
-        return w && !w.completed ? w.position_s || 0 : 0;
+        // A finished title starts over; a rewatch in progress resumes.
+        return w && !isFinished(w) ? w.position_s || 0 : 0;
       },
 
       // ── Playlists ──────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import { recommendationInputs } from "../utils/recommendations";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
@@ -8,30 +9,6 @@ import { useRatings, getRatingForItem } from "../utils/useRatings";
 import { isRestricted } from "../utils/ageRating";
 import { storage } from "../utils/storage";
 import { loadHomeLayout, loadHomeViewMode } from "../utils/homeLayout";
-
-/**
- * Extract up to `count` unique, recently watched items from the user's
- * history (within the last 30 days).  Returns newest-first and dedupes
- * by TMDB id + media_type so we don't fire duplicate API calls.
- */
-function getRecentHistoryItems(history, count = 5) {
-  if (!history || history.length === 0) return [];
-  const thirtyDaysAgo = Date.now() - 30 * 24 * 60 * 60 * 1000;
-  const recent = history
-    .filter((h) => h.watchedAt && h.watchedAt > thirtyDaysAgo)
-    .sort((a, b) => b.watchedAt - a.watchedAt);
-
-  const seen = new Set();
-  const unique = [];
-  for (const item of recent) {
-    const key = `${item.media_type || "movie"}_${item.id}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    unique.push(item);
-    if (unique.length >= count) break;
-  }
-  return unique;
-}
 
 export default function HomePage({
   trending,
@@ -46,6 +23,7 @@ export default function HomePage({
   onMarkWatched,
   onMarkUnwatched,
   history,
+  watchedTitles,
   apiKey,
 }) {
   const { t } = useTranslation();
@@ -101,16 +79,15 @@ export default function HomePage({
 
   // Fetch personalised recommendations from multiple recent history items
   useEffect(() => {
-    if (!apiKey || offline || !history || history.length === 0) return;
-    const sources = getRecentHistoryItems(history, 5);
+    if (!apiKey || offline) return;
+    // Seeds include titles marked watched without playing them here.
+    const { seeds: sources, exclude: watchedIds } = recommendationInputs(
+      history,
+      watchedTitles,
+    );
     if (sources.length === 0) return;
 
     const controller = new AbortController();
-
-    // Build a Set of already-watched TMDB ids for dedup
-    const watchedIds = new Set(
-      (history || []).map((h) => `${h.media_type || "movie"}_${h.id}`),
-    );
 
     // For each source, try /recommendations first, fall back to /similar
     const fetches = sources.map((source) => {
@@ -163,7 +140,7 @@ export default function HomePage({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiKey, offline, history?.length]);
+  }, [apiKey, offline, history?.length, watchedTitles?.length]);
 
   // Fetch top rated movies + TV, merge and shuffle
   useEffect(() => {

@@ -170,7 +170,8 @@ describe("end to end: upstream data → library.db → pages' view", () => {
       movie_603: 45,
       tv_1396_s1e1: 100,
       tv_1396_s1e2: 12,
-      movie_27205: 0,
+      // Marked watched without playing: finished titles read as 100% now.
+      movie_27205: 100,
     });
     expect(st.watched).toEqual({ tv_1396_s1e1: true, movie_27205: true });
     expect(st.history).toEqual(UPSTREAM.history.slice(0, 3));

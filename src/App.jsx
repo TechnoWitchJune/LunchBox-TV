@@ -77,6 +77,7 @@ export default function App() {
   const progress = useLibrary((s) => s.progress);
   const history = useLibrary((s) => s.history);
   const watched = useLibrary((s) => s.watched);
+  const watchedTitles = useLibrary((s) => s.watchedTitles);
   const [toast, setToast] = useState(null);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -838,12 +839,13 @@ export default function App() {
   // Filter by progress/watched
   const inProgress = useMemo(
     () =>
+      // Watched titles count again when a rewatch is under way (progress
+      // shows the rewatch; a finished title reads as 100).
       historyWithKeys.filter((h) => {
-        if (watched[h._pk]) return false;
         const pct = progress[h._pk];
         return pct != null && pct > 2 && pct < 98;
       }),
-    [historyWithKeys, progress, watched],
+    [historyWithKeys, progress],
   );
 
   // Memoized, avoids re-mapping on every download-progress event
@@ -951,6 +953,7 @@ export default function App() {
                 onMarkWatched={markWatched}
                 onMarkUnwatched={markUnwatched}
                 history={history}
+                watchedTitles={watchedTitles}
                 apiKey={apiKey}
               />
             )}

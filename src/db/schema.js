@@ -105,6 +105,26 @@ const MIGRATIONS = [
     value TEXT
   );
   `,
+
+  // 2 — rewatch support (notes/phase-1.md, "rewatch"): "has been watched" and
+  // "where you are now" get their own clocks instead of sharing `completed`.
+  //   completed_at  when `completed` last changed (set OR cleared) — the pair
+  //                 merges last-change-wins, so "mark unwatched" syncs.
+  //   positions     per-device resume positions (src/sync/watchPositions.js);
+  //                 position_s / progress / position_at are derived from it.
+  //                 '{}' on old rows: the flat fields are read as one entry.
+  //   position_at   when the winning position was written.
+  // Rows finished before this migration lose their stale position: they were
+  // never resumable anyway.
+  `
+  ALTER TABLE watch_state ADD COLUMN completed_at INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE watch_state ADD COLUMN position_at  INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE watch_state ADD COLUMN positions    TEXT    NOT NULL DEFAULT '{}';
+  UPDATE watch_state SET position_at = last_played;
+  UPDATE watch_state
+     SET completed_at = last_played, position_s = 0, progress = 0
+   WHERE completed = 1;
+  `,
 ];
 
 /** Bring `db` (a node:sqlite DatabaseSync) up to the latest schema. */

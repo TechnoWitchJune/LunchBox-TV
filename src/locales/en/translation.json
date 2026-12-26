@@ -880,7 +880,13 @@
     "download": "Download",
     "noProgressTrackingTitle": "No automatic progress tracking for this source",
     "noTracking": "⚠ no tracking",
-    "markProgress": "Mark progress:"
+    "markProgress": "Mark progress:",
+    "resume": "Resume",
+    "resumeRewatch": "Resume rewatch",
+    "startOver": "Start over",
+    "rewatchingLabel": "Rewatching · {{progress}}",
+    "watchedTimes_one": "Watched",
+    "watchedTimes_other": "Watched {{count}}×"
   },
   "home": {
     "rows": {
@@ -1038,7 +1044,8 @@
       "markWatched": "Mark as Watched",
       "markUnwatched": "Mark as Unwatched",
       "markSeasonWatched": "Mark Season as Watched",
-      "markSeasonUnwatched": "Mark Season as Unwatched"
+      "markSeasonUnwatched": "Mark Season as Unwatched",
+      "startOver": "Start over (keep watched)"
     },
     "errors": {
       "localPlayerFailed": "Failed to start local player",
@@ -1102,6 +1109,10 @@
       "playing": "Playing",
       "downloadingClickView": "Downloading… - click to view in Downloads",
       "downloadedClickView": "Downloaded - click to view in Downloads"
-    }
+    },
+    "markShowWatched": "✓ Mark show watched",
+    "markShowWatchedHint": "Mark every aired episode as watched — e.g. if you watched it somewhere else",
+    "showWatched": "Watched",
+    "showWatchedHint": "Every aired episode is watched. Click to mark them all unwatched."
   }
 }

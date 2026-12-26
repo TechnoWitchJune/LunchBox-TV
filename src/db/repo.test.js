@@ -406,3 +406,190 @@ describe("clearWatchData", () => {
     expect(tombs.sort()).toEqual([`${a}|movie:1`, `${a}|movie:2`]);
   });
 });
+
+describe("watched vs. where you are (rewatching)", () => {
+  let me;
+  const m = movie(603);
+  const w = () => repo.getWatch(me, m.media_key);
+  const play = (pct, s, dur = 8160) => {
+    clock += 1000;
+    return repo.saveProgress(me, m, {
+      progress: pct,
+      position_s: s,
+      duration_s: dur,
+    });
+  };
+  const finish = () => {
+    clock += 1000;
+    return repo.setCompleted(me, m, true);
+  };
+  beforeEach(() => {
+    me = repo.createProfile({ name: "Me" }).id;
+  });
+
+  it("finishing resets the position and counts one play", () => {
+    play(50, 4080);
+    finish();
+    expect(w()).toMatchObject({
+      completed: 1,
+      play_count: 1,
+      position_s: 0,
+      progress: 0,
+    });
+    expect(w().completed_at).toBe(clock);
+    // Marking watched again changes nothing.
+    const before = w();
+    finish();
+    expect(w()).toEqual(before);
+  });
+
+  it("a rewatch resumes and keeps the title watched; finishing it counts again", () => {
+    play(50, 4080);
+    finish();
+    play(10, 816);
+    expect(w()).toMatchObject({
+      completed: 1,
+      play_count: 1,
+      position_s: 816,
+      progress: 10,
+    });
+    expect(w().position_at).toBeGreaterThan(w().completed_at);
+    finish();
+    expect(w()).toMatchObject({ completed: 1, play_count: 2, position_s: 0 });
+  });
+
+  it("credits rolling after the finish aren't a rewatch", () => {
+    play(97, 7900);
+    finish();
+    expect(play(98, 8000)).toMatchObject({ position_s: 0, progress: 0 });
+    expect(play(100, 8160)).toMatchObject({ position_s: 0 });
+  });
+
+  it("marking watched without playing (seen elsewhere)", () => {
+    finish();
+    expect(w()).toMatchObject({
+      completed: 1,
+      play_count: 1,
+      in_history: 0,
+      position_s: 0,
+    });
+  });
+
+  it("unmarking keeps the play count and stamps the change", () => {
+    finish();
+    clock += 1000;
+    repo.setCompleted(me, m, false);
+    expect(w()).toMatchObject({
+      completed: 0,
+      play_count: 1,
+      completed_at: clock,
+    });
+    expect(repo.setCompleted(me, m, false)).toEqual(w()); // no-op
+  });
+
+  it("setCompletedMany marks a season in one go", () => {
+    const eps = [1, 2, 3].map((e) => ep(1396, 1, e));
+    repo.setCompletedMany(me, eps, true);
+    expect(eps.map((e) => repo.getWatch(me, e.media_key).completed)).toEqual([
+      1, 1, 1,
+    ]);
+    repo.setCompletedMany(me, eps, false);
+    expect(eps.map((e) => repo.getWatch(me, e.media_key).completed)).toEqual([
+      0, 0, 0,
+    ]);
+  });
+
+  it("knowledge of another device's position never shrinks (no zombie positions)", () => {
+    // The HTPC's 40 minutes arrive; this device then rewinds on purpose.
+    const htpc = { pos: 2400, pct: 29, at: clock + 500, b: 0, fin: 0 };
+    const rec = (data, ts) => ({
+      v: 1,
+      op: "upsert",
+      entity: "watch_state",
+      id: `${me}|${m.media_key}`,
+      ts,
+      dev: "HTPC",
+      seq: 1,
+      data,
+    });
+    const base = {
+      profile_id: me,
+      ...m,
+      season: null,
+      episode: null,
+      duration_s: 8160,
+      completed: 0,
+      completed_at: 0,
+      last_played: htpc.at,
+      play_count: 0,
+      in_history: 1,
+    };
+    repo.applyRecord(
+      rec(
+        {
+          ...base,
+          position_s: 2400,
+          progress: 29,
+          position_at: htpc.at,
+          positions: JSON.stringify({ HTPC: htpc }),
+        },
+        clock + 500,
+      ),
+      { now: clock + 1000 },
+    );
+    clock += 1000;
+    play(2, 120);
+    expect(w().position_s).toBe(120); // deliberate rewind wins
+    // Next day, a new session; the stale HTPC record replays again.
+    clock += 24 * 60 * 60 * 1000;
+    play(3, 200);
+    repo.applyRecord(
+      rec(
+        {
+          ...base,
+          position_s: 2400,
+          progress: 29,
+          position_at: htpc.at,
+          positions: JSON.stringify({ HTPC: htpc }),
+        },
+        clock - 1,
+      ),
+      { now: clock },
+    );
+    expect(w().position_s).toBe(200);
+  });
+});
+
+describe("migration 2 (rewatch columns)", () => {
+  it("stamps completed rows and drops their stale position", () => {
+    const raw = new DatabaseSync(":memory:");
+    raw.exec("PRAGMA foreign_keys = ON");
+    raw.exec(MIGRATIONS[0]);
+    raw.exec("PRAGMA user_version = 1");
+    raw.exec(
+      `INSERT INTO accounts (id, name, created, updated_at) VALUES ('household','H',1,1)`,
+    );
+    raw.exec(
+      `INSERT INTO profiles (id, account_id, name, created, updated_at) VALUES ('p','household','Me',1,1)`,
+    );
+    raw.exec(`INSERT INTO watch_state (profile_id, media_key, tmdb_id, media_type, position_s, progress, completed, last_played, play_count, updated_at)
+      VALUES ('p','movie:1',1,'movie',8000,99,1,5000,1,5000), ('p','movie:2',2,'movie',600,20,0,6000,0,6000)`);
+    migrate(raw);
+    const rows = raw
+      .prepare("SELECT * FROM watch_state ORDER BY media_key")
+      .all();
+    expect(rows[0]).toMatchObject({
+      completed_at: 5000,
+      position_at: 5000,
+      position_s: 0,
+      progress: 0,
+      positions: "{}",
+    });
+    expect(rows[1]).toMatchObject({
+      completed_at: 0,
+      position_at: 6000,
+      position_s: 600,
+      progress: 20,
+    });
+  });
+});

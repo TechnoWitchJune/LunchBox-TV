@@ -380,12 +380,15 @@ export default function Player({
             return;
           }
           if (r.kind !== "save") return;
-          cb.current.onSaveProgress(progressKey, r.pct, {
-            seconds: r.seconds,
-            duration: result.duration,
-          });
-          // Seconds too, so Downloads can show the resume position
-          storage.set("dlTime_" + progressKey, r.seconds);
+          // Credits after the auto-mark: not a position worth keeping.
+          if (!r.finished) {
+            cb.current.onSaveProgress(progressKey, r.pct, {
+              seconds: r.seconds,
+              duration: result.duration,
+            });
+            // Seconds too, so Downloads can show the resume position
+            storage.set("dlTime_" + progressKey, r.seconds);
+          }
           if (r.markWatched) cb.current.onMarkWatched?.(progressKey);
           cb.current.onProgressSaved?.({
             remaining: r.remaining,

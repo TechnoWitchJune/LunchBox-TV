@@ -38,6 +38,10 @@ export const RESET_GUARD = {
   cooldownMs: 8000, // after one seek-back, ignore resets this long
 };
 
+// After the auto-mark, going back further than this before the tail starts a
+// new pass (a rewatch from within the same playback).
+export const REWATCH_MARGIN_S = 60;
+
 export const initialProgressState = () => ({
   lastKnownTime: 0,
   seekBackCooldownUntil: 0,
@@ -55,7 +59,9 @@ export const initialProgressState = () => ({
  *   { kind: "none" }                              no usable sample
  *   { kind: "seekBack", seekTo }                  correct a reset, don't save
  *   { kind: "ignore" }                            reset during cooldown
- *   { kind: "save", pct, seconds, remaining, markWatched }
+ *   { kind: "save", pct, seconds, remaining, markWatched, finished }
+ *     finished: already marked watched in this pass — the credits are
+ *     rolling; callers shouldn't record the position (it isn't a rewatch).
  * `state` is mutated in place (it lives in a ref).
  */
 export function evaluateProgressSample(
@@ -86,6 +92,9 @@ export function evaluateProgressSample(
       : ct;
 
   const remaining = result.duration - ct;
+  if (state.autoMarked && remaining > watchedThreshold + REWATCH_MARGIN_S) {
+    state.autoMarked = false; // went back: a new pass
+  }
   let markWatched = false;
   if (!state.autoMarked && remaining <= watchedThreshold && remaining >= 0) {
     state.autoMarked = true;
@@ -97,6 +106,7 @@ export function evaluateProgressSample(
     seconds: Math.floor(ct),
     remaining,
     markWatched,
+    finished: state.autoMarked && !markWatched,
   };
 }
 

@@ -42,6 +42,7 @@ const ALLOWED_OPS = new Set([
   "recordPlay",
   "saveProgress",
   "setCompleted",
+  "setCompletedMany",
   "removeFromHistory",
   "clearWatchData",
   "listPlaylists",

@@ -11,6 +11,14 @@
 
 const crypto = require("crypto");
 const { mergeRecord } = require("../sync/merge");
+const wpos = require("../sync/watchPositions");
+
+// A gap this long between position saves starts a new viewing session, which
+// re-reads what this device knows about other devices' positions.
+const SESSION_GAP_MS = 5 * 60 * 1000;
+// Once a title is finished, saves at or past this point are the credits
+// rolling on, not a rewatch starting.
+const CREDITS_PCT = 90;
 
 const HOUSEHOLD_ID = "household";
 const HISTORY_LIMIT = 100;
@@ -44,9 +52,12 @@ const ENTITIES = {
       "duration_s",
       "progress",
       "completed",
+      "completed_at",
       "last_played",
       "play_count",
       "in_history",
+      "position_at",
+      "positions",
       "updated_at",
     ],
   },
@@ -261,11 +272,42 @@ function createRepo(db, { now = Date.now } = {}) {
       duration_s: null,
       progress: 0,
       completed: 0,
+      completed_at: 0,
       last_played: now(),
       play_count: 0,
       in_history: 0,
+      position_at: 0,
+      positions: "{}",
     };
   }
+
+  // ── Positions (see src/sync/watchPositions.js) ─────────────────────────
+  const sessions = new Map(); // "<profile>|<media_key>" → { b, last }
+
+  /** Write this device's position entry into `row` and re-derive. */
+  function setPosition(row, { pos, pct, fin = 0, at }) {
+    const dev = deviceId();
+    const map = wpos.positionsOf(row, dev);
+    const k = `${row.profile_id}|${row.media_key}`;
+    let s = sessions.get(k);
+    if (!s || at - s.last > SESSION_GAP_MS) {
+      // What this device knows never shrinks, or a pruned position that
+      // replays in later could win again.
+      const knew = Math.max(map[dev]?.b ?? 0, wpos.knowledgeOf(map, dev));
+      s = { b: knew };
+    }
+    s.last = at;
+    if (fin) sessions.delete(k);
+    else sessions.set(k, s);
+    map[dev] = { pos, pct, at, b: s.b, fin: fin ? 1 : 0 };
+    const pruned = wpos.prunePositions(map);
+    Object.assign(row, wpos.derivePosition(pruned));
+    row.positions = wpos.serializePositions(pruned);
+  }
+
+  /** Finished, and no rewatch position written since. */
+  const isFinished = (row) =>
+    !!row.completed && !(row.position_at > row.completed_at);
 
   function updateWatch(profileId, info, mutate) {
     return tx(() => {
@@ -296,22 +338,46 @@ function createRepo(db, { now = Date.now } = {}) {
         row.progress === pct &&
         (position_s === undefined || row.position_s === position_s);
       if (same) return false;
-      row.progress = pct;
-      if (position_s !== undefined) row.position_s = Math.max(0, position_s);
-      else if (row.duration_s) row.position_s = (pct / 100) * row.duration_s;
-      else if (pct === 0) row.position_s = 0;
+      // Credits after finishing aren't a rewatch.
+      if (existed && isFinished(row) && pct >= CREDITS_PCT) return false;
       if (duration_s) row.duration_s = duration_s;
-      row.last_played = now();
+      let pos;
+      if (position_s !== undefined) pos = Math.max(0, position_s);
+      else if (row.duration_s) pos = (pct / 100) * row.duration_s;
+      else pos = pct === 0 ? 0 : row.position_s;
+      const t = now();
+      setPosition(row, { pos, pct, at: t });
+      row.last_played = t;
     });
   }
 
+  /**
+   * Mark finished (playback reached the end, or "mark watched" for something
+   * seen elsewhere) or not. Finishing resets the resume position and counts a
+   * play; finishing a rewatch counts another. Unmarking keeps the position.
+   */
   function setCompleted(profileId, info, completed) {
     return updateWatch(profileId, info, (row, existed) => {
-      const c = completed ? 1 : 0;
-      if (existed && row.completed === c) return false;
-      if (c && !row.completed) row.play_count += 1;
-      row.completed = c;
+      const t = now();
+      if (completed) {
+        if (existed && isFinished(row)) return false;
+        row.play_count += 1;
+        row.completed = 1;
+        row.completed_at = t;
+        setPosition(row, { pos: 0, pct: 0, fin: 1, at: t });
+      } else {
+        if (!existed || !row.completed) return false;
+        row.completed = 0;
+        row.completed_at = t;
+      }
     });
+  }
+
+  /** setCompleted for many items at once (a season, a whole show). */
+  function setCompletedMany(profileId, infos, completed) {
+    return tx(() =>
+      infos.map((info) => setCompleted(profileId, info, completed)),
+    );
   }
 
   function removeFromHistory(profileId, mediaKey) {
@@ -590,6 +656,19 @@ function createRepo(db, { now = Date.now } = {}) {
    * see store/legacyImport.js). Runs at most once per database.
    * Returns the new profile, or null if the import already happened.
    */
+  function legacyWatchFields(w) {
+    const lp = Number.isFinite(w.last_played) ? w.last_played : 0;
+    return {
+      progress: w.completed ? 0 : clampPct(w.progress ?? 0),
+      completed: w.completed ? 1 : 0,
+      completed_at: w.completed ? lp : 0,
+      play_count: w.completed ? 1 : 0,
+      in_history: w.in_history ? 1 : 0,
+      last_played: lp,
+      position_at: lp,
+    };
+  }
+
   function importLegacy(payload) {
     return tx(() => {
       if (getFlag("legacy_migrated")) return null;
@@ -597,11 +676,7 @@ function createRepo(db, { now = Date.now } = {}) {
       for (const w of payload.watch || []) {
         put("watch_state", {
           ...watchBase(profile.id, w),
-          progress: clampPct(w.progress ?? 0),
-          completed: w.completed ? 1 : 0,
-          play_count: w.completed ? 1 : 0,
-          in_history: w.in_history ? 1 : 0,
-          last_played: Number.isFinite(w.last_played) ? w.last_played : 0,
+          ...legacyWatchFields(w),
         });
       }
       const wl = watchlistIdFor(profile.id);
@@ -894,11 +969,7 @@ function createRepo(db, { now = Date.now } = {}) {
       records.push(
         env("watch_state", `${profileId}|${w.media_key}`, {
           ...watchBase(profileId, w),
-          progress: clampPct(w.progress ?? 0),
-          completed: w.completed ? 1 : 0,
-          play_count: w.completed ? 1 : 0,
-          in_history: w.in_history ? 1 : 0,
-          last_played: Number.isFinite(w.last_played) ? w.last_played : 0,
+          ...legacyWatchFields(w),
         }),
       );
     }
@@ -980,6 +1051,7 @@ function createRepo(db, { now = Date.now } = {}) {
     recordPlay,
     saveProgress,
     setCompleted,
+    setCompletedMany,
     removeFromHistory,
     clearWatchData,
     listWatch,

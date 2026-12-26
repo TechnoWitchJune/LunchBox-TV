@@ -13,13 +13,22 @@
 //   3. Ordering is (ts, dev): later ts wins, exact ts ties break on dev so the
 //      result is deterministic regardless of replay order.
 //   4. A tombstone beats any upsert that is not strictly newer than it.
-//   5. watch_state merges per field (§16.1.3) so offline viewing on one device
-//      can't rewind resume position on another. Everything else is plain LWW.
+//   5. watch_state merges per field (§16.1.3; per-device positions, see
+//      watchPositions.js) so offline viewing on one device can't rewind
+//      another, and a rewatch can resume. Everything else is plain LWW.
 //
 // Replaying the same set of records in any order must converge to the same
 // state; merge.test.js checks that property over permutations.
 
 "use strict";
+
+const {
+  positionsOf,
+  unionPositions,
+  prunePositions,
+  derivePosition,
+  serializePositions,
+} = require("./watchPositions");
 
 const LOG_FORMAT_VERSION = 1;
 const FUTURE_TOLERANCE_MS = 24 * 60 * 60 * 1000;
@@ -65,53 +74,62 @@ function validateRecord(rec) {
 }
 
 /**
- * Per-field merge for watch_state (§16.1.3). `a` and `b` are versioned rows
+ * Per-field merge for watch_state (§16.1.3, revised for rewatching — see
+ * watchPositions.js and notes/phase-1.md). `a` and `b` are versioned rows
  * ({ data, ts, dev }). Returns the merged versioned row.
  *
  * - Every field comes from the (ts, dev) winner, except:
- * - completed   = a OR b
- * - play_count  = max
- * - last_played = max
- * - position_s  = from the side with the greater last_played, or 0 if
- *   + progress    either side is completed. Equal last_played breaks on the
- *                 greater (position_s, progress), not on (ts, dev): the
- *                 position must be chosen by a key that travels with it, or a
- *                 three-way merge becomes order-dependent. Both fields always
- *                 come from the same side.
+ * - completed + completed_at  move together, from the greater completed_at
+ *                             (it stamps the last set OR clear, so "mark
+ *                             unwatched" syncs). Equal stamps: completed OR.
+ * - play_count  = max, last_played = max
+ * - positions   = per-device union (watchPositions.js); position_s,
+ *                 progress and position_at are derived from it. A finish is
+ *                 a position entry too, so a rewatch started after it (on
+ *                 any device) resumes, and one that didn't know about it
+ *                 doesn't undo it.
  *
- * Commutative and idempotent, so replay order doesn't matter.
+ * Commutative, associative and idempotent, so replay order doesn't matter.
  */
 function mergeWatchState(a, b) {
   const [older, newer] = compareVersion(a, b) <= 0 ? [a, b] : [b, a];
   const A = older.data;
   const B = newer.data;
 
-  const completed = truthy(A.completed) || truthy(B.completed);
-  const lpA = num(A.last_played);
-  const lpB = num(B.last_played);
+  const cA = completionOf(A);
+  const cB = completionOf(B);
+  const completion =
+    cA.at !== cB.at
+      ? cA.at > cB.at
+        ? cA
+        : cB
+      : { at: cA.at, completed: cA.completed || cB.completed };
 
-  // Position fields move as a unit: position_s and the displayed progress
-  // percentage always come from the same side.
-  let positionFrom;
-  if (lpA !== lpB) {
-    positionFrom = lpA > lpB ? A : B;
-  } else {
-    const byPos = num(A.position_s) - num(B.position_s);
-    const byPct = num(A.progress) - num(B.progress);
-    positionFrom = byPos > 0 || (byPos === 0 && byPct > 0) ? A : B;
-  }
+  const positions = prunePositions(
+    unionPositions(positionsOf(A, older.dev), positionsOf(B, newer.dev)),
+  );
 
   const data = {
     ...B,
-    completed: completed ? 1 : 0,
+    completed: completion.completed ? 1 : 0,
+    completed_at: completion.at,
     play_count: Math.max(num(A.play_count), num(B.play_count)),
-    last_played: Math.max(lpA, lpB),
-    position_s: completed ? 0 : positionFrom.position_s,
+    last_played: Math.max(num(A.last_played), num(B.last_played)),
+    ...derivePosition(positions),
+    positions: serializePositions(positions),
   };
-  if ("progress" in A || "progress" in B) {
-    data.progress = completed ? 0 : num(positionFrom.progress);
-  }
   return { data, ts: newer.ts, dev: newer.dev };
+}
+
+/** completed + its stamp; rows from before completed_at use last_played. */
+function completionOf(d) {
+  const completed = truthy(d.completed);
+  const at = isFiniteNumber(d.completed_at)
+    ? d.completed_at
+    : completed
+      ? num(d.last_played)
+      : 0;
+  return { completed, at };
 }
 
 function truthy(x) {
