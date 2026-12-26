@@ -10,6 +10,9 @@
 //   deleted or turned into a kid, and the last adult PIN can't be removed
 //   while kid profiles exist.
 //
+// - While any kid profile exists, General settings (device-wide: reset,
+//   restore a backup, delete downloads…) need an adult's PIN too.
+//
 // Unlocks last until lock() — the renderer calls it on every profile switch,
 // which gives "ask once per session".
 
@@ -48,6 +51,10 @@ function createProfileGuard({ repo, checkPin }) {
     return p.has_pin ? "own" : null;
   }
 
+  /** "adult" while kids exist and an adult can vouch; otherwise null. */
+  const generalKind = () =>
+    profiles().some((p) => p.is_kid) && adultsWithPin().length ? "adult" : null;
+
   const isUnlocked = (id) => kindOf(id) === null || unlocked.has(id);
 
   const requireUnlocked = (id) => {
@@ -64,6 +71,7 @@ function createProfileGuard({ repo, checkPin }) {
 
   return {
     kindOf,
+    generalKind,
     isUnlocked,
     adultVerified: () => adultVerified,
 
@@ -172,6 +180,16 @@ function createProfileGuard({ repo, checkPin }) {
 
     beforeSetting(profileId, key) {
       if (LOCKED_SETTING_KEYS.has(key)) requireUnlocked(profileId);
+    },
+
+    /** Device-wide actions that destroy or overwrite data. */
+    beforeGeneral() {
+      if (generalKind() && !adultVerified) {
+        throw new GuardError(
+          "adult",
+          "An adult's PIN is required while there are kid profiles",
+        );
+      }
     },
 
     beforeClearWatchData(profileId) {

@@ -163,3 +163,29 @@ describe("there is always an adult with a PIN while kids exist", () => {
     expect(() => guard.beforeSetPin(mom, null)).not.toThrow();
   });
 });
+
+describe("General settings while kids exist", () => {
+  it("open until there is a kid profile", () => {
+    setPin(mom, "1111");
+    expect(guard.generalKind()).toBe(null);
+    expect(() => guard.beforeGeneral()).not.toThrow();
+  });
+
+  it("with a kid profile, an adult's PIN is needed", () => {
+    setPin(mom, "1111");
+    kidOf();
+    expect(guard.generalKind()).toBe("adult");
+    expect(() => guard.beforeGeneral()).toThrow(/adult's PIN/);
+    expect(guard.verifyAdult("1111")).toBe(true);
+    expect(() => guard.beforeGeneral()).not.toThrow();
+    guard.lock();
+    expect(() => guard.beforeGeneral()).toThrow(/adult's PIN/);
+  });
+
+  it("unlocking an adult's own settings with its PIN counts", () => {
+    setPin(mom, "1111");
+    kidOf();
+    guard.unlock(mom, "1111");
+    expect(() => guard.beforeGeneral()).not.toThrow();
+  });
+});

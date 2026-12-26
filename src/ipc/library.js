@@ -300,6 +300,7 @@ function register(getMainWindow) {
   ipcMain.handle(
     "library:importBundle",
     guard((bundle) => {
+      getGuard().beforeGeneral();
       const { nativeImage } = require("electron");
       let avatarsWritten = 0;
       for (const [sha, b64] of Object.entries(bundle?.avatars || {})) {
@@ -329,6 +330,7 @@ function register(getMainWindow) {
   ipcMain.handle(
     "library:resetAll",
     guard(() => {
+      getGuard().beforeGeneral();
       close();
       profileGuard?.lock();
       const dir = app.getPath("userData");
@@ -343,4 +345,14 @@ function register(getMainWindow) {
   app.on("will-quit", close);
 }
 
-module.exports = { register, getRepo, close, hashPin, checkPin };
+/** For other IPC modules: device-wide destructive actions (see profileGuard). */
+const requireAdultForGeneral = () => getGuard().beforeGeneral();
+
+module.exports = {
+  register,
+  getRepo,
+  close,
+  hashPin,
+  checkPin,
+  requireAdultForGeneral,
+};

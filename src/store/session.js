@@ -45,6 +45,12 @@ export function settingsGuardOf(profile, profiles) {
   return profile.has_pin ? "own" : null;
 }
 
+/** "adult" while kid profiles exist and an adult has a PIN; otherwise null. */
+export const generalGuardOf = (profiles) =>
+  profiles.some((p) => p.is_kid) && adultsWithPin(profiles).length
+    ? "adult"
+    : null;
+
 let startPromise = null;
 
 export const sessionStore = createStore((set, get) => ({

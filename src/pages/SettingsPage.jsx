@@ -33,7 +33,12 @@ import {
   saveHomeViewMode,
 } from "../utils/homeLayout";
 import { collectBackupData, backupFile, restoreBackup } from "../utils/backup";
-import { sessionStore, useSession, settingsGuardOf } from "../store/session";
+import {
+  sessionStore,
+  useSession,
+  settingsGuardOf,
+  generalGuardOf,
+} from "../store/session";
 import { formatBytes } from "../utils/storage";
 import Avatar from "../components/profiles/Avatar";
 import GuardPad from "../components/profiles/GuardPad";
@@ -2697,6 +2702,52 @@ function ProfileSettingsGroup({ children }) {
   );
 }
 
+/**
+ * Device-wide settings. While kid profiles exist they need an adult's PIN
+ * (once per session) — otherwise a kid could reset the app or restore an
+ * old backup to undo their limits.
+ */
+function GeneralSettingsGroup({ sectionRef, children }) {
+  const { t } = useTranslation();
+  const profiles = useSession((s) => s.profiles);
+  const adultVerified = useSession((s) => s.adultVerified);
+  const [asking, setAsking] = useState(false);
+  const open = generalGuardOf(profiles) === null || adultVerified;
+  return (
+    <section ref={sectionRef} className="settings-scope settings-scope-general">
+      <ScopeHeader
+        title={t("settings.scope.generalTitle")}
+        subtitle={t("settings.scope.generalSubtitle")}
+      />
+      {open ? (
+        children
+      ) : asking ? (
+        <GuardPad
+          reason={t("settings.scope.generalLocked")}
+          onCancel={() => setAsking(false)}
+          onUnlocked={() => setAsking(false)}
+        />
+      ) : (
+        <div className="settings-locked">
+          <span className="settings-locked-icon" aria-hidden="true">
+            🔒
+          </span>
+          <div className="settings-locked-text">
+            {t("settings.scope.generalLocked")}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setAsking(true)}
+          >
+            {t("settings.scope.unlock")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** The active profile's name, picture, kid flag, PIN — and delete. */
 function ProfileSection() {
   const { t } = useTranslation();
@@ -3186,8 +3237,11 @@ function SettingsTopBar({ sectionRefs, contentRef }) {
   }, [searchOpen]);
 
   const scrollTo = (id) => {
-    // Profile sections aren't mounted while the profile is locked.
-    const el = sectionRefs[id]?.current ?? sectionRefs.profile?.current;
+    // Sections aren't mounted while their half of the page is locked.
+    const group = SECTION_NAV.find((s) => s.id === id)?.group;
+    const el =
+      sectionRefs[id]?.current ??
+      sectionRefs[group === "general" ? "general" : "profile"]?.current;
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     setNavOpen(false);
   };
@@ -3658,6 +3712,7 @@ export default function SettingsPage({
   const secBackup = useRef(null);
   const secStorage = useRef(null);
   const secProfile = useRef(null);
+  const secGeneral = useRef(null);
   const secAppearance = useRef(null);
   const secPlayer = useRef(null);
   const secSubtitleProviders = useRef(null);
@@ -3675,6 +3730,7 @@ export default function SettingsPage({
     backup: secBackup,
     storage: secStorage,
     profile: secProfile,
+    general: secGeneral,
     appearance: secAppearance,
     player: secPlayer,
     subtitleProviders: secSubtitleProviders,
@@ -4456,420 +4512,419 @@ export default function SettingsPage({
           </div>
         </ProfileSettingsGroup>
 
-        <ScopeHeader
-          title={t("settings.scope.generalTitle")}
-          subtitle={t("settings.scope.generalSubtitle")}
-        />
+        <GeneralSettingsGroup sectionRef={secGeneral}>
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: GENERAL                                                     */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secUpdates} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.general.title")}
+              subtitle={t("settings.groups.general.subtitle")}
+            />
 
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: GENERAL                                                     */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secUpdates} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.general.title")}
-            subtitle={t("settings.groups.general.subtitle")}
-          />
+            {/* Version & Updates */}
+            <VersionSection />
 
-          {/* Version & Updates */}
-          <VersionSection />
+            <Divider />
 
-          <Divider />
-
-          {/* TMDB API Token */}
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.general.tmdbTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              {t("settings.general.tmdbDesc")}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                gap: 12,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <code
+            {/* TMDB API Token */}
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.general.tmdbTitle")}
+              </div>
+              <div
                 style={{
                   fontSize: 13,
-                  color: "var(--text2)",
-                  background: "var(--surface2)",
-                  padding: "6px 14px",
-                  borderRadius: 6,
-                  border: "1px solid var(--border)",
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
                 }}
               >
-                {apiKey
-                  ? apiKey.slice(0, 8) + "••••••••••••••••"
-                  : t("settings.general.notSet")}
-              </code>
-              <button className="btn btn-ghost" onClick={onChangeApiKey}>
-                {t("settings.general.changeToken")}
-              </button>
-            </div>
-          </div>
-
-          <Divider />
-
-          <UiLanguageSection />
-        </div>
-
-        <div ref={secAppearance} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.appearance.title")}
-            subtitle={t("settings.groups.appearance.subtitle")}
-          />
-          <AppearanceSection />
-        </div>
-
-        <div ref={secPlayer} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.player.title")}
-            subtitle={t("settings.groups.player.subtitle")}
-          />
-          {/* Invidious */}
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.playback.invidiousTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              <Trans
-                i18nKey="settings.playback.invidiousDesc"
-                values={{ defaultBase: DEFAULT_INVIDIOUS_BASE }}
-                components={{
-                  hl: (
-                    <span style={{ color: "var(--text)", fontWeight: 600 }} />
-                  ),
-                  code: <code style={{ fontSize: 12 }} />,
-                }}
-              />
-            </div>
-            <div
-              style={{
-                display: "flex",
-                gap: 12,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <input
-                className="apikey-input"
-                style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
-                placeholder={DEFAULT_INVIDIOUS_BASE}
-                value={invidiousBase}
-                onChange={(e) => {
-                  setInvidiousBase(e.target.value);
-                  setInvidiousStatus(null);
-                }}
-              />
-              <button
-                className="btn btn-ghost"
-                disabled={invidiousChecking}
-                onClick={() => checkInvidious(invidiousBase)}
-                style={{ opacity: invidiousChecking ? 0.5 : 1 }}
-              >
-                {invidiousChecking
-                  ? t("settings.playback.checking")
-                  : t("settings.playback.check")}
-              </button>
-              <button className="btn btn-primary" onClick={saveInvidiousBase}>
-                {t("settings.common.save")}
-              </button>
-            </div>
-
-            {invidiousStatus && (
+                {t("settings.general.tmdbDesc")}
+              </div>
               <div
                 style={{
                   display: "flex",
+                  gap: 12,
                   alignItems: "center",
-                  gap: 8,
-                  marginTop: 12,
+                  flexWrap: "wrap",
+                }}
+              >
+                <code
+                  style={{
+                    fontSize: 13,
+                    color: "var(--text2)",
+                    background: "var(--surface2)",
+                    padding: "6px 14px",
+                    borderRadius: 6,
+                    border: "1px solid var(--border)",
+                  }}
+                >
+                  {apiKey
+                    ? apiKey.slice(0, 8) + "••••••••••••••••"
+                    : t("settings.general.notSet")}
+                </code>
+                <button className="btn btn-ghost" onClick={onChangeApiKey}>
+                  {t("settings.general.changeToken")}
+                </button>
+              </div>
+            </div>
+
+            <Divider />
+
+            <UiLanguageSection />
+          </div>
+
+          <div ref={secAppearance} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.appearance.title")}
+              subtitle={t("settings.groups.appearance.subtitle")}
+            />
+            <AppearanceSection />
+          </div>
+
+          <div ref={secPlayer} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.player.title")}
+              subtitle={t("settings.groups.player.subtitle")}
+            />
+            {/* Invidious */}
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.playback.invidiousTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
+                }}
+              >
+                <Trans
+                  i18nKey="settings.playback.invidiousDesc"
+                  values={{ defaultBase: DEFAULT_INVIDIOUS_BASE }}
+                  components={{
+                    hl: (
+                      <span style={{ color: "var(--text)", fontWeight: 600 }} />
+                    ),
+                    code: <code style={{ fontSize: 12 }} />,
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <input
+                  className="apikey-input"
+                  style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
+                  placeholder={DEFAULT_INVIDIOUS_BASE}
+                  value={invidiousBase}
+                  onChange={(e) => {
+                    setInvidiousBase(e.target.value);
+                    setInvidiousStatus(null);
+                  }}
+                />
+                <button
+                  className="btn btn-ghost"
+                  disabled={invidiousChecking}
+                  onClick={() => checkInvidious(invidiousBase)}
+                  style={{ opacity: invidiousChecking ? 0.5 : 1 }}
+                >
+                  {invidiousChecking
+                    ? t("settings.playback.checking")
+                    : t("settings.playback.check")}
+                </button>
+                <button className="btn btn-primary" onClick={saveInvidiousBase}>
+                  {t("settings.common.save")}
+                </button>
+              </div>
+
+              {invidiousStatus && (
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginTop: 12,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: "50%",
+                      flexShrink: 0,
+                      background: invidiousStatus.ok ? "#48c774" : "#ff3860",
+                      boxShadow: invidiousStatus.ok
+                        ? "0 0 6px rgba(72,199,116,0.6)"
+                        : "0 0 6px rgba(255,56,96,0.6)",
+                    }}
+                  />
+                  <span
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 500,
+                      color: invidiousStatus.ok ? "#48c774" : "#ff3860",
+                    }}
+                  >
+                    {invidiousStatus.msg}
+                  </span>
+                </div>
+              )}
+
+              {invidiousSaved && (
+                <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
+                  {t("settings.common.savedCheck")}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div ref={secSubtitleProviders} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.subtitleProviders.title")}
+              subtitle={t("settings.groups.subtitleProviders.subtitle")}
+            />
+            <SubtitleSettingsSection scope="device" />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: DOWNLOADS                                                   */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secDownloads} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.downloads.title")}
+              subtitle={t("settings.groups.downloads.subtitle")}
+            />
+
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.downloads.folderTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
+                }}
+              >
+                {t("settings.downloads.folderDesc")}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <input
+                  className="apikey-input"
+                  style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
+                  placeholder="/home/you/Movies"
+                  value={downloadPath}
+                  onChange={(e) => setDownloadPath(e.target.value)}
+                />
+                {isElectron && (
+                  <button className="btn btn-secondary" onClick={pickFolder}>
+                    {t("settings.downloads.browse")}
+                  </button>
+                )}
+                <button className="btn btn-primary" onClick={handleSavePath}>
+                  {t("settings.common.save")}
+                </button>
+              </div>
+              {saved && (
+                <div style={{ marginTop: 10, fontSize: 13, color: "#4caf50" }}>
+                  {t("settings.common.savedCheck")}
+                </div>
+              )}
+              {!downloadPath && (
+                <div
+                  style={{ marginTop: 10, fontSize: 13, color: "var(--red)" }}
+                >
+                  {t("settings.downloads.noFolder")}
+                </div>
+              )}
+            </div>
+
+            <Divider />
+
+            <NotificationsSection scope="device" />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: DISCORD RICH PRESENCE                                       */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secDiscordRpc} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.discordRpc.title")}
+              subtitle={t("settings.groups.discordRpc.subtitle")}
+            />
+            <DiscordRpcSection />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: BACKUP                                                      */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secBackup} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.backup.title")}
+              subtitle={t("settings.groups.backup.subtitle")}
+            />
+            <BackupRestoreSection />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: STORAGE & DATA                                              */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secStorage} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.storage.title")}
+              subtitle={t("settings.groups.storage.subtitle")}
+            />
+
+            <div
+              style={{
+                background: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                overflow: "hidden",
+              }}
+            >
+              {/* Install location */}
+              <div style={{ padding: "22px 24px" }}>
+                <CleanRow
+                  title={t("settings.storage.installTitle")}
+                  description={t("settings.storage.installDesc")}
+                  buttonLabel={t("settings.storage.openFolder")}
+                  onAction={async () => {
+                    const p = await window.electron?.getInstallPath?.();
+                    if (p) window.electron.openPath(p);
+                  }}
+                />
+              </div>
+
+              <div style={{ height: 1, background: "var(--border)" }} />
+
+              {/* Cache */}
+              <div style={{ padding: "22px 24px" }}>
+                <CleanRow
+                  title={t("settings.storage.clearCacheTitle")}
+                  description={t("settings.storage.clearCacheDesc")}
+                  buttonLabel={t("settings.storage.clearCacheBtn")}
+                  onAction={handleClearCache}
+                  sizeLabel={formatBytes(sizes.cache)}
+                />
+              </div>
+
+              <div style={{ height: 1, background: "var(--border)" }} />
+
+              {/* Delete Downloads */}
+              <div style={{ padding: "22px 24px" }}>
+                <CleanRow
+                  title={t("settings.storage.deleteTitle")}
+                  description={t("settings.storage.deleteDesc")}
+                  buttonLabel={t("settings.storage.deleteAll")}
+                  onAction={() =>
+                    new Promise((resolve) => {
+                      setShowDeleteDlConfirm(true);
+                      window.__deleteDlConfirmResolve = resolve;
+                    })
+                  }
+                  sizeLabel={formatBytes(sizes.downloads)}
+                  danger
+                />
+              </div>
+
+              <div style={{ height: 1, background: "var(--border)" }} />
+
+              {/* Full Reset */}
+              <div
+                style={{
+                  padding: "22px 24px",
+                  background: "rgba(229,9,20,0.03)",
                 }}
               >
                 <div
                   style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: "50%",
-                    flexShrink: 0,
-                    background: invidiousStatus.ok ? "#48c774" : "#ff3860",
-                    boxShadow: invidiousStatus.ok
-                      ? "0 0 6px rgba(72,199,116,0.6)"
-                      : "0 0 6px rgba(255,56,96,0.6)",
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: invidiousStatus.ok ? "#48c774" : "#ff3860",
+                    display: "flex",
+                    alignItems: "flex-start",
+                    justifyContent: "space-between",
+                    gap: 24,
                   }}
                 >
-                  {invidiousStatus.msg}
-                </span>
-              </div>
-            )}
-
-            {invidiousSaved && (
-              <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
-                {t("settings.common.savedCheck")}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div ref={secSubtitleProviders} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.subtitleProviders.title")}
-            subtitle={t("settings.groups.subtitleProviders.subtitle")}
-          />
-          <SubtitleSettingsSection scope="device" />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: DOWNLOADS                                                   */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secDownloads} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.downloads.title")}
-            subtitle={t("settings.groups.downloads.subtitle")}
-          />
-
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.downloads.folderTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              {t("settings.downloads.folderDesc")}
-            </div>
-            <div
-              style={{
-                display: "flex",
-                gap: 12,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <input
-                className="apikey-input"
-                style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
-                placeholder="/home/you/Movies"
-                value={downloadPath}
-                onChange={(e) => setDownloadPath(e.target.value)}
-              />
-              {isElectron && (
-                <button className="btn btn-secondary" onClick={pickFolder}>
-                  {t("settings.downloads.browse")}
-                </button>
-              )}
-              <button className="btn btn-primary" onClick={handleSavePath}>
-                {t("settings.common.save")}
-              </button>
-            </div>
-            {saved && (
-              <div style={{ marginTop: 10, fontSize: 13, color: "#4caf50" }}>
-                {t("settings.common.savedCheck")}
-              </div>
-            )}
-            {!downloadPath && (
-              <div style={{ marginTop: 10, fontSize: 13, color: "var(--red)" }}>
-                {t("settings.downloads.noFolder")}
-              </div>
-            )}
-          </div>
-
-          <Divider />
-
-          <NotificationsSection scope="device" />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: DISCORD RICH PRESENCE                                       */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secDiscordRpc} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.discordRpc.title")}
-            subtitle={t("settings.groups.discordRpc.subtitle")}
-          />
-          <DiscordRpcSection />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: BACKUP                                                      */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secBackup} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.backup.title")}
-            subtitle={t("settings.groups.backup.subtitle")}
-          />
-          <BackupRestoreSection />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: STORAGE & DATA                                              */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secStorage} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.storage.title")}
-            subtitle={t("settings.groups.storage.subtitle")}
-          />
-
-          <div
-            style={{
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 10,
-              overflow: "hidden",
-            }}
-          >
-            {/* Install location */}
-            <div style={{ padding: "22px 24px" }}>
-              <CleanRow
-                title={t("settings.storage.installTitle")}
-                description={t("settings.storage.installDesc")}
-                buttonLabel={t("settings.storage.openFolder")}
-                onAction={async () => {
-                  const p = await window.electron?.getInstallPath?.();
-                  if (p) window.electron.openPath(p);
-                }}
-              />
-            </div>
-
-            <div style={{ height: 1, background: "var(--border)" }} />
-
-            {/* Cache */}
-            <div style={{ padding: "22px 24px" }}>
-              <CleanRow
-                title={t("settings.storage.clearCacheTitle")}
-                description={t("settings.storage.clearCacheDesc")}
-                buttonLabel={t("settings.storage.clearCacheBtn")}
-                onAction={handleClearCache}
-                sizeLabel={formatBytes(sizes.cache)}
-              />
-            </div>
-
-            <div style={{ height: 1, background: "var(--border)" }} />
-
-            {/* Delete Downloads */}
-            <div style={{ padding: "22px 24px" }}>
-              <CleanRow
-                title={t("settings.storage.deleteTitle")}
-                description={t("settings.storage.deleteDesc")}
-                buttonLabel={t("settings.storage.deleteAll")}
-                onAction={() =>
-                  new Promise((resolve) => {
-                    setShowDeleteDlConfirm(true);
-                    window.__deleteDlConfirmResolve = resolve;
-                  })
-                }
-                sizeLabel={formatBytes(sizes.downloads)}
-                danger
-              />
-            </div>
-
-            <div style={{ height: 1, background: "var(--border)" }} />
-
-            {/* Full Reset */}
-            <div
-              style={{
-                padding: "22px 24px",
-                background: "rgba(229,9,20,0.03)",
-              }}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  justifyContent: "space-between",
-                  gap: 24,
-                }}
-              >
-                <div style={{ flex: 1 }}>
-                  <div
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: "var(--text)",
-                      marginBottom: 4,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    {t("settings.storage.resetApp")}
-                    <span
+                  <div style={{ flex: 1 }}>
+                    <div
                       style={{
-                        fontSize: 10,
-                        fontWeight: 700,
-                        letterSpacing: 1,
-                        color: "var(--red)",
-                        background: "rgba(229,9,20,0.12)",
-                        border: "1px solid rgba(229,9,20,0.25)",
-                        padding: "2px 7px",
-                        borderRadius: 4,
-                        textTransform: "uppercase",
+                        fontSize: 15,
+                        fontWeight: 600,
+                        color: "var(--text)",
+                        marginBottom: 4,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
                       }}
                     >
-                      {t("settings.storage.irreversible")}
-                    </span>
+                      {t("settings.storage.resetApp")}
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          letterSpacing: 1,
+                          color: "var(--red)",
+                          background: "rgba(229,9,20,0.12)",
+                          border: "1px solid rgba(229,9,20,0.25)",
+                          padding: "2px 7px",
+                          borderRadius: 4,
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {t("settings.storage.irreversible")}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: "var(--text3)",
+                        lineHeight: 1.6,
+                      }}
+                    >
+                      {t("settings.storage.resetDesc")}
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: 13,
-                      color: "var(--text3)",
-                      lineHeight: 1.6,
-                    }}
-                  >
-                    {t("settings.storage.resetDesc")}
+                  <div style={{ flexShrink: 0, paddingTop: 2 }}>
+                    <button
+                      className="btn"
+                      onClick={() => setShowResetConfirm(true)}
+                      onMouseEnter={() => setResetHovered(true)}
+                      onMouseLeave={() => setResetHovered(false)}
+                      style={{
+                        color: resetHovered ? "#fff" : "var(--red)",
+                        background: resetHovered
+                          ? "rgba(229,9,20,0.85)"
+                          : "rgba(229,9,20,0.08)",
+                        border: resetHovered
+                          ? "1px solid transparent"
+                          : "1px solid rgba(229,9,20,0.3)",
+                        transition: "all 0.2s",
+                      }}
+                    >
+                      {t("settings.storage.resetApp")}
+                    </button>
                   </div>
-                </div>
-                <div style={{ flexShrink: 0, paddingTop: 2 }}>
-                  <button
-                    className="btn"
-                    onClick={() => setShowResetConfirm(true)}
-                    onMouseEnter={() => setResetHovered(true)}
-                    onMouseLeave={() => setResetHovered(false)}
-                    style={{
-                      color: resetHovered ? "#fff" : "var(--red)",
-                      background: resetHovered
-                        ? "rgba(229,9,20,0.85)"
-                        : "rgba(229,9,20,0.08)",
-                      border: resetHovered
-                        ? "1px solid transparent"
-                        : "1px solid rgba(229,9,20,0.3)",
-                      transition: "all 0.2s",
-                    }}
-                  >
-                    {t("settings.storage.resetApp")}
-                  </button>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </GeneralSettingsGroup>
       </div>
     </>
   );

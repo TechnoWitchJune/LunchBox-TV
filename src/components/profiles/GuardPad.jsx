@@ -9,16 +9,23 @@ import { sessionStore, useSession, settingsGuardOf } from "../../store/session";
  *   adult's PIN for a kid profile).
  * - no `profile`: prove an adult is present (adding a profile).
  */
-export default function GuardPad({ profile = null, onUnlocked, onCancel }) {
+export default function GuardPad({
+  profile = null,
+  reason,
+  onUnlocked,
+  onCancel,
+}) {
   const { t } = useTranslation();
   const profiles = useSession((s) => s.profiles);
   const kind = profile ? settingsGuardOf(profile, profiles) : "adult";
 
-  const why = !profile
-    ? t("profiles.addNeedsAdult")
-    : kind === "adult"
-      ? t("profiles.kidLocked", { name: profile.name })
-      : t("profiles.settingsLocked", { name: profile.name });
+  const why = reason
+    ? reason
+    : !profile
+      ? t("profiles.addNeedsAdult")
+      : kind === "adult"
+        ? t("profiles.kidLocked", { name: profile.name })
+        : t("profiles.settingsLocked", { name: profile.name });
 
   return (
     <div className="guard-pad">

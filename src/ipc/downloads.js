@@ -765,6 +765,8 @@ function register(getMainWindow) {
   });
 
   ipcMain.handle("delete-all-downloads", async () => {
+    // Refused (throws) for a kid without an adult PIN; see profileGuard.
+    require("./library").requireAdultForGeneral();
     try {
       let deleted = 0,
         errors = 0;
@@ -973,6 +975,8 @@ function register(getMainWindow) {
   });
 
   ipcMain.handle("reset-app", async () => {
+    // Refused (throws) for a kid without an adult PIN; see profileGuard.
+    require("./library").requireAdultForGeneral();
     try {
       const sessions = [
         session.defaultSession,

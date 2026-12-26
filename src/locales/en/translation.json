@@ -445,7 +445,8 @@
       "profileSubtitle": "Only apply to {{name}}. Every profile has its own.",
       "generalTitle": "General settings",
       "generalSubtitle": "Apply to every profile on this device.",
-      "unlock": "Unlock"
+      "unlock": "Unlock",
+      "generalLocked": "While there are kid profiles, only an adult can change these settings."
     }
   },
   "closeConfirm": {
