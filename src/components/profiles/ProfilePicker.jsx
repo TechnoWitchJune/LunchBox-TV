@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
 import PinPad from "./PinPad";
 import ProfileEditor from "./ProfileEditor";
-import { useSession, sessionStore } from "../../store/session";
+import GuardPad from "./GuardPad";
+import { useSession, sessionStore, adultsWithPin } from "../../store/session";
 
 export const MAX_PROFILES = 8;
 
@@ -11,7 +12,9 @@ export const MAX_PROFILES = 8;
 export default function ProfilePicker() {
   const { t } = useTranslation();
   const profiles = useSession((s) => s.profiles);
-  const [mode, setMode] = useState({ kind: "pick" }); // pick | manage | edit | pin
+  const adultVerified = useSession((s) => s.adultVerified);
+  // pick | manage | edit | pin (entering) | unlock (editing a guarded profile)
+  const [mode, setMode] = useState({ kind: "pick" });
   const [error, setError] = useState(null);
 
   const enter = async (p) => {
@@ -27,13 +30,41 @@ export default function ProfilePicker() {
     }
   };
 
+  // Editing a profile asks for whichever PIN guards it; adding one needs an
+  // adult's PIN once any adult has one. Unlocks last until "Done".
+  const edit = (p) => {
+    const s = sessionStore.getState();
+    const locked = p
+      ? !s.isSettingsUnlocked(p.id)
+      : adultsWithPin(profiles).length > 0 && !adultVerified;
+    setMode(
+      locked ? { kind: "unlock", profile: p } : { kind: "edit", profile: p },
+    );
+  };
+
+  const leaveManage = () => {
+    sessionStore.getState().lockSettings();
+    setMode({ kind: "pick" });
+  };
+
   if (mode.kind === "edit") {
     return (
       <ProfileEditor
         profile={mode.profile}
-        canDelete={profiles.length > 1}
         onDone={() => setMode({ kind: "manage" })}
       />
+    );
+  }
+
+  if (mode.kind === "unlock") {
+    return (
+      <div className="profiles-screen">
+        <GuardPad
+          profile={mode.profile}
+          onCancel={() => setMode({ kind: "manage" })}
+          onUnlocked={() => setMode({ kind: "edit", profile: mode.profile })}
+        />
+      </div>
     );
   }
 
@@ -67,9 +98,7 @@ export default function ProfilePicker() {
             key={p.id}
             type="button"
             className={`profile-tile${managing ? " profile-tile-managing" : ""}`}
-            onClick={() =>
-              managing ? setMode({ kind: "edit", profile: p }) : enter(p)
-            }
+            onClick={() => (managing ? edit(p) : enter(p))}
           >
             <span className="profile-tile-avatar">
               <Avatar profile={p} size={120} />
@@ -92,7 +121,7 @@ export default function ProfilePicker() {
           <button
             type="button"
             className="profile-tile"
-            onClick={() => setMode({ kind: "edit", profile: null })}
+            onClick={() => edit(null)}
           >
             <span className="profile-tile-avatar profile-tile-add">+</span>
             <span className="profile-tile-name">{t("profiles.add")}</span>
@@ -108,7 +137,9 @@ export default function ProfilePicker() {
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => setMode({ kind: managing ? "pick" : "manage" })}
+          onClick={() =>
+            managing ? leaveManage() : setMode({ kind: "manage" })
+          }
         >
           {managing ? t("profiles.done") : t("profiles.manage")}
         </button>

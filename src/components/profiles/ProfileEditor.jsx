@@ -2,18 +2,39 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
 import PinPad from "./PinPad";
-import { sessionStore } from "../../store/session";
+import { sessionStore, useSession, adultsWithPin } from "../../store/session";
+import { storage, STORAGE_KEYS } from "../../utils/storage";
 
-// Age limit applied to a newly created kid profile (editable later in that
-// profile's Settings → Content).
+// Age limit applied when a profile becomes a kid profile (editable later in
+// that profile's Settings → Profile settings → Content).
 export const KID_DEFAULT_AGE_LIMIT = 12;
+
+const cleanError = (e) =>
+  String(e?.message || e).replace(
+    /^Error invoking remote method '[^']+': (Error: )?/,
+    "",
+  );
+
+/** May this profile be deleted? Keeps at least one adult (see profileGuard). */
+export function canDeleteProfile(profile, profiles) {
+  if (!profile || profiles.length <= 1) return false;
+  if (profile.is_kid) return true;
+  return profiles.filter((p) => !p.is_kid).length > 1;
+}
 
 /**
  * Create (profile = null) or edit a profile. Avatar and PIN for a new profile
  * are held in memory and applied right after it is created.
+ *
+ * `embedded` renders it inside Settings instead of as a full screen.
+ * Making a kid profile needs an adult's PIN; if no adult has one yet, the
+ * editor asks for one to be set first (kids can't undo their own limits).
  */
-export default function ProfileEditor({ profile, canDelete, onDone }) {
+export default function ProfileEditor({ profile, onDone, embedded = false }) {
   const { t } = useTranslation();
+  const profiles = useSession((s) => s.profiles);
+  const activeProfileId = useSession((s) => s.activeProfileId);
+  const adultVerified = useSession((s) => s.adultVerified);
   const isNew = !profile;
   const [name, setName] = useState(profile?.name ?? "");
   const [isKid, setIsKid] = useState(!!profile?.is_kid);
@@ -21,6 +42,8 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
   const [hasPin, setHasPin] = useState(!!profile?.has_pin);
   const [pendingPin, setPendingPin] = useState(null); // new profiles only
   const [pinStep, setPinStep] = useState(null); // null | {first?: string}
+  // Adult PIN before saving a kid: {mode: "verify"} | {mode: "set", adult, first?}
+  const [adultStep, setAdultStep] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteBtn = useRef(null);
   const confirmCancelBtn = useRef(null);
@@ -41,6 +64,8 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
 
   const session = sessionStore.getState();
   const preview = { id: profile?.id ?? "new", name: name || "?", avatar };
+  const becomingKid = isKid && (isNew || !profile.is_kid);
+  const canDelete = !isNew && canDeleteProfile(profile, profiles);
 
   const run = async (fn) => {
     setBusy(true);
@@ -48,12 +73,7 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
     try {
       await fn();
     } catch (e) {
-      setError(
-        String(e?.message || e).replace(
-          /^Error invoking remote method '[^']+': (Error: )?/,
-          "",
-        ),
-      );
+      setError(cleanError(e));
     } finally {
       setBusy(false);
     }
@@ -65,28 +85,64 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
       if (sha) setAvatar(sha);
     });
 
-  const save = () =>
+  const applyKidDefaults = async (id) => {
+    if (id === activeProfileId) {
+      // Through the bound settings so this session sees it too.
+      storage.set(STORAGE_KEYS.AGE_LIMIT, KID_DEFAULT_AGE_LIMIT);
+    } else {
+      await window.electron.library.call(
+        "setSetting",
+        id,
+        "ageLimit",
+        KID_DEFAULT_AGE_LIMIT,
+      );
+    }
+  };
+
+  const commit = () =>
     run(async () => {
       if (isNew) {
         const p = await session.createProfile({ name, is_kid: isKid, avatar });
-        if (pendingPin) await session.setPin(p.id, pendingPin);
-        if (isKid) {
-          await window.electron.library.call(
-            "setSetting",
-            p.id,
-            "ageLimit",
-            KID_DEFAULT_AGE_LIMIT,
-          );
-        }
+        if (pendingPin && !isKid) await session.setPin(p.id, pendingPin);
+        if (isKid) await applyKidDefaults(p.id);
       } else {
         await session.updateProfile(profile.id, {
           name,
           is_kid: isKid,
           avatar,
         });
+        if (becomingKid) {
+          // Kids are guarded by an adult's PIN, not their own.
+          if (profile.has_pin) await session.setPin(profile.id, null);
+          await applyKidDefaults(profile.id);
+        }
       }
-      onDone();
+      onDone({ saved: true });
     });
+
+  const save = () => {
+    if (!name.trim()) return;
+    if (becomingKid && !adultVerified) {
+      const others = adultsWithPin(profiles).filter(
+        (a) => a.id !== profile?.id,
+      );
+      if (others.length) {
+        setAdultStep({ mode: "verify" });
+        return;
+      }
+      // Nobody can vouch yet: set a PIN on an adult first. Prefer whoever
+      // is signed in, if that's an adult other than this profile.
+      const adults = profiles.filter((p) => !p.is_kid && p.id !== profile?.id);
+      const adult =
+        adults.find((a) => a.id === activeProfileId) ?? adults[0] ?? null;
+      if (adult) {
+        setAdultStep({ mode: "set", adult });
+        return;
+      }
+      // No other adult at all; main refuses with a clear message.
+    }
+    commit();
+  };
 
   const removePin = () =>
     run(async () => {
@@ -101,9 +157,71 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
       onDone();
     });
 
+  const wrapClass = embedded ? "profile-editor-embedded" : "profiles-screen";
+
+  if (adultStep?.mode === "verify") {
+    return (
+      <div className={wrapClass}>
+        <p className="profile-pin-why">{t("profiles.kidNeedsAdult")}</p>
+        <PinPad
+          title={t("profiles.adultPin")}
+          onCancel={() => setAdultStep(null)}
+          onSubmit={async (pin) => {
+            const ok = await session.verifyAdultPin(pin);
+            if (ok) {
+              setAdultStep(null);
+              commit();
+            }
+            return ok;
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (adultStep?.mode === "set") {
+    const { adult, first } = adultStep;
+    return (
+      <div className={wrapClass}>
+        <p className="profile-pin-why">
+          {t("profiles.kidNeedsAdultSet", { name: adult.name })}
+        </p>
+        <PinPad
+          key={first ? "confirm" : "first"}
+          title={
+            first
+              ? t("profiles.pinConfirm")
+              : t("profiles.adultPinNew", { name: adult.name })
+          }
+          onCancel={() => setAdultStep(null)}
+          onSubmit={async (pin) => {
+            if (!first) {
+              setAdultStep({ mode: "set", adult, first: pin });
+              return true;
+            }
+            if (pin !== first) {
+              setAdultStep({ mode: "set", adult });
+              return false;
+            }
+            try {
+              await session.setPin(adult.id, pin);
+            } catch (e) {
+              setAdultStep(null);
+              setError(cleanError(e));
+              return true;
+            }
+            setAdultStep(null);
+            commit();
+            return true;
+          }}
+        />
+      </div>
+    );
+  }
+
   if (pinStep) {
     return (
-      <div className="profiles-screen">
+      <div className={wrapClass}>
         <PinPad
           key={pinStep.first ? "confirm" : "first"}
           title={
@@ -120,7 +238,15 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
               return false;
             }
             if (isNew) setPendingPin(pin);
-            else await session.setPin(profile.id, pin);
+            else {
+              try {
+                await session.setPin(profile.id, pin);
+              } catch (e) {
+                setPinStep(null);
+                setError(cleanError(e));
+                return true;
+              }
+            }
             setHasPin(true);
             setPinStep(null);
             return true;
@@ -131,13 +257,15 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
   }
 
   return (
-    <div className="profiles-screen">
-      <h1 className="profiles-title">
-        {isNew ? t("profiles.addTitle") : t("profiles.editTitle")}
-      </h1>
+    <div className={wrapClass}>
+      {!embedded && (
+        <h1 className="profiles-title">
+          {isNew ? t("profiles.addTitle") : t("profiles.editTitle")}
+        </h1>
+      )}
       <div className="profile-editor">
         <div className="profile-editor-avatar">
-          <Avatar profile={preview} size={128} />
+          <Avatar profile={preview} size={embedded ? 96 : 128} />
           <button
             type="button"
             className="btn btn-secondary"
@@ -164,9 +292,9 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
               className="apikey-input"
               value={name}
               maxLength={40}
-              autoFocus
+              autoFocus={!embedded}
               onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && name.trim() && save()}
+              onKeyDown={(e) => e.key === "Enter" && save()}
             />
           </label>
           <label className="profile-field profile-field-row">
@@ -182,36 +310,45 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
               </small>
             </span>
           </label>
-          <div className="profile-field profile-field-row">
-            <span>
-              {t("profiles.pin")}
-              <small>
-                {hasPin || pendingPin
-                  ? t("profiles.pinOn")
-                  : t("profiles.pinOff")}
-              </small>
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setPinStep({})}
-              disabled={busy}
-            >
-              {hasPin || pendingPin
-                ? t("profiles.pinChange")
-                : t("profiles.pinSet")}
-            </button>
-            {(hasPin || pendingPin) && (
+          {isKid ? (
+            <div className="profile-field">
+              <span>
+                {t("profiles.pin")}
+                <small>{t("profiles.kidPinNote")}</small>
+              </span>
+            </div>
+          ) : (
+            <div className="profile-field profile-field-row">
+              <span>
+                {t("profiles.pin")}
+                <small>
+                  {hasPin || pendingPin
+                    ? t("profiles.pinOn")
+                    : t("profiles.pinOff")}
+                </small>
+              </span>
               <button
                 type="button"
-                className="btn btn-ghost"
-                onClick={removePin}
+                className="btn btn-secondary"
+                onClick={() => setPinStep({})}
                 disabled={busy}
               >
-                {t("profiles.pinRemove")}
+                {hasPin || pendingPin
+                  ? t("profiles.pinChange")
+                  : t("profiles.pinSet")}
               </button>
-            )}
-          </div>
+              {(hasPin || pendingPin) && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={removePin}
+                  disabled={busy}
+                >
+                  {t("profiles.pinRemove")}
+                </button>
+              )}
+            </div>
+          )}
           {error && (
             <div className="profile-error" role="alert">
               {error}
@@ -257,12 +394,12 @@ export default function ProfileEditor({ profile, canDelete, onDone }) {
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={onDone}
+            onClick={() => onDone()}
             disabled={busy}
           >
-            {t("profiles.cancel")}
+            {embedded ? t("profiles.undo") : t("profiles.cancel")}
           </button>
-          {!isNew && canDelete && (
+          {canDelete && (
             <button
               type="button"
               ref={deleteBtn}

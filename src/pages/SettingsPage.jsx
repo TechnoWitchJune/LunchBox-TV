@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
@@ -33,8 +33,11 @@ import {
   saveHomeViewMode,
 } from "../utils/homeLayout";
 import { collectBackupData, backupFile, restoreBackup } from "../utils/backup";
-import { sessionStore } from "../store/session";
+import { sessionStore, useSession, settingsGuardOf } from "../store/session";
 import { formatBytes } from "../utils/storage";
+import Avatar from "../components/profiles/Avatar";
+import GuardPad from "../components/profiles/GuardPad";
+import ProfileEditor from "../components/profiles/ProfileEditor";
 import brand from "../brand.json";
 
 // ── Custom Select ─────────────────────────────────────────────────────────────
@@ -2027,7 +2030,9 @@ function TmdbLanguageSection() {
 }
 
 // ── Subtitle Settings ─────────────────────────────────────────────────────────
-function SubtitleSettingsSection() {
+// scope "profile": on/off + language (this profile). "device": provider keys.
+function SubtitleSettingsSection({ scope }) {
+  const isProfile = scope === "profile";
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(
     () =>
@@ -2066,10 +2071,13 @@ function SubtitleSettingsSection() {
   };
 
   const handleSave = () => {
-    storage.set(STORAGE_KEYS.SUBTITLE_ENABLED, enabled ? 1 : 0);
-    storage.set(STORAGE_KEYS.SUBTITLE_LANG, lang);
-    secureStorage.set(STORAGE_KEYS.SUBDL_API_KEY, subdlApiKey.trim());
-    secureStorage.set(STORAGE_KEYS.WYZIE_API_KEY, wyzieApiKey.trim());
+    if (isProfile) {
+      storage.set(STORAGE_KEYS.SUBTITLE_ENABLED, enabled ? 1 : 0);
+      storage.set(STORAGE_KEYS.SUBTITLE_LANG, lang);
+    } else {
+      secureStorage.set(STORAGE_KEYS.SUBDL_API_KEY, subdlApiKey.trim());
+      secureStorage.set(STORAGE_KEYS.WYZIE_API_KEY, wyzieApiKey.trim());
+    }
     // refresh playerSettings prop (subtitle lang)
     window.dispatchEvent(new CustomEvent("streambert:player-settings-changed"));
     setSaved(true);
@@ -2079,96 +2087,101 @@ function SubtitleSettingsSection() {
   return (
     <div style={{ marginBottom: 40 }}>
       <div className="settings-section-title">
-        {t("settings.subtitles.title")}
+        {isProfile
+          ? t("settings.subtitles.title")
+          : t("settings.subtitles.providersTitle")}
       </div>
 
       {/* Source info */}
-      <div
-        style={{
-          fontSize: 13,
-          color: "var(--text3)",
-          marginBottom: 20,
-          lineHeight: 1.7,
-        }}
-      >
-        <Trans
-          i18nKey="settings.subtitles.sourceInfo"
-          components={{
-            hl: <span style={{ color: "var(--text)", fontWeight: 600 }} />,
-            link: (
-              <span
-                style={{
-                  color: "var(--red)",
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                }}
-                onClick={() =>
-                  window.electron?.openExternal("https://subdl.com/settings")
-                }
-              />
-            ),
-          }}
-        />
-        {hasSubdlKey && (
-          <span
-            style={{
-              display: "inline-block",
-              marginLeft: 8,
-              fontSize: 11,
-              fontWeight: 700,
-              padding: "1px 7px",
-              borderRadius: 3,
-              background: "rgba(99,149,255,0.15)",
-              color: "#6395ff",
-              border: "1px solid rgba(99,149,255,0.3)",
-            }}
-          >
-            {t("settings.subtitles.subdlActive")}
-          </span>
-        )}
-      </div>
-
-      {/* Enable toggle */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          marginBottom: 20,
-        }}
-      >
-        <Toggle value={enabled} onChange={setEnabled} />
-        <span
+      {!isProfile && (
+        <div
           style={{
-            fontSize: 14,
-            color: enabled ? "var(--text)" : "var(--text3)",
+            fontSize: 13,
+            color: "var(--text3)",
+            marginBottom: 20,
+            lineHeight: 1.7,
           }}
         >
-          {enabled
-            ? t("settings.subtitles.autoDownload")
-            : t("settings.subtitles.downloadDisabled")}
-        </span>
-      </div>
-
-      {enabled && (
-        <>
-          {/* Default language */}
-          <div style={{ marginBottom: 16 }}>
-            <div
-              style={{ fontSize: 12, color: "var(--text3)", marginBottom: 6 }}
+          <Trans
+            i18nKey="settings.subtitles.sourceInfo"
+            components={{
+              hl: <span style={{ color: "var(--text)", fontWeight: 600 }} />,
+              link: (
+                <span
+                  style={{
+                    color: "var(--red)",
+                    cursor: "pointer",
+                    textDecoration: "underline",
+                  }}
+                  onClick={() =>
+                    window.electron?.openExternal("https://subdl.com/settings")
+                  }
+                />
+              ),
+            }}
+          />
+          {hasSubdlKey && (
+            <span
+              style={{
+                display: "inline-block",
+                marginLeft: 8,
+                fontSize: 11,
+                fontWeight: 700,
+                padding: "1px 7px",
+                borderRadius: 3,
+                background: "rgba(99,149,255,0.15)",
+                color: "#6395ff",
+                border: "1px solid rgba(99,149,255,0.3)",
+              }}
             >
-              {t("settings.subtitles.defaultLanguage")}
-            </div>
-            <SettingsSelect
-              value={lang}
-              onChange={(v) => setLang(v)}
-              options={SUBTITLE_LANGUAGES.map((l) => ({
-                value: l.code,
-                label: l.label,
-              }))}
-            />
-          </div>
+              {t("settings.subtitles.subdlActive")}
+            </span>
+          )}
+        </div>
+      )}
 
+      {/* Enable toggle */}
+      {isProfile && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 12,
+            marginBottom: 20,
+          }}
+        >
+          <Toggle value={enabled} onChange={setEnabled} />
+          <span
+            style={{
+              fontSize: 14,
+              color: enabled ? "var(--text)" : "var(--text3)",
+            }}
+          >
+            {enabled
+              ? t("settings.subtitles.autoDownload")
+              : t("settings.subtitles.downloadDisabled")}
+          </span>
+        </div>
+      )}
+
+      {isProfile && enabled && (
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 12, color: "var(--text3)", marginBottom: 6 }}>
+            {t("settings.subtitles.defaultLanguage")}
+          </div>
+          <SettingsSelect
+            value={lang}
+            onChange={(v) => setLang(v)}
+            options={SUBTITLE_LANGUAGES.map((l) => ({
+              value: l.code,
+              label: l.label,
+            }))}
+          />
+        </div>
+      )}
+
+      {!isProfile && (
+        <>
           {/* Wyzie API key */}
           <div style={{ marginBottom: 20 }}>
             <div
@@ -2379,7 +2392,9 @@ function SubtitleSettingsSection() {
 }
 
 // ── Notifications Section ─────────────────────────────────────────────────────
-function NotificationsSection() {
+// scope "profile": new-episode alerts. "device": download-complete alerts.
+function NotificationsSection({ scope }) {
+  const isProfile = scope === "profile";
   const { t } = useTranslation();
   const [notifyDownload, setNotifyDownload] = useState(
     () => storage.get(STORAGE_KEYS.NOTIFY_DOWNLOAD_COMPLETE) !== false,
@@ -2391,8 +2406,8 @@ function NotificationsSection() {
   const [saved, setSaved] = useState(false);
 
   const saveSettings = () => {
-    storage.set(STORAGE_KEYS.NOTIFY_DOWNLOAD_COMPLETE, notifyDownload);
-    storage.set(STORAGE_KEYS.NOTIFY_NEW_EPISODE, notifyEpisode);
+    if (isProfile) storage.set(STORAGE_KEYS.NOTIFY_NEW_EPISODE, notifyEpisode);
+    else storage.set(STORAGE_KEYS.NOTIFY_DOWNLOAD_COMPLETE, notifyDownload);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -2429,7 +2444,9 @@ function NotificationsSection() {
   return (
     <div style={{ marginBottom: 40 }}>
       <div className="settings-section-title">
-        {t("settings.notifications.title")}
+        {isProfile
+          ? t("settings.notifications.title")
+          : t("settings.notifications.downloadsTitle")}
       </div>
       <div
         style={{
@@ -2451,18 +2468,22 @@ function NotificationsSection() {
           marginBottom: 20,
         }}
       >
-        <ToggleRow
-          label={t("settings.notifications.downloadLabel")}
-          description={t("settings.notifications.downloadDesc")}
-          value={notifyDownload}
-          onChange={setNotifyDownload}
-        />
-        <ToggleRow
-          label={t("settings.notifications.episodeLabel")}
-          description={t("settings.notifications.episodeDesc")}
-          value={notifyEpisode}
-          onChange={setNotifyEpisode}
-        />
+        {!isProfile && (
+          <ToggleRow
+            label={t("settings.notifications.downloadLabel")}
+            description={t("settings.notifications.downloadDesc")}
+            value={notifyDownload}
+            onChange={setNotifyDownload}
+          />
+        )}
+        {isProfile && (
+          <ToggleRow
+            label={t("settings.notifications.episodeLabel")}
+            description={t("settings.notifications.episodeDesc")}
+            value={notifyEpisode}
+            onChange={setNotifyEpisode}
+          />
+        )}
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -2607,6 +2628,105 @@ function DiscordRpcSection() {
   );
 }
 
+// ── Scope headers: Profile settings vs General settings ──────────────────────
+function ScopeHeader({ title, subtitle, children }) {
+  return (
+    <div className="settings-scope-header">
+      {children}
+      <div>
+        <h2 className="settings-scope-title">{title}</h2>
+        {subtitle && <div className="settings-scope-subtitle">{subtitle}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Everything that belongs to the active profile. Guarded by the profile's PIN
+ * (or an adult's PIN for a kid profile), asked for once per session.
+ */
+function ProfileSettingsGroup({ children }) {
+  const { t } = useTranslation();
+  const profile = useSession((s) => s.profile);
+  const profiles = useSession((s) => s.profiles);
+  const unlocked = useSession((s) => s.unlocked);
+  const [asking, setAsking] = useState(false);
+  if (!profile) return null;
+  const guard = settingsGuardOf(
+    profiles.find((p) => p.id === profile.id) ?? profile,
+    profiles,
+  );
+  const open = guard === null || unlocked.includes(profile.id);
+
+  return (
+    <section className="settings-scope settings-scope-profile">
+      <ScopeHeader
+        title={t("settings.scope.profileTitleFor", { name: profile.name })}
+        subtitle={t("settings.scope.profileSubtitle", { name: profile.name })}
+      >
+        <Avatar profile={profile} size={48} />
+      </ScopeHeader>
+      {open ? (
+        children
+      ) : asking ? (
+        <GuardPad
+          profile={profile}
+          onCancel={() => setAsking(false)}
+          onUnlocked={() => setAsking(false)}
+        />
+      ) : (
+        <div className="settings-locked">
+          <span className="settings-locked-icon" aria-hidden="true">
+            🔒
+          </span>
+          <div className="settings-locked-text">
+            {guard === "adult"
+              ? t("profiles.kidLocked", { name: profile.name })
+              : t("profiles.settingsLocked", { name: profile.name })}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setAsking(true)}
+          >
+            {t("settings.scope.unlock")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The active profile's name, picture, kid flag, PIN — and delete. */
+function ProfileSection() {
+  const { t } = useTranslation();
+  const profile = useSession((s) => s.profile);
+  const [version, setVersion] = useState(0);
+  const [saved, setSaved] = useState(false);
+  if (!profile) return null;
+  return (
+    <div style={{ marginBottom: 40 }}>
+      <ProfileEditor
+        key={`${profile.id}:${version}`}
+        embedded
+        profile={profile}
+        onDone={(result) => {
+          setVersion((v) => v + 1); // reload from the stored profile
+          if (result?.saved) {
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2000);
+          }
+        }}
+      />
+      {saved && (
+        <div style={{ fontSize: 13, color: "#48c774", marginTop: 8 }}>
+          {t("settings.common.savedCheck")}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Section Group Header ─────────────────────────────────────────────────────
 function SectionGroupHeader({ title, subtitle }) {
   return (
@@ -2656,8 +2776,108 @@ function Divider() {
 const SUPPORTS_HIGHLIGHT =
   typeof CSS !== "undefined" && typeof CSS.highlights !== "undefined";
 const SECTION_NAV = [
+  // ── Profile settings (this profile only) ──
+  {
+    id: "profile",
+    group: "profile",
+    labelKey: "settings.nav.profile",
+    icon: "👤",
+    keywords: ["profile", "name", "avatar", "picture", "kid", "pin", "delete"],
+  },
+  {
+    id: "content",
+    group: "profile",
+    labelKey: "settings.nav.content",
+    icon: "🔞",
+    keywords: [
+      "age",
+      "rating",
+      "parental",
+      "content",
+      "country",
+      "restriction",
+      "pg",
+      "fsk",
+      "adults",
+      "language",
+      "metadata",
+      "locale",
+      "german",
+      "french",
+      "spanish",
+    ],
+  },
+  {
+    id: "playback",
+    group: "profile",
+    labelKey: "settings.nav.playback",
+    icon: "▶",
+    keywords: [
+      "threshold",
+      "watched",
+      "playback",
+      "seconds",
+      "mark",
+      "auto-watched",
+      "autoplay",
+      "next episode",
+      "intro",
+      "skip",
+      "aniskip",
+      "anime",
+      "outro",
+    ],
+  },
+  {
+    id: "subtitles",
+    group: "profile",
+    labelKey: "settings.nav.subtitles",
+    icon: "CC",
+    keywords: ["subtitle", "language", "caption", "srt", "download", "cc"],
+  },
+  {
+    id: "interface",
+    group: "profile",
+    labelKey: "settings.nav.home",
+    icon: "⌂",
+    keywords: ["home", "layout", "start page", "rows", "hero"],
+  },
+  {
+    id: "library",
+    group: "profile",
+    labelKey: "settings.nav.library",
+    icon: "📚",
+    keywords: [
+      "library",
+      "watchlist",
+      "sort",
+      "history",
+      "privacy",
+      "watch history",
+      "continue",
+      "progress",
+      "clear",
+    ],
+  },
+  {
+    id: "notifications",
+    group: "profile",
+    labelKey: "settings.nav.notifications",
+    icon: "🔔",
+    keywords: [
+      "notification",
+      "notify",
+      "alert",
+      "episode",
+      "watchlist",
+      "new episode",
+      "release",
+    ],
+  },
+  // ── General settings (every profile on this device) ──
   {
     id: "updates",
+    group: "general",
     labelKey: "settings.nav.updates",
     icon: "↑",
     keywords: [
@@ -2671,68 +2891,45 @@ const SECTION_NAV = [
       "startup",
       "auto",
       "app",
-      "language",
-      "metadata",
-      "locale",
-      "german",
-      "french",
-      "spanish",
+      "interface language",
+      "ui",
     ],
   },
   {
-    id: "content",
-    labelKey: "settings.nav.content",
-    icon: "🔞",
+    id: "appearance",
+    group: "general",
+    labelKey: "settings.nav.appearance",
+    icon: "✦",
     keywords: [
-      "age",
-      "rating",
-      "parental",
-      "content",
-      "country",
-      "restriction",
-      "pg",
-      "fsk",
-      "adults",
+      "appearance",
+      "accent",
+      "colour",
+      "color",
+      "font",
+      "compact",
+      "animation",
+      "theme",
+      "gamepad",
+      "controller",
     ],
   },
   {
-    id: "playback",
-    labelKey: "settings.nav.playback",
-    icon: "▶",
-    keywords: [
-      "invidious",
-      "trailer",
-      "youtube",
-      "threshold",
-      "watched",
-      "playback",
-      "seconds",
-      "mark",
-      "auto-watched",
-      "intro",
-      "skip",
-      "aniskip",
-      "anime",
-      "outro",
-    ],
+    id: "player",
+    group: "general",
+    labelKey: "settings.nav.player",
+    icon: "▷",
+    keywords: ["invidious", "trailer", "youtube"],
   },
   {
-    id: "subtitles",
-    labelKey: "settings.nav.subtitles",
-    icon: "CC",
-    keywords: [
-      "subtitle",
-      "subdl",
-      "wyzie",
-      "language",
-      "caption",
-      "srt",
-      "download",
-      "cc",
-    ],
+    id: "subtitleProviders",
+    group: "general",
+    labelKey: "settings.nav.subtitleProviders",
+    icon: "🔑",
+    keywords: ["subtitle", "subdl", "wyzie", "api", "key"],
   },
   {
     id: "downloads",
+    group: "general",
     labelKey: "settings.nav.downloads",
     icon: "⬇",
     keywords: [
@@ -2743,26 +2940,13 @@ const SECTION_NAV = [
       "video",
       "movies",
       "files",
-    ],
-  },
-  {
-    id: "notifications",
-    labelKey: "settings.nav.notifications",
-    icon: "🔔",
-    keywords: [
       "notification",
-      "notify",
-      "alert",
-      "desktop",
-      "episode",
-      "download",
-      "watchlist",
-      "new episode",
-      "release",
+      "complete",
     ],
   },
   {
     id: "discordRpc",
+    group: "general",
     labelKey: "settings.nav.discordRpc",
     icon: "🎮",
     keywords: [
@@ -2777,41 +2961,8 @@ const SECTION_NAV = [
     ],
   },
   {
-    id: "interface",
-    labelKey: "settings.nav.interface",
-    icon: "✦",
-    keywords: [
-      "home",
-      "layout",
-      "start page",
-      "appearance",
-      "accent",
-      "colour",
-      "color",
-      "font",
-      "compact",
-      "animation",
-      "theme",
-      "rows",
-      "hero",
-    ],
-  },
-  {
-    id: "library",
-    labelKey: "settings.nav.library",
-    icon: "📚",
-    keywords: [
-      "library",
-      "watchlist",
-      "sort",
-      "history",
-      "privacy",
-      "watch history",
-      "continue",
-    ],
-  },
-  {
     id: "backup",
+    group: "general",
     labelKey: "settings.nav.backup",
     icon: "💾",
     keywords: [
@@ -2826,6 +2977,7 @@ const SECTION_NAV = [
   },
   {
     id: "storage",
+    group: "general",
     labelKey: "settings.nav.storage",
     icon: "🗄",
     keywords: [
@@ -2836,7 +2988,6 @@ const SECTION_NAV = [
       "delete",
       "data",
       "wipe",
-      "progress",
       "factory",
     ],
   },
@@ -3035,7 +3186,8 @@ function SettingsTopBar({ sectionRefs, contentRef }) {
   }, [searchOpen]);
 
   const scrollTo = (id) => {
-    const el = sectionRefs[id]?.current;
+    // Profile sections aren't mounted while the profile is locked.
+    const el = sectionRefs[id]?.current ?? sectionRefs.profile?.current;
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     setNavOpen(false);
   };
@@ -3394,57 +3546,65 @@ function SettingsTopBar({ sectionRefs, contentRef }) {
                 padding: 6,
               }}
             >
-              {SECTION_NAV.map((s) => (
-                <button
-                  key={s.id}
-                  onMouseDown={() => scrollTo(s.id)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    width: "100%",
-                    textAlign: "left",
-                    background: "transparent",
-                    border: "none",
-                    borderRadius: 8,
-                    padding: "9px 12px",
-                    fontSize: 13,
-                    color: "var(--text)",
-                    cursor: "pointer",
-                    transition: "background 0.1s",
-                    fontFamily: "var(--font-body)",
-                  }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(255,255,255,0.07)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "transparent")
-                  }
-                >
-                  <span
+              {SECTION_NAV.map((s, i) => (
+                <Fragment key={s.id}>
+                  {SECTION_NAV[i - 1]?.group !== s.group && (
+                    <div className="settings-nav-group">
+                      {s.group === "profile"
+                        ? t("settings.scope.profileTitle")
+                        : t("settings.scope.generalTitle")}
+                    </div>
+                  )}
+                  <button
+                    onMouseDown={() => scrollTo(s.id)}
                     style={{
-                      width: 22,
-                      textAlign: "center",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      width: "100%",
+                      textAlign: "left",
+                      background: "transparent",
+                      border: "none",
+                      borderRadius: 8,
+                      padding: "9px 12px",
                       fontSize: 13,
-                      flexShrink: 0,
+                      color: "var(--text)",
+                      cursor: "pointer",
+                      transition: "background 0.1s",
+                      fontFamily: "var(--font-body)",
                     }}
+                    onMouseEnter={(e) =>
+                      (e.currentTarget.style.background =
+                        "rgba(255,255,255,0.07)")
+                    }
+                    onMouseLeave={(e) =>
+                      (e.currentTarget.style.background = "transparent")
+                    }
                   >
-                    {s.icon}
-                  </span>
-                  <span style={{ flex: 1 }}>{t(s.labelKey)}</span>
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="var(--text3)"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  >
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
+                    <span
+                      style={{
+                        width: 22,
+                        textAlign: "center",
+                        fontSize: 13,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {s.icon}
+                    </span>
+                    <span style={{ flex: 1 }}>{t(s.labelKey)}</span>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="var(--text3)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    >
+                      <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                  </button>
+                </Fragment>
               ))}
             </div>
           )}
@@ -3497,6 +3657,10 @@ export default function SettingsPage({
   const secLibrary = useRef(null);
   const secBackup = useRef(null);
   const secStorage = useRef(null);
+  const secProfile = useRef(null);
+  const secAppearance = useRef(null);
+  const secPlayer = useRef(null);
+  const secSubtitleProviders = useRef(null);
 
   const sectionRefs = {
     updates: secUpdates,
@@ -3510,6 +3674,10 @@ export default function SettingsPage({
     library: secLibrary,
     backup: secBackup,
     storage: secStorage,
+    profile: secProfile,
+    appearance: secAppearance,
+    player: secPlayer,
+    subtitleProviders: secSubtitleProviders,
   };
 
   // Ref for find-in-page search scope
@@ -3768,6 +3936,531 @@ export default function SettingsPage({
           {t("settings.page.subtitle")}
         </div>
 
+        <ProfileSettingsGroup>
+          <div ref={secProfile} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.profile.title")}
+              subtitle={t("settings.groups.profile.subtitle")}
+            />
+            <ProfileSection />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: CONTENT                                                     */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secContent} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.contentLang.title")}
+              subtitle={t("settings.groups.contentLang.subtitle")}
+            />
+
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.content.ageTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 20,
+                  lineHeight: 1.6,
+                }}
+              >
+                <Trans
+                  i18nKey="settings.content.ageDescription"
+                  components={{
+                    strong: <strong style={{ color: "var(--text)" }} />,
+                    em: <em />,
+                  }}
+                />
+              </div>
+
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 16 }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: "var(--text2)",
+                      marginBottom: 8,
+                    }}
+                  >
+                    {t("settings.content.ratingCountry")}
+                  </div>
+                  <SettingsSelect
+                    value={ratingCountry}
+                    onChange={(v) => setRatingCountry(v)}
+                    options={RATING_COUNTRIES.map((c) => ({
+                      value: c.code,
+                      label: c.label,
+                    }))}
+                  />
+                </div>
+
+                <div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: "var(--text2)",
+                      marginBottom: 8,
+                    }}
+                  >
+                    {t("settings.content.maxAge")}
+                  </div>
+                  <SettingsSelect
+                    value={ageLimit}
+                    onChange={(v) => setAgeLimit(v)}
+                    options={AGE_LIMIT_OPTIONS.map((o) => ({
+                      value: o.value,
+                      label: t(o.labelKey),
+                    }))}
+                  />
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <button className="btn btn-primary" onClick={saveAgeSettings}>
+                    {t("settings.common.save")}
+                  </button>
+                  {ageSaved && (
+                    <span style={{ fontSize: 13, color: "#48c774" }}>
+                      {t("settings.common.savedCheck")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Divider />
+
+            <TmdbLanguageSection />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: PLAYBACK                                                    */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secPlayback} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.playback.title")}
+              subtitle={t("settings.groups.playback.profileSubtitle")}
+            />
+
+            {/* Auto-Watched Threshold */}
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.playback.thresholdTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
+                }}
+              >
+                <Trans
+                  i18nKey="settings.playback.thresholdDesc"
+                  components={{
+                    ok: <span style={{ color: "#48c774", fontWeight: 600 }} />,
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={300}
+                    className="apikey-input"
+                    style={{ width: 90, marginBottom: 0 }}
+                    value={watchedThreshold}
+                    onChange={(e) => setWatchedThreshold(e.target.value)}
+                  />
+                  <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                    {t("settings.playback.seconds")}
+                  </span>
+                </div>
+                <button
+                  className="btn btn-primary"
+                  onClick={handleSaveThreshold}
+                >
+                  {t("settings.common.save")}
+                </button>
+              </div>
+              {saved && (
+                <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
+                  {t("settings.common.savedCheck")}
+                </div>
+              )}
+            </div>
+
+            <Divider />
+
+            {/* Autoplay Next Episode */}
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.playback.autoplayTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
+                }}
+              >
+                {t("settings.playback.autoplayDesc")}
+              </div>
+
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 16 }}
+              >
+                {/* Enable/Disable Toggle */}
+                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                  <Toggle
+                    value={autoplayNextEnabled}
+                    onChange={(val) => {
+                      setAutoplayNextEnabled(val);
+                      storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_ENABLED, val);
+                      flash();
+                    }}
+                  />
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 14,
+                        fontWeight: 500,
+                        color: "var(--text)",
+                      }}
+                    >
+                      {t("settings.playback.enableAutoplay")}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text3)",
+                        marginTop: 2,
+                      }}
+                    >
+                      {t("settings.playback.enableAutoplayDesc")}
+                    </div>
+                  </div>
+                </div>
+
+                {autoplayNextEnabled && (
+                  <>
+                    {/* Duration input */}
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                        marginTop: 8,
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: "var(--text2)",
+                        }}
+                      >
+                        {t("settings.playback.countdown")}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text3)",
+                          marginBottom: 4,
+                        }}
+                      >
+                        {t("settings.playback.countdownDesc")}
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                        }}
+                      >
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          className="apikey-input"
+                          style={{ width: 90, marginBottom: 0 }}
+                          value={autoplayNextDuration}
+                          onChange={(e) =>
+                            setAutoplayNextDuration(e.target.value)
+                          }
+                          onBlur={() => {
+                            const num = Math.max(
+                              0,
+                              Math.min(
+                                60,
+                                parseInt(autoplayNextDuration, 10) || 0,
+                              ),
+                            );
+                            setAutoplayNextDuration(num);
+                            storage.set(
+                              STORAGE_KEYS.AUTOPLAY_NEXT_DURATION,
+                              num,
+                            );
+                            flash();
+                          }}
+                        />
+                        <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                          {t("settings.playback.seconds")}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Overlay Layout selection */}
+                    <div style={{ marginTop: 16 }}>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: "var(--text2)",
+                          marginBottom: 8,
+                        }}
+                      >
+                        {t("settings.playback.overlayPosition")}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text3)",
+                          marginBottom: 12,
+                        }}
+                      >
+                        {t("settings.playback.overlayDesc")}
+                      </div>
+                      <SettingsSelect
+                        value={autoplayNextLayout}
+                        onChange={(val) => {
+                          setAutoplayNextLayout(val);
+                          storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_LAYOUT, val);
+                          flash();
+                        }}
+                        options={[
+                          { value: "left", label: t("settings.playback.left") },
+                          {
+                            value: "right",
+                            label: t("settings.playback.right"),
+                          },
+                        ]}
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <Divider />
+
+            {/* Intro Skip */}
+            <div style={{ marginBottom: 40 }}>
+              <div className="settings-section-title">
+                {t("settings.playback.introTitle")}
+              </div>
+              <div
+                style={{
+                  fontSize: 13,
+                  color: "var(--text3)",
+                  marginBottom: 16,
+                  lineHeight: 1.6,
+                }}
+              >
+                <Trans
+                  i18nKey="settings.playback.introDesc"
+                  components={{
+                    hl: (
+                      <span style={{ color: "var(--text)", fontWeight: 600 }} />
+                    ),
+                  }}
+                />
+              </div>
+              <div
+                style={{
+                  background: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: "0 16px",
+                }}
+              >
+                {[
+                  {
+                    value: "off",
+                    label: t("settings.playback.introOff"),
+                    desc: t("settings.playback.introOffDesc"),
+                  },
+                  {
+                    value: "auto",
+                    label: t("settings.playback.introAuto"),
+                    desc: t("settings.playback.introAutoDesc"),
+                  },
+                  {
+                    value: "manual",
+                    label: t("settings.playback.introManual"),
+                    desc: t("settings.playback.introManualDesc"),
+                  },
+                ].map(({ value, label, desc }, i, arr) => (
+                  <div
+                    key={value}
+                    onClick={() => {
+                      setIntroSkipMode(value);
+                      storage.set(STORAGE_KEYS.INTRO_SKIP_MODE, value);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 14,
+                      padding: "16px 0",
+                      borderBottom:
+                        i < arr.length - 1 ? "1px solid var(--border)" : "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {/* Radio dot */}
+                    <div
+                      style={{
+                        width: 18,
+                        height: 18,
+                        borderRadius: "50%",
+                        border: `2px solid ${introSkipMode === value ? "var(--red)" : "var(--border)"}`,
+                        background:
+                          introSkipMode === value
+                            ? "var(--red)"
+                            : "transparent",
+                        flexShrink: 0,
+                        marginTop: 1,
+                        boxShadow:
+                          introSkipMode === value
+                            ? "0 0 0 3px rgba(229,9,20,0.18)"
+                            : "none",
+                        transition: "all 0.15s",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      {introSkipMode === value && (
+                        <div
+                          style={{
+                            width: 6,
+                            height: 6,
+                            borderRadius: "50%",
+                            background: "#fff",
+                          }}
+                        />
+                      )}
+                    </div>
+                    <div style={{ flex: 1 }}>
+                      <div
+                        style={{
+                          fontSize: 14,
+                          fontWeight: 500,
+                          color: "var(--text)",
+                        }}
+                      >
+                        {label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: "var(--text3)",
+                          marginTop: 3,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {desc}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: SUBTITLES                                                   */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secSubtitles} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.subtitles.title")}
+              subtitle={t("settings.groups.subtitles.profileSubtitle")}
+            />
+            <SubtitleSettingsSection scope="profile" />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: INTERFACE                                                   */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secInterface} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.home.title")}
+              subtitle={t("settings.groups.home.subtitle")}
+            />
+            <HomeLayoutSection />
+            <Divider />
+            <StartPageSection />
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: LIBRARY                                                     */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secLibrary} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.library.title")}
+              subtitle={t("settings.groups.library.subtitle")}
+            />
+            <LibraryPrivacySection />
+            <div className="settings-card">
+              {/* Watch Progress */}
+              <div style={{ padding: "22px 24px" }}>
+                <CleanRow
+                  title={t("settings.storage.progressTitle")}
+                  description={t("settings.storage.progressDesc")}
+                  buttonLabel={t("settings.storage.clearProgress")}
+                  onAction={() =>
+                    new Promise((resolve) => {
+                      setShowProgressConfirm(true);
+                      window.__progressConfirmResolve = resolve;
+                    })
+                  }
+                  danger
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          {/* GROUP: NOTIFICATIONS                                               */}
+          {/* ══════════════════════════════════════════════════════════════════ */}
+          <div ref={secNotifications} style={{ scrollMarginTop: 80 }}>
+            <SectionGroupHeader
+              title={t("settings.groups.notifications.title")}
+              subtitle={t("settings.groups.notifications.profileSubtitle")}
+            />
+            <NotificationsSection scope="profile" />
+          </div>
+        </ProfileSettingsGroup>
+
+        <ScopeHeader
+          title={t("settings.scope.generalTitle")}
+          subtitle={t("settings.scope.generalSubtitle")}
+        />
+
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* GROUP: GENERAL                                                     */}
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -3828,108 +4521,21 @@ export default function SettingsPage({
           <Divider />
 
           <UiLanguageSection />
-
-          <Divider />
-
-          <TmdbLanguageSection />
         </div>
 
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: CONTENT                                                     */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secContent} style={{ scrollMarginTop: 80 }}>
+        <div ref={secAppearance} style={{ scrollMarginTop: 80 }}>
           <SectionGroupHeader
-            title={t("settings.groups.content.title")}
-            subtitle={t("settings.groups.content.subtitle")}
+            title={t("settings.groups.appearance.title")}
+            subtitle={t("settings.groups.appearance.subtitle")}
           />
-
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.content.ageTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 20,
-                lineHeight: 1.6,
-              }}
-            >
-              <Trans
-                i18nKey="settings.content.ageDescription"
-                components={{
-                  strong: <strong style={{ color: "var(--text)" }} />,
-                  em: <em />,
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              <div>
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: "var(--text2)",
-                    marginBottom: 8,
-                  }}
-                >
-                  {t("settings.content.ratingCountry")}
-                </div>
-                <SettingsSelect
-                  value={ratingCountry}
-                  onChange={(v) => setRatingCountry(v)}
-                  options={RATING_COUNTRIES.map((c) => ({
-                    value: c.code,
-                    label: c.label,
-                  }))}
-                />
-              </div>
-
-              <div>
-                <div
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: "var(--text2)",
-                    marginBottom: 8,
-                  }}
-                >
-                  {t("settings.content.maxAge")}
-                </div>
-                <SettingsSelect
-                  value={ageLimit}
-                  onChange={(v) => setAgeLimit(v)}
-                  options={AGE_LIMIT_OPTIONS.map((o) => ({
-                    value: o.value,
-                    label: t(o.labelKey),
-                  }))}
-                />
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <button className="btn btn-primary" onClick={saveAgeSettings}>
-                  {t("settings.common.save")}
-                </button>
-                {ageSaved && (
-                  <span style={{ fontSize: 13, color: "#48c774" }}>
-                    {t("settings.common.savedCheck")}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
+          <AppearanceSection />
         </div>
 
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: PLAYBACK                                                    */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secPlayback} style={{ scrollMarginTop: 80 }}>
+        <div ref={secPlayer} style={{ scrollMarginTop: 80 }}>
           <SectionGroupHeader
-            title={t("settings.groups.playback.title")}
-            subtitle={t("settings.groups.playback.subtitle")}
+            title={t("settings.groups.player.title")}
+            subtitle={t("settings.groups.player.subtitle")}
           />
-
           {/* Invidious */}
           <div style={{ marginBottom: 40 }}>
             <div className="settings-section-title">
@@ -4026,346 +4632,14 @@ export default function SettingsPage({
               </div>
             )}
           </div>
-
-          <Divider />
-
-          {/* Auto-Watched Threshold */}
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.playback.thresholdTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              <Trans
-                i18nKey="settings.playback.thresholdDesc"
-                components={{
-                  ok: <span style={{ color: "#48c774", fontWeight: 600 }} />,
-                }}
-              />
-            </div>
-            <div
-              style={{
-                display: "flex",
-                gap: 12,
-                alignItems: "center",
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <input
-                  type="number"
-                  min={1}
-                  max={300}
-                  className="apikey-input"
-                  style={{ width: 90, marginBottom: 0 }}
-                  value={watchedThreshold}
-                  onChange={(e) => setWatchedThreshold(e.target.value)}
-                />
-                <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                  {t("settings.playback.seconds")}
-                </span>
-              </div>
-              <button className="btn btn-primary" onClick={handleSaveThreshold}>
-                {t("settings.common.save")}
-              </button>
-            </div>
-            {saved && (
-              <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
-                {t("settings.common.savedCheck")}
-              </div>
-            )}
-          </div>
-
-          <Divider />
-
-          {/* Autoplay Next Episode */}
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.playback.autoplayTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              {t("settings.playback.autoplayDesc")}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {/* Enable/Disable Toggle */}
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <Toggle
-                  value={autoplayNextEnabled}
-                  onChange={(val) => {
-                    setAutoplayNextEnabled(val);
-                    storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_ENABLED, val);
-                    flash();
-                  }}
-                />
-                <div>
-                  <div
-                    style={{
-                      fontSize: 14,
-                      fontWeight: 500,
-                      color: "var(--text)",
-                    }}
-                  >
-                    {t("settings.playback.enableAutoplay")}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      color: "var(--text3)",
-                      marginTop: 2,
-                    }}
-                  >
-                    {t("settings.playback.enableAutoplayDesc")}
-                  </div>
-                </div>
-              </div>
-
-              {autoplayNextEnabled && (
-                <>
-                  {/* Duration input */}
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                      marginTop: 8,
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: "var(--text2)",
-                      }}
-                    >
-                      {t("settings.playback.countdown")}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text3)",
-                        marginBottom: 4,
-                      }}
-                    >
-                      {t("settings.playback.countdownDesc")}
-                    </div>
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 12 }}
-                    >
-                      <input
-                        type="number"
-                        min={0}
-                        max={60}
-                        className="apikey-input"
-                        style={{ width: 90, marginBottom: 0 }}
-                        value={autoplayNextDuration}
-                        onChange={(e) =>
-                          setAutoplayNextDuration(e.target.value)
-                        }
-                        onBlur={() => {
-                          const num = Math.max(
-                            0,
-                            Math.min(
-                              60,
-                              parseInt(autoplayNextDuration, 10) || 0,
-                            ),
-                          );
-                          setAutoplayNextDuration(num);
-                          storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_DURATION, num);
-                          flash();
-                        }}
-                      />
-                      <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                        {t("settings.playback.seconds")}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Overlay Layout selection */}
-                  <div style={{ marginTop: 16 }}>
-                    <div
-                      style={{
-                        fontSize: 13,
-                        fontWeight: 600,
-                        color: "var(--text2)",
-                        marginBottom: 8,
-                      }}
-                    >
-                      {t("settings.playback.overlayPosition")}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text3)",
-                        marginBottom: 12,
-                      }}
-                    >
-                      {t("settings.playback.overlayDesc")}
-                    </div>
-                    <SettingsSelect
-                      value={autoplayNextLayout}
-                      onChange={(val) => {
-                        setAutoplayNextLayout(val);
-                        storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_LAYOUT, val);
-                        flash();
-                      }}
-                      options={[
-                        { value: "left", label: t("settings.playback.left") },
-                        { value: "right", label: t("settings.playback.right") },
-                      ]}
-                    />
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <Divider />
-
-          {/* Intro Skip */}
-          <div style={{ marginBottom: 40 }}>
-            <div className="settings-section-title">
-              {t("settings.playback.introTitle")}
-            </div>
-            <div
-              style={{
-                fontSize: 13,
-                color: "var(--text3)",
-                marginBottom: 16,
-                lineHeight: 1.6,
-              }}
-            >
-              <Trans
-                i18nKey="settings.playback.introDesc"
-                components={{
-                  hl: (
-                    <span style={{ color: "var(--text)", fontWeight: 600 }} />
-                  ),
-                }}
-              />
-            </div>
-            <div
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                borderRadius: 10,
-                padding: "0 16px",
-              }}
-            >
-              {[
-                {
-                  value: "off",
-                  label: t("settings.playback.introOff"),
-                  desc: t("settings.playback.introOffDesc"),
-                },
-                {
-                  value: "auto",
-                  label: t("settings.playback.introAuto"),
-                  desc: t("settings.playback.introAutoDesc"),
-                },
-                {
-                  value: "manual",
-                  label: t("settings.playback.introManual"),
-                  desc: t("settings.playback.introManualDesc"),
-                },
-              ].map(({ value, label, desc }, i, arr) => (
-                <div
-                  key={value}
-                  onClick={() => {
-                    setIntroSkipMode(value);
-                    storage.set(STORAGE_KEYS.INTRO_SKIP_MODE, value);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 14,
-                    padding: "16px 0",
-                    borderBottom:
-                      i < arr.length - 1 ? "1px solid var(--border)" : "none",
-                    cursor: "pointer",
-                  }}
-                >
-                  {/* Radio dot */}
-                  <div
-                    style={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: "50%",
-                      border: `2px solid ${introSkipMode === value ? "var(--red)" : "var(--border)"}`,
-                      background:
-                        introSkipMode === value ? "var(--red)" : "transparent",
-                      flexShrink: 0,
-                      marginTop: 1,
-                      boxShadow:
-                        introSkipMode === value
-                          ? "0 0 0 3px rgba(229,9,20,0.18)"
-                          : "none",
-                      transition: "all 0.15s",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    {introSkipMode === value && (
-                      <div
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: "50%",
-                          background: "#fff",
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: "var(--text)",
-                      }}
-                    >
-                      {label}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text3)",
-                        marginTop: 3,
-                        lineHeight: 1.5,
-                      }}
-                    >
-                      {desc}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
 
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: SUBTITLES                                                   */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secSubtitles} style={{ scrollMarginTop: 80 }}>
+        <div ref={secSubtitleProviders} style={{ scrollMarginTop: 80 }}>
           <SectionGroupHeader
-            title={t("settings.groups.subtitles.title")}
-            subtitle={t("settings.groups.subtitles.subtitle")}
+            title={t("settings.groups.subtitleProviders.title")}
+            subtitle={t("settings.groups.subtitleProviders.subtitle")}
           />
-          <SubtitleSettingsSection />
+          <SubtitleSettingsSection scope="device" />
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -4426,17 +4700,10 @@ export default function SettingsPage({
               </div>
             )}
           </div>
-        </div>
 
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: NOTIFICATIONS                                               */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secNotifications} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.notifications.title")}
-            subtitle={t("settings.groups.notifications.subtitle")}
-          />
-          <NotificationsSection />
+          <Divider />
+
+          <NotificationsSection scope="device" />
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -4448,32 +4715,6 @@ export default function SettingsPage({
             subtitle={t("settings.groups.discordRpc.subtitle")}
           />
           <DiscordRpcSection />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: INTERFACE                                                   */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secInterface} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.interface.title")}
-            subtitle={t("settings.groups.interface.subtitle")}
-          />
-          <HomeLayoutSection />
-          <Divider />
-          <StartPageSection />
-          <Divider />
-          <AppearanceSection />
-        </div>
-
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        {/* GROUP: LIBRARY                                                     */}
-        {/* ══════════════════════════════════════════════════════════════════ */}
-        <div ref={secLibrary} style={{ scrollMarginTop: 80 }}>
-          <SectionGroupHeader
-            title={t("settings.groups.library.title")}
-            subtitle={t("settings.groups.library.subtitle")}
-          />
-          <LibraryPrivacySection />
         </div>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -4527,24 +4768,6 @@ export default function SettingsPage({
                 buttonLabel={t("settings.storage.clearCacheBtn")}
                 onAction={handleClearCache}
                 sizeLabel={formatBytes(sizes.cache)}
-              />
-            </div>
-
-            <div style={{ height: 1, background: "var(--border)" }} />
-
-            {/* Watch Progress */}
-            <div style={{ padding: "22px 24px" }}>
-              <CleanRow
-                title={t("settings.storage.progressTitle")}
-                description={t("settings.storage.progressDesc")}
-                buttonLabel={t("settings.storage.clearProgress")}
-                onAction={() =>
-                  new Promise((resolve) => {
-                    setShowProgressConfirm(true);
-                    window.__progressConfirmResolve = resolve;
-                  })
-                }
-                danger
               />
             </div>
 

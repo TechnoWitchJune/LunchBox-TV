@@ -151,6 +151,25 @@ function wipeProfilePartition(profileId) {
     .catch((e) => console.warn("[library] partition wipe failed", e.message));
 }
 
+let profileGuard = null;
+const getGuard = () =>
+  (profileGuard ??= require("./profileGuard").createProfileGuard({
+    // Looked up per call: resetAll replaces the repo.
+    repo: {
+      listProfiles: () => getRepo().listProfiles(),
+      getPinHash: (id) => getRepo().getPinHash(id),
+    },
+    checkPin,
+  }));
+
+// Ops that change who a profile is or what it may watch go through the guard.
+const GUARDED_CALLS = {
+  createProfile: (g, fields) => g.beforeCreate(fields),
+  deleteProfile: (g, id) => g.beforeDelete(id),
+  setSetting: (g, id, key) => g.beforeSetting(id, key),
+  clearWatchData: (g, id) => g.beforeClearWatchData(id),
+};
+
 function register(getMainWindow) {
   const fromApp = (event) => {
     const win = getMainWindow?.();
@@ -185,7 +204,9 @@ function register(getMainWindow) {
     "library:call",
     guard((op, ...args) => {
       if (!ALLOWED_OPS.has(op)) throw new Error(`library: unknown op ${op}`);
+      GUARDED_CALLS[op]?.(getGuard(), ...args);
       const result = getRepo()[op](...args);
+      if (op === "createProfile") getGuard().afterCreate(result);
       if (op === "deleteProfile") wipeProfilePartition(args[0]);
       return result;
     }),
@@ -196,6 +217,7 @@ function register(getMainWindow) {
     guard((id, patch = {}) => {
       // pin_hash is settable only through setPin.
       const { name, is_kid, avatar } = patch;
+      getGuard().beforeUpdate(id, { name, is_kid, avatar });
       return getRepo().updateProfile(id, { name, is_kid, avatar });
     }),
   );
@@ -208,11 +230,15 @@ function register(getMainWindow) {
   ipcMain.handle(
     "library:setPin",
     guard((id, pin) => {
-      if (pin == null || pin === "") {
-        return getRepo().updateProfile(id, { pin_hash: null });
-      }
-      if (!validPin(pin)) throw new Error("PIN must be 4-8 digits");
-      return getRepo().updateProfile(id, { pin_hash: hashPin(pin) });
+      const clearing = pin == null || pin === "";
+      if (!clearing && !validPin(pin))
+        throw new Error("PIN must be 4-8 digits");
+      getGuard().beforeSetPin(id, clearing ? null : pin);
+      const result = getRepo().updateProfile(id, {
+        pin_hash: clearing ? null : hashPin(pin),
+      });
+      getGuard().afterSetPin(id, clearing ? null : pin);
+      return result;
     }),
   );
 
@@ -224,6 +250,21 @@ function register(getMainWindow) {
       if (typeof pin !== "string") return false;
       return checkPin(pin, stored);
     }),
+  );
+
+  // Settings unlocks (see profileGuard.js). Entering a profile with its PIN
+  // (verifyPin above) does not unlock its settings.
+  ipcMain.handle(
+    "library:unlockSettings",
+    guard((id, pin) => getGuard().unlock(id, pin)),
+  );
+  ipcMain.handle(
+    "library:verifyAdultPin",
+    guard((pin) => getGuard().verifyAdult(pin)),
+  );
+  ipcMain.handle(
+    "library:lockSettings",
+    guard(() => getGuard().lock()),
   );
 
   ipcMain.handle(
@@ -289,6 +330,7 @@ function register(getMainWindow) {
     "library:resetAll",
     guard(() => {
       close();
+      profileGuard?.lock();
       const dir = app.getPath("userData");
       for (const f of ["library.db", "library.db-wal", "library.db-shm"]) {
         fs.rmSync(path.join(dir, f), { force: true });

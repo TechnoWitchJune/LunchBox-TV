@@ -218,6 +218,10 @@ contextBridge.exposeInMainWorld("electron", {
     setLastProfile: (id) => ipcRenderer.invoke("library:setLastProfile", id),
     setPin: (id, pin) => ipcRenderer.invoke("library:setPin", id, pin),
     verifyPin: (id, pin) => ipcRenderer.invoke("library:verifyPin", id, pin),
+    unlockSettings: (id, pin) =>
+      ipcRenderer.invoke("library:unlockSettings", id, pin),
+    verifyAdultPin: (pin) => ipcRenderer.invoke("library:verifyAdultPin", pin),
+    lockSettings: () => ipcRenderer.invoke("library:lockSettings"),
     importAvatar: () => ipcRenderer.invoke("library:importAvatar"),
     avatarUrl: (sha) => ipcRenderer.invoke("library:avatarUrl", sha),
     resetAll: () => ipcRenderer.invoke("library:resetAll"),

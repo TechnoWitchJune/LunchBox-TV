@@ -125,8 +125,8 @@
       "subtitle": "App configuration for LunchBox TV"
     },
     "nav": {
-      "updates": "Updates & API",
-      "content": "Age Rating",
+      "updates": "App & updates",
+      "content": "Content & language",
       "playback": "Playback",
       "subtitles": "Subtitles",
       "downloads": "Downloads",
@@ -135,7 +135,12 @@
       "interface": "Interface",
       "library": "Library",
       "backup": "Backup",
-      "storage": "Storage & Data"
+      "storage": "Storage & Data",
+      "profile": "Profile",
+      "home": "Home & start page",
+      "appearance": "Appearance",
+      "player": "Player",
+      "subtitleProviders": "Subtitle providers"
     },
     "topBar": {
       "searchPlaceholder": "Search on this page…",
@@ -149,8 +154,8 @@
     },
     "groups": {
       "general": {
-        "title": "General",
-        "subtitle": "App version, updates, API credentials and Languages"
+        "title": "App & updates",
+        "subtitle": "App version, updates, TMDB token and interface language"
       },
       "content": {
         "title": "Content",
@@ -158,19 +163,22 @@
       },
       "playback": {
         "title": "Playback",
-        "subtitle": "Trailer source and auto-watched behavior"
+        "subtitle": "Trailer source and auto-watched behavior",
+        "profileSubtitle": "Auto-watched, autoplay next episode and intro skipping"
       },
       "subtitles": {
         "title": "Subtitles",
-        "subtitle": "Subtitle download source, preferred language, and API key"
+        "subtitle": "Subtitle download source, preferred language, and API key",
+        "profileSubtitle": "Whether subtitles download automatically, and in which language"
       },
       "downloads": {
         "title": "Downloads",
-        "subtitle": "Where downloaded video files are saved on disk"
+        "subtitle": "Where downloaded videos are saved, and download alerts"
       },
       "notifications": {
         "title": "Notifications",
-        "subtitle": "Desktop alerts for downloads and new episode releases"
+        "subtitle": "Desktop alerts for downloads and new episode releases",
+        "profileSubtitle": "Desktop alerts when shows on this profile's watchlist get new episodes"
       },
       "discordRpc": {
         "title": "Discord Rich Presence",
@@ -182,7 +190,7 @@
       },
       "library": {
         "title": "Library",
-        "subtitle": "Watchlist sort order and watch history preferences"
+        "subtitle": "Watchlist sort order, watch history and saved progress"
       },
       "backup": {
         "title": "Backup & Restore",
@@ -191,6 +199,30 @@
       "storage": {
         "title": "Storage & Data",
         "subtitle": "Clear cache, watch progress, downloads, or reset the entire app"
+      },
+      "profile": {
+        "title": "Profile",
+        "subtitle": "Name, picture, kid profile and PIN"
+      },
+      "contentLang": {
+        "title": "Content & language",
+        "subtitle": "Age limit, rating country and the language titles and descriptions are shown in"
+      },
+      "subtitleProviders": {
+        "title": "Subtitle providers",
+        "subtitle": "API keys for subtitle sources, shared by every profile"
+      },
+      "home": {
+        "title": "Home & start page",
+        "subtitle": "Which rows the home page shows, in what order, and where the app opens"
+      },
+      "appearance": {
+        "title": "Appearance",
+        "subtitle": "Theme, accent colour, text size, animations and controller"
+      },
+      "player": {
+        "title": "Player",
+        "subtitle": "Where trailers are played from"
       }
     },
     "general": {
@@ -266,7 +298,8 @@
       "subdlKeyDesc": "Leave empty to use <strong>Wyzie Subs</strong> (default, requires Wyzie API key above). Add a SubDL key to switch to SubDL as the primary source.",
       "subdlPlaceholder": "SubDL API key, leave empty to use Wyzie",
       "clearKey": "Clear key (revert to Wyzie)",
-      "clear": "Clear"
+      "clear": "Clear",
+      "providersTitle": "Subtitle providers"
     },
     "downloads": {
       "folderTitle": "Download Folder",
@@ -280,7 +313,8 @@
       "downloadLabel": "Notify when a download completes",
       "downloadDesc": "Shows a desktop notification when an item finishes downloading.",
       "episodeLabel": "Notify about new episodes on startup",
-      "episodeDesc": "On startup, checks every TV series you have saved for newly released episodes and notifies you if any aired since the last check."
+      "episodeDesc": "On startup, checks every TV series you have saved for newly released episodes and notifies you if any aired since the last check.",
+      "downloadsTitle": "Download alerts"
     },
     "discord": {
       "title": "Discord Rich Presence",
@@ -404,6 +438,14 @@
       "home": "🏠  Home",
       "history": "🕐  Library / History",
       "downloads": "⬇  Downloads"
+    },
+    "scope": {
+      "profileTitle": "Profile settings",
+      "profileTitleFor": "Profile settings · {{name}}",
+      "profileSubtitle": "Only apply to {{name}}. Every profile has its own.",
+      "generalTitle": "General settings",
+      "generalSubtitle": "Apply to every profile on this device.",
+      "unlock": "Unlock"
     }
   },
   "closeConfirm": {
@@ -717,7 +759,7 @@
     "cancel": "Cancel",
     "name": "Name",
     "kid": "Kid profile",
-    "kidHint": "Starts with an age limit of {{age}}+ (change it in Settings).",
+    "kidHint": "Starts with an age limit of {{age}}+. Change it in this profile's settings.",
     "kidBadge": "Kid",
     "chooseImage": "Choose picture…",
     "removeImage": "Remove picture",
@@ -739,7 +781,16 @@
     "deleteYes": "Delete",
     "switch": "Switch profile",
     "openFailed": "Couldn't open your library",
-    "retry": "Try again"
+    "retry": "Try again",
+    "kidPinNote": "Kid profiles open without a PIN. Their settings are protected by an adult's PIN.",
+    "kidNeedsAdult": "Kid profiles are protected by an adult's PIN, so only an adult can change their age limit.",
+    "kidNeedsAdultSet": "Kid profiles are protected by an adult's PIN, so only an adult can change their age limit. Choose a PIN for {{name}} first.",
+    "adultPin": "Enter an adult's PIN",
+    "adultPinNew": "Choose a 4–8 digit PIN for {{name}}",
+    "addNeedsAdult": "An adult's PIN is needed to add a profile.",
+    "kidLocked": "{{name}}'s settings can only be changed by an adult.",
+    "settingsLocked": "{{name}}'s settings are protected by its PIN.",
+    "undo": "Undo changes"
   },
   "playlists": {
     "title": "Playlists",

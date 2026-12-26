@@ -32,6 +32,19 @@ const canAutoEnter = (profiles) =>
 /** Partition for a profile's player webviews (must match ipc/playerPartitions). */
 export const playerPartitionFor = (profileId) => `persist:profile-${profileId}`;
 
+// ── Settings guard (mirror of src/ipc/profileGuard.js) ─────────────────────
+// Main enforces; this only decides when the UI should ask for a PIN.
+
+export const adultsWithPin = (profiles) =>
+  profiles.filter((p) => !p.is_kid && p.has_pin);
+
+/** "own" | "adult" | null — whose PIN guards this profile's settings. */
+export function settingsGuardOf(profile, profiles) {
+  if (!profile) return null;
+  if (profile.is_kid) return adultsWithPin(profiles).length ? "adult" : null;
+  return profile.has_pin ? "own" : null;
+}
+
 let startPromise = null;
 
 export const sessionStore = createStore((set, get) => ({
@@ -40,6 +53,8 @@ export const sessionStore = createStore((set, get) => ({
   activeProfileId: null,
   profile: null,
   error: null,
+  unlocked: [], // profile ids whose settings are unlocked this session
+  adultVerified: false,
 
   start() {
     // Idempotent: StrictMode runs mount effects twice in development.
@@ -80,6 +95,7 @@ export const sessionStore = createStore((set, get) => ({
 
   /** Load a profile and make it active. PIN checks happen before this. */
   async activate(profileId) {
+    await get().lockSettings();
     const snap = await api().call("snapshot", profileId);
     if (!snap) throw new Error("No such profile");
     bindProfileSettings(snap.settings, (key, value) => {
@@ -100,6 +116,7 @@ export const sessionStore = createStore((set, get) => ({
 
   /** Back to the picker (sidebar "switch profile"). */
   async switchProfile() {
+    await get().lockSettings();
     unbindProfileSettings();
     libraryStore.getState().hydrate(null);
     const profiles = await api().call("listProfiles");
@@ -117,6 +134,7 @@ export const sessionStore = createStore((set, get) => ({
 
   async createProfile(fields) {
     const p = await api().call("createProfile", fields);
+    set({ unlocked: [...get().unlocked, p.id] });
     await get().refreshProfiles();
     return p;
   },
@@ -127,20 +145,58 @@ export const sessionStore = createStore((set, get) => ({
     return p;
   },
 
+  /** Deleting the active profile (from its Settings) returns to the picker. */
   async deleteProfile(id) {
-    if (id === get().activeProfileId) {
-      throw new Error("Switch to another profile before deleting this one");
-    }
     await api().call("deleteProfile", id);
+    if (id === get().activeProfileId) return get().switchProfile();
     return get().refreshProfiles();
   },
 
   async setPin(id, pin) {
     await api().setPin(id, pin);
+    const p = get().profiles.find((x) => x.id === id);
+    set({
+      unlocked: [...get().unlocked, id],
+      adultVerified: get().adultVerified || (!!pin && !!p && !p.is_kid),
+    });
     return get().refreshProfiles();
   },
 
   verifyPin: (id, pin) => api().verifyPin(id, pin),
+
+  isSettingsUnlocked(id) {
+    const { profiles, unlocked } = get();
+    const p = profiles.find((x) => x.id === id);
+    return settingsGuardOf(p, profiles) === null || unlocked.includes(id);
+  },
+
+  async unlockSettings(id, pin) {
+    const { profiles } = get();
+    const guarded = settingsGuardOf(
+      profiles.find((x) => x.id === id),
+      profiles,
+    );
+    const ok = await api().unlockSettings(id, pin);
+    if (ok) {
+      set({
+        unlocked: [...get().unlocked, id],
+        adultVerified: get().adultVerified || guarded !== null,
+      });
+    }
+    return ok;
+  },
+
+  async verifyAdultPin(pin) {
+    const ok = await api().verifyAdultPin(pin);
+    if (ok) set({ adultVerified: true });
+    return ok;
+  },
+
+  /** Forget every settings unlock (profile switch, leaving Manage). */
+  async lockSettings() {
+    set({ unlocked: [], adultVerified: false });
+    await api().lockSettings();
+  },
 }));
 
 export const useSession = (selector) => useStore(sessionStore, selector);
