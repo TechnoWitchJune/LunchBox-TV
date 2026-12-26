@@ -1,14 +1,16 @@
 {
-  "name": "streambert",
-  "version": "2.7.0",
-  "description": "Streambert Desktop App",
+  "name": "lunchbox-tv",
+  "version": "0.1.0",
+  "description": "LunchBox TV — couch-first desktop media app",
   "author": {
-    "name": "truelockmc",
-    "email": "anonyson@proton.me"
+    "name": "TechnoWitchJune"
   },
   "license": "GPL-3.0",
   "main": "index.js",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite build --watch",
     "start": "vite build && electron .",
@@ -19,28 +21,39 @@
     "dist:arch": "cross-env ELECTRON_DIST=1 vite build && electron-builder --linux pacman --publish never",
     "dist:appimage": "cross-env ELECTRON_DIST=1 vite build && electron-builder --linux AppImage --publish never",
     "dist:win": "cross-env ELECTRON_DIST=1 vite build && electron-builder --win --publish never",
-    "dist:mac": "cross-env ELECTRON_DIST=1 vite build && electron-builder --mac --universal --publish never"
+    "dist:mac": "cross-env ELECTRON_DIST=1 vite build && electron-builder --mac --universal --publish never",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "approve": "^0.0.12",
     "hls.js": "1.5.17",
     "i18next": "^25.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-i18next": "^15.0.0",
-    "scripts": "^0.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.7.0",
     "cross-env": "^7.0.3",
     "electron": "^45.2.1",
     "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
     "terser": "^5.46.0",
-    "vite": "^7.3.1"
+    "vite": "^7.3.1",
+    "vitest": "^5.1.2"
   },
   "build": {
-    "appId": "com.truelockmc.streambert",
-    "productName": "Streambert",
+    "appId": "tv.lunchbox.app",
+    "productName": "LunchBox TV",
     "asar": true,
     "compression": "normal",
     "directories": {
@@ -95,7 +108,7 @@
       "createStartMenuShortcut": true,
       "selectPerMachineByDefault": false,
       "license": "LICENSE",
-      "uninstallDisplayName": "Uninstall Streambert",
+      "uninstallDisplayName": "Uninstall LunchBox TV",
       "installerSidebar": "public/installer-sidebar.bmp"
     },
     "win": {
@@ -157,17 +170,18 @@
           ]
         }
       ],
-      "category": "Utility",
+      "category": "AudioVideo",
       "icon": "public/sized",
       "desktop": {
         "entry": {
-          "Name": "Streambert",
-          "Comment": "Streambert Desktop App",
+          "Name": "LunchBox TV",
+          "Comment": "Couch-first movies and TV",
           "Categories": "AudioVideo;Video;Player;Multimedia;Internet;",
-          "Icon": "streambert",
-          "StartupWMClass": "Streambert"
+          "Icon": "lunchbox-tv",
+          "StartupWMClass": "LunchBox TV"
         }
-      }
+      },
+      "executableName": "lunchbox-tv"
     },
     "rpm": {
       "packageCategory": "Applications/Multimedia",
@@ -184,11 +198,16 @@
     ],
     "asarUnpack": [
       "src/styles/fonts/**"
-    ]
+    ],
+    "artifactName": "LunchBoxTV-${version}-${os}-${arch}.${ext}"
   },
   "allowScripts": {
-    "electron@40.10.6": true,
     "electron-winstaller@5.4.0": true,
-    "esbuild@0.28.1": true
+    "esbuild@0.28.2": true,
+    "fsevents": false
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TechnoWitchJune/LunchBox-TV.git"
   }
 }

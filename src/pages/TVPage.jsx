@@ -2301,7 +2301,9 @@ export default function TVPage({
                       }}
                       title={t("tv.player.toggleSubDub")}
                     >
-                      {dubMode === "sub" ? t("tv.player.sub") : t("tv.player.dub")}
+                      {dubMode === "sub"
+                        ? t("tv.player.sub")
+                        : t("tv.player.dub")}
                     </button>
                   )}
                   {/* Blocked ads & trackers button */}
@@ -2339,7 +2341,11 @@ export default function TVPage({
                           : null,
                       );
                     }}
-                    title={pipOpen ? t("tv.player.closePopout") : t("tv.player.popOutPlayer")}
+                    title={
+                      pipOpen
+                        ? t("tv.player.closePopout")
+                        : t("tv.player.popOutPlayer")
+                    }
                     disabled={
                       !pipOpen &&
                       (webviewLoading || !!(isAsync && !resolvedPlayerUrl))
@@ -2641,9 +2647,7 @@ export default function TVPage({
                 }}
               >
                 <span>⚠️</span>
-                <span>
-                  {t("tv.episodes.specialsWarning")}
-                </span>
+                <span>{t("tv.episodes.specialsWarning")}</span>
               </div>
             )}
             {loadingSeason && (

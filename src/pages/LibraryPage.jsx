@@ -35,7 +35,6 @@ export default function LibraryPage({
       window.removeEventListener("streambert:library-sort-changed", handler);
   }, []);
 
-
   const getRating = useCallback(
     (item) => getRatingForItem(item, ratingsMap),
     [ratingsMap],
@@ -54,7 +53,9 @@ export default function LibraryPage({
 
       {inProgress.length > 0 && (
         <div className="library-section">
-          <div className="library-section-title">{t("library.continueWatching")}</div>
+          <div className="library-section-title">
+            {t("library.continueWatching")}
+          </div>
           <div className="cards-grid">
             {inProgress.map((item, i) => {
               const pk =
@@ -121,7 +122,9 @@ export default function LibraryPage({
 
       {history.length > 0 && (
         <div className="library-section">
-          <div className="library-section-title">{t("library.watchHistory")}</div>
+          <div className="library-section-title">
+            {t("library.watchHistory")}
+          </div>
           <div className="history-rows">
             {history.map((item, i) => {
               const pk =
@@ -163,17 +166,22 @@ export default function LibraryPage({
                             {" · "}
                           </>
                         )}
-                      {new Date(item.watchedAt).toLocaleDateString(i18n.language, {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      {new Date(item.watchedAt).toLocaleDateString(
+                        i18n.language,
+                        {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        },
+                      )}
                     </div>
                   </div>
                   <span
                     className={`search-result-type ${item.media_type === "tv" ? "type-tv" : "type-movie"}`}
                   >
-                    {item.media_type === "tv" ? t("common.series") : t("common.movie")}
+                    {item.media_type === "tv"
+                      ? t("common.series")
+                      : t("common.movie")}
                   </span>
                   {onRemoveHistory && (
                     <button

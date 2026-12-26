@@ -692,7 +692,9 @@ const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect }) {
             onMouseLeave={(e) => {
               if (onSelect) e.currentTarget.style.color = "";
             }}
-            title={onSelect ? t("downloads.openName", { name: dl.name }) : undefined}
+            title={
+              onSelect ? t("downloads.openName", { name: dl.name }) : undefined
+            }
           >
             {dl.name}
           </div>
@@ -735,7 +737,9 @@ const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect }) {
         </div>
         <div className="dl-card__right">
           <div className="dl-card__pct">{pct.toFixed(1)}%</div>
-          <button className="icon-btn" onClick={onDelete}
+          <button
+            className="icon-btn"
+            onClick={onDelete}
             title={t("downloads.remove")}
           >
             <TrashIcon />
@@ -990,12 +994,19 @@ const LocalFileCard = memo(function LocalFileCard({
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "";
               }}
-              title={onSelect ? t("downloads.openName", { name: dl.name }) : undefined}
+              title={
+                onSelect
+                  ? t("downloads.openName", { name: dl.name })
+                  : undefined
+              }
             >
               {dl.name}
             </div>
             {isWatched && (
-              <span className="dl-card__watched-icon" title={t("downloads.watched")}>
+              <span
+                className="dl-card__watched-icon"
+                title={t("downloads.watched")}
+              >
                 <WatchedIcon size={14} />
               </span>
             )}
@@ -1004,7 +1015,9 @@ const LocalFileCard = memo(function LocalFileCard({
           <div className="dl-card__meta">
             {isDownload && (
               <span className={`dl-status ${STATUS_CLASS[dl.status] || ""}`}>
-                {STATUS_LABEL_KEY[dl.status] ? t(STATUS_LABEL_KEY[dl.status]) : undefined}
+                {STATUS_LABEL_KEY[dl.status]
+                  ? t(STATUS_LABEL_KEY[dl.status])
+                  : undefined}
               </span>
             )}
             {!isDownload && (
@@ -1243,57 +1256,62 @@ const LocalFileCard = memo(function LocalFileCard({
                             label: "SS",
                             placeholderKey: "downloads.popover.seconds",
                           },
-                        ].map(({ ref, value, setter, next, label, placeholderKey }, i) => (
-                          <span
-                            key={label}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 2,
-                            }}
-                          >
-                            {i > 0 && (
-                              <span
-                                style={{
-                                  color: "var(--text3)",
-                                  fontWeight: 700,
-                                  fontSize: 13,
-                                  userSelect: "none",
-                                }}
-                              >
-                                :
-                              </span>
-                            )}
-                            <input
-                              ref={ref}
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={2}
-                              value={value}
-                              placeholder={t(placeholderKey)}
-                              autoFocus={i === 0}
-                              onChange={makeSegmentHandler(setter, next)}
-                              onFocus={(e) => e.target.select()}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") commitPopover();
-                                if (e.key === "Escape") setShowPopover(false);
-                              }}
+                        ].map(
+                          (
+                            { ref, value, setter, next, label, placeholderKey },
+                            i,
+                          ) => (
+                            <span
+                              key={label}
                               style={{
-                                width: 26,
-                                background: "transparent",
-                                border: "none",
-                                outline: "none",
-                                color: "var(--text)",
-                                fontSize: 12,
-                                fontVariantNumeric: "tabular-nums",
-                                fontWeight: 600,
-                                textAlign: "center",
-                                letterSpacing: "0.04em",
-                                padding: 0,
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 2,
                               }}
-                            />
-                          </span>
-                        ))}
+                            >
+                              {i > 0 && (
+                                <span
+                                  style={{
+                                    color: "var(--text3)",
+                                    fontWeight: 700,
+                                    fontSize: 13,
+                                    userSelect: "none",
+                                  }}
+                                >
+                                  :
+                                </span>
+                              )}
+                              <input
+                                ref={ref}
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={2}
+                                value={value}
+                                placeholder={t(placeholderKey)}
+                                autoFocus={i === 0}
+                                onChange={makeSegmentHandler(setter, next)}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") commitPopover();
+                                  if (e.key === "Escape") setShowPopover(false);
+                                }}
+                                style={{
+                                  width: 26,
+                                  background: "transparent",
+                                  border: "none",
+                                  outline: "none",
+                                  color: "var(--text)",
+                                  fontSize: 12,
+                                  fontVariantNumeric: "tabular-nums",
+                                  fontWeight: 600,
+                                  textAlign: "center",
+                                  letterSpacing: "0.04em",
+                                  padding: 0,
+                                }}
+                              />
+                            </span>
+                          ),
+                        )}
                       </div>
                       <button
                         className="btn btn-ghost btn--sm"
@@ -1361,7 +1379,9 @@ const LocalFileCard = memo(function LocalFileCard({
             </button>
           )}
           {onDelete && (
-            <button className="icon-btn" onClick={onDelete}
+            <button
+              className="icon-btn"
+              onClick={onDelete}
               title={t("downloads.delete")}
             >
               <TrashIcon />

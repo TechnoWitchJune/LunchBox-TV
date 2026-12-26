@@ -59,8 +59,10 @@ function isModalRoot(el) {
   if (style.position !== "fixed") return false;
   const rect = el.getBoundingClientRect();
   // Must cover (most of) the viewport, not just be a small fixed element.
-  return rect.width >= window.innerWidth * 0.6 &&
-    rect.height >= window.innerHeight * 0.6;
+  return (
+    rect.width >= window.innerWidth * 0.6 &&
+    rect.height >= window.innerHeight * 0.6
+  );
 }
 
 function getScopeRoot() {

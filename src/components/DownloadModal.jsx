@@ -51,11 +51,7 @@ export function SubtitleBrowser({
         const is403 =
           errMsg.includes("403") ||
           errMsg.toLowerCase().includes("cannot consume");
-        setBrowseError(
-          is403
-            ? t("downloadModal.apiError403")
-            : errMsg,
-        );
+        setBrowseError(is403 ? t("downloadModal.apiError403") : errMsg);
         setBrowseResults([]);
       } else setBrowseResults(res.results);
     } catch (e) {
@@ -341,7 +337,9 @@ export function SubtitleBrowser({
                     <div style={{ fontSize: 11, color: "var(--text3)" }}>
                       {t("downloadModal.browser.uploaderDownloads", {
                         uploader: r.uploader ?? "",
-                        downloads: (r.download_count || 0).toLocaleString(i18n.language),
+                        downloads: (r.download_count || 0).toLocaleString(
+                          i18n.language,
+                        ),
                       })}
                     </div>
                   </div>
@@ -484,11 +482,7 @@ export default function DownloadModal({
           const is403 =
             errMsg.includes("403") ||
             errMsg.toLowerCase().includes("cannot consume");
-          setSubSearchError(
-            is403
-              ? t("downloadModal.apiError403")
-              : errMsg,
-          );
+          setSubSearchError(is403 ? t("downloadModal.apiError403") : errMsg);
           setSubResults([]);
           return;
         }
@@ -548,7 +542,10 @@ export default function DownloadModal({
                 player: res.player === "vlc" ? "VLC" : "mpv",
               }),
             }
-          : { ok: false, text: res?.error || t("downloadModal.couldNotOpenExternal") },
+          : {
+              ok: false,
+              text: res?.error || t("downloadModal.couldNotOpenExternal"),
+            },
       );
     } catch (e) {
       setExternalStatus({ ok: false, text: e.message });
@@ -915,7 +912,8 @@ export default function DownloadModal({
                                 onOpenSettings("subtitles");
                               }}
                             >
-                              <SettingsIcon /> {t("downloadModal.openSettingsSubtitles")}
+                              <SettingsIcon />{" "}
+                              {t("downloadModal.openSettingsSubtitles")}
                             </button>
                           )}
                         </div>

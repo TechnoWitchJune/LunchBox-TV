@@ -611,7 +611,9 @@ export default function App() {
     if ((page === "movie" || page === "tv") && selected) {
       const title = selected.title || selected.name || "";
       let subtitle =
-        page === "movie" ? i18n.t("app.discord.movie") : i18n.t("app.discord.series");
+        page === "movie"
+          ? i18n.t("app.discord.movie")
+          : i18n.t("app.discord.series");
       if (page === "tv" && watchingEpisode) {
         subtitle = `S${watchingEpisode.season} · E${watchingEpisode.episode}`;
       }
@@ -1196,7 +1198,10 @@ export default function App() {
             }}
           >
             <span>
-              🎉 {t("app.updateBanner.available", { version: updateBanner.latest })}
+              🎉{" "}
+              {t("app.updateBanner.available", {
+                version: updateBanner.latest,
+              })}
             </span>
             <button
               onClick={() => setShowUpdateModal(true)}

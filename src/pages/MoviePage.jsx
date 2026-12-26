@@ -856,7 +856,9 @@ export default function MoviePage({
                 </span>
               )}
               {year && <span>{year}</span>}
-              {d.runtime && <span>{t("movie.runtimeMin", { runtime: d.runtime })}</span>}
+              {d.runtime && (
+                <span>{t("movie.runtimeMin", { runtime: d.runtime })}</span>
+              )}
               {d.original_language && (
                 <span>{d.original_language?.toUpperCase()}</span>
               )}
@@ -1221,7 +1223,9 @@ export default function MoviePage({
                     sourceUsesCleanUa(playerSource) ? CLEAN_USER_AGENT : null,
                   );
                 }}
-                title={pipOpen ? t("movie.closePopout") : t("movie.popOutPlayer")}
+                title={
+                  pipOpen ? t("movie.closePopout") : t("movie.popOutPlayer")
+                }
                 disabled={
                   !pipOpen &&
                   (webviewLoading ||

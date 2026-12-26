@@ -381,9 +381,7 @@ function register({ getDownloads, saveDownloads }) {
         const isInKnownDownloadDir = allDownloads.some((d) => {
           if (!d.downloadPath) return false;
           const dp = path.resolve(d.downloadPath);
-          return (
-            resolvedDir === dp || resolvedDir.startsWith(dp + path.sep)
-          );
+          return resolvedDir === dp || resolvedDir.startsWith(dp + path.sep);
         });
         if (!isKnownFile && !isInKnownDownloadDir) {
           return {
@@ -393,7 +391,10 @@ function register({ getDownloads, saveDownloads }) {
         }
 
         const dir = path.dirname(resolvedFilePath);
-        const baseName = path.basename(resolvedFilePath, path.extname(resolvedFilePath));
+        const baseName = path.basename(
+          resolvedFilePath,
+          path.extname(resolvedFilePath),
+        );
         const results = [];
         const langCounter = {};
 
@@ -460,7 +461,9 @@ function register({ getDownloads, saveDownloads }) {
         // Merge into download registry
         if (results.length > 0 && resolvedFilePath) {
           const downloads = getDownloads();
-          const idx = downloads.findIndex((d) => d.filePath === resolvedFilePath);
+          const idx = downloads.findIndex(
+            (d) => d.filePath === resolvedFilePath,
+          );
           if (idx >= 0) {
             const existing = downloads[idx].subtitlePaths || [];
             const existingFileIds = new Set(

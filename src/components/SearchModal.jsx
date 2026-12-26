@@ -165,7 +165,9 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
           )}
 
           {!loading && query && results.length === 0 && (
-            <div className="search-empty">{t("search.noResults", { query })}</div>
+            <div className="search-empty">
+              {t("search.noResults", { query })}
+            </div>
           )}
 
           {!loading &&
@@ -193,7 +195,9 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
                 <span
                   className={`search-result-type ${r.media_type === "tv" ? "type-tv" : "type-movie"}`}
                 >
-                  {r.media_type === "tv" ? t("search.series") : t("search.movie")}
+                  {r.media_type === "tv"
+                    ? t("search.series")
+                    : t("search.movie")}
                 </span>
               </div>
             ))}
@@ -201,7 +205,9 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
           {showHistory && (
             <div className="search-history">
               <div className="search-history-header">
-                <span className="search-history-label">{t("search.recent")}</span>
+                <span className="search-history-label">
+                  {t("search.recent")}
+                </span>
                 <button className="search-history-clear" onClick={clearHistory}>
                   {t("search.clearAll")}
                 </button>

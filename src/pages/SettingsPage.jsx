@@ -635,7 +635,9 @@ function VersionSection() {
           onClick={runCheck}
           style={{ opacity: checking ? 0.6 : 1 }}
         >
-          {checking ? t("settings.version.checking") : t("settings.version.check")}
+          {checking
+            ? t("settings.version.checking")
+            : t("settings.version.check")}
         </button>
 
         {/* Update source toggle */}
@@ -1200,8 +1202,7 @@ function BackupRestoreSection({ onRestored }) {
     reader.onload = (ev) => {
       try {
         const backup = JSON.parse(ev.target.result);
-        if (!backup?.data)
-          throw new Error(t("settings.backup.invalidFile"));
+        if (!backup?.data) throw new Error(t("settings.backup.invalidFile"));
         restoreBackupData(backup.data);
         setRestoreStatus(t("settings.backup.restored"));
         setTimeout(() => window.location.reload(), 1200);
@@ -1220,9 +1221,7 @@ function BackupRestoreSection({ onRestored }) {
 
   return (
     <div style={{ marginBottom: 40 }}>
-      <div className="settings-section-title">
-        {t("settings.backup.title")}
-      </div>
+      <div className="settings-section-title">{t("settings.backup.title")}</div>
       <div
         style={{
           fontSize: 13,
@@ -1367,7 +1366,9 @@ function AppearanceSection() {
     storage.set(STORAGE_KEYS.COMPACT_MODE, compact ? 1 : 0);
     storage.set(STORAGE_KEYS.REDUCE_ANIMATIONS, noAnim ? 1 : 0);
     storage.set(STORAGE_KEYS.GAMEPAD_ENABLED, gamepadEnabled);
-    window.dispatchEvent(new CustomEvent("streambert:gamepad-settings-changed"));
+    window.dispatchEvent(
+      new CustomEvent("streambert:gamepad-settings-changed"),
+    );
     storage.set(STORAGE_KEYS.THEME, theme);
     if (theme === "custom") {
       storage.set(STORAGE_KEYS.CUSTOM_THEME_VARS, customVars);
@@ -1920,7 +1921,9 @@ function UiLanguageSection() {
 
   return (
     <div style={{ marginBottom: 40 }}>
-      <div className="settings-section-title">{t("settings.uiLanguage.title")}</div>
+      <div className="settings-section-title">
+        {t("settings.uiLanguage.title")}
+      </div>
       <div
         style={{
           fontSize: 13,
@@ -3672,7 +3675,8 @@ export default function SettingsPage({
       if (res?.deleted != null) {
         msg = t("settings.storage.removedFiles", { count: res.deleted });
         if (res.errors > 0)
-          msg += " " + t("settings.storage.couldNotDelete", { errors: res.errors });
+          msg +=
+            " " + t("settings.storage.couldNotDelete", { errors: res.errors });
       }
     } else {
       storage.remove(STORAGE_KEYS.LOCAL_FILES);
@@ -3940,7 +3944,9 @@ export default function SettingsPage({
                 i18nKey="settings.playback.invidiousDesc"
                 values={{ defaultBase: DEFAULT_INVIDIOUS_BASE }}
                 components={{
-                  hl: <span style={{ color: "var(--text)", fontWeight: 600 }} />,
+                  hl: (
+                    <span style={{ color: "var(--text)", fontWeight: 600 }} />
+                  ),
                   code: <code style={{ fontSize: 12 }} />,
                 }}
               />
@@ -4242,7 +4248,9 @@ export default function SettingsPage({
               <Trans
                 i18nKey="settings.playback.introDesc"
                 components={{
-                  hl: <span style={{ color: "var(--text)", fontWeight: 600 }} />,
+                  hl: (
+                    <span style={{ color: "var(--text)", fontWeight: 600 }} />
+                  ),
                 }}
               />
             </div>
