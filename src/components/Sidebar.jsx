@@ -128,7 +128,7 @@ export default function Sidebar({
         label="Home"
       />
       <SideBtn
-        active={page === "history"}
+        active={page === "history" || page === "playlist"}
         onClick={() => onNavigate("history")}
         icon={<HistoryIcon />}
         label="Library & History"

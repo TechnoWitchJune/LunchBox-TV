@@ -54,6 +54,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { libraryStore } from "../store/library";
+import AddToListButton from "../components/playlists/AddToListButton";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { seekToJs } from "../components/player/progress";
 
@@ -1394,6 +1395,7 @@ export default function TVPage({
                     {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
                     {isSaved ? t("tv.saved") : t("common.save")}
                   </button>
+                  <AddToListButton item={{ ...d, media_type: "tv" }} />
                   <button className="btn btn-ghost" onClick={onBack}>
                     <BackIcon /> {t("tv.back")}
                   </button>

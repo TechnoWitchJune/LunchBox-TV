@@ -43,6 +43,7 @@ const HomePage = lazy(() => import("./pages/HomePage"));
 const MoviePage = lazy(() => import("./pages/MoviePage"));
 const TVPage = lazy(() => import("./pages/TVPage"));
 const LibraryPage = lazy(() => import("./pages/LibraryPage"));
+const PlaylistPage = lazy(() => import("./pages/PlaylistPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
 import {
@@ -1010,6 +1011,18 @@ export default function App() {
                 onMarkWatched={markWatched}
                 onMarkUnwatched={markUnwatched}
                 onRemoveHistory={removeHistory}
+                onOpenPlaylist={(id) => navigate("playlist", { id })}
+              />
+            )}
+            {page === "playlist" && selected?.id && (
+              <PlaylistPage
+                id={selected.id}
+                onSelect={handleSelectResult}
+                onBack={navigateBack}
+                progress={progress}
+                watched={watched}
+                onMarkWatched={markWatched}
+                onMarkUnwatched={markUnwatched}
               />
             )}
             {page === "settings" && (

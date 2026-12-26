@@ -741,6 +741,28 @@
     "openFailed": "Couldn't open your library",
     "retry": "Try again"
   },
+  "playlists": {
+    "title": "Playlists",
+    "watchlist": "Watchlist",
+    "newList": "New playlist",
+    "create": "Create",
+    "namePlaceholder": "Playlist name",
+    "addToList": "Add to list",
+    "inLists_one": "In {{count}} list",
+    "inLists_other": "In {{count}} lists",
+    "none": "No playlists yet.",
+    "itemCount_one": "{{count}} title",
+    "itemCount_other": "{{count}} titles",
+    "empty": "Nothing here yet — use “Add to list” on any movie or show.",
+    "rename": "Rename",
+    "delete": "Delete playlist",
+    "deleteConfirm": "Delete “{{name}}”?",
+    "notFound": "Playlist not found",
+    "back": "Back",
+    "moveUp": "Move earlier",
+    "moveDown": "Move later",
+    "remove": "Remove from playlist"
+  },
   "player": {
     "loadingSource": "Loading {{source}}…",
     "sourceFallback": "source",

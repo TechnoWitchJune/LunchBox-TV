@@ -96,6 +96,23 @@ export function deriveSaved(watchlistItems = [], meta) {
   return { saved, savedOrder };
 }
 
+/** Playlist entries → the item shape MediaCard and onSelect expect. */
+export function playlistCards(items = [], meta = {}) {
+  return items.map((it) => {
+    const m = meta[it.media_key] || {};
+    return {
+      id: it.tmdb_id,
+      media_key: it.media_key,
+      media_type: it.media_type,
+      title: m.title ?? null,
+      name: m.title ?? null,
+      poster_path: m.poster_path ?? null,
+      vote_average: m.vote_average ?? null,
+      year: m.year ?? "",
+    };
+  });
+}
+
 const sortItems = (items) =>
   [...items].sort(
     (a, b) =>

@@ -43,6 +43,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { libraryStore } from "../store/library";
+import AddToListButton from "../components/playlists/AddToListButton";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -498,6 +499,7 @@ export default function MoviePage({
                 {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
                 {isSaved ? t("movie.saved") : t("movie.save")}
               </button>
+              <AddToListButton item={{ ...d, media_type: "movie" }} />
               {!isUnreleased &&
                 (isWatched ? (
                   <button
