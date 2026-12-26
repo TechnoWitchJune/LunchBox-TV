@@ -153,7 +153,11 @@ export default function CastModal({
           <Section title={t("cast.directors")} people={directors} limit={4} />
           <Section title={t("cast.writers")} people={writers} limit={4} />
           {normalizedCast.length > 0 ? (
-            <Section title={t("cast.cast")} people={normalizedCast} limit={20} />
+            <Section
+              title={t("cast.cast")}
+              people={normalizedCast}
+              limit={20}
+            />
           ) : (
             <div className="cast-empty">{t("cast.empty")}</div>
           )}

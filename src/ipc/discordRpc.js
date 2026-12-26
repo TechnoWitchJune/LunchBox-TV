@@ -25,7 +25,10 @@ function debug(...args) {
 
 function candidatePipePaths() {
   if (process.platform === "win32") {
-    return Array.from({ length: 10 }, (_, i) => `\\\\.\\pipe\\discord-ipc-${i}`);
+    return Array.from(
+      { length: 10 },
+      (_, i) => `\\\\.\\pipe\\discord-ipc-${i}`,
+    );
   }
   const base =
     process.env.XDG_RUNTIME_DIR ||

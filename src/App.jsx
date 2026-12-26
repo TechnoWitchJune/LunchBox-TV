@@ -35,6 +35,8 @@ import SetupScreen from "./components/SetupScreen";
 import CloseConfirmModal from "./components/CloseConfirmModal";
 import UpdateModal from "./components/UpdateModal";
 import { useGamepadNav } from "./utils/useGamepadNav";
+import { libraryStore, useLibrary } from "./store/library";
+import { getRouter, useRoute, useCanGoBack } from "./router";
 
 // Lazy-loaded pages: each chunk is only downloaded when the user first visits
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -55,8 +57,10 @@ export default function App() {
   const [apiKeyLoaded, setApiKeyLoaded] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [apiKeyStatus, setApiKeyStatus] = useState("checking"); // 'checking' | 'ok' | 'invalid_token' | 'unreachable'
-  const [page, setPage] = useState(() => storage.get("startPage") || "home");
-  const [selected, setSelected] = useState(null);
+  // Current route: `page` is the route name, `selected` its params
+  // (the TMDB item for movie/tv, `{ section }` for settings).
+  const { name: page, params: selected } = useRoute();
+  const canGoBack = useCanGoBack();
   const [showSearch, setShowSearch] = useState(false);
   const [dlSearchOpen, setDlSearchOpen] = useState(false);
   const [librarySort, setLibrarySort] = useState(
@@ -65,17 +69,13 @@ export default function App() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [platform, setPlatform] = useState(null);
 
-  // Navigation history stack for Ctrl+Z back navigation
-  const [navStack, setNavStack] = useState([]);
-
-  const [saved, setSaved] = useState(() => storage.get("saved") || {});
-  // Separate order array for drag-and-drop reordering
-  const [savedOrder, setSavedOrder] = useState(
-    () => storage.get("savedOrder") || null,
-  );
-  const [progress, setProgress] = useState(() => storage.get("progress") || {});
-  const [history, setHistory] = useState(() => storage.get("history") || []);
-  const [watched, setWatched] = useState(() => storage.get("watched") || {});
+  // Library state lives in the store (src/store/library.js); App still
+  // hands it to pages as props, so pages are unchanged.
+  const saved = useLibrary((s) => s.saved);
+  const savedOrder = useLibrary((s) => s.savedOrder);
+  const progress = useLibrary((s) => s.progress);
+  const history = useLibrary((s) => s.history);
+  const watched = useLibrary((s) => s.watched);
   const [toast, setToast] = useState(null);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -611,7 +611,9 @@ export default function App() {
     if ((page === "movie" || page === "tv") && selected) {
       const title = selected.title || selected.name || "";
       let subtitle =
-        page === "movie" ? i18n.t("app.discord.movie") : i18n.t("app.discord.series");
+        page === "movie"
+          ? i18n.t("app.discord.movie")
+          : i18n.t("app.discord.series");
       if (page === "tv" && watchingEpisode) {
         subtitle = `S${watchingEpisode.season} · E${watchingEpisode.episode}`;
       }
@@ -660,41 +662,22 @@ export default function App() {
   }, []);
 
   // ── Navigation ────────────────────────────────────────────────────────────
-  // Refs so navigate/navigateBack never need page/selected as deps
-  const pageRef = useRef(page);
-  const selectedRef = useRef(selected);
-  useEffect(() => {
-    pageRef.current = page;
-  }, [page]);
-  useEffect(() => {
-    selectedRef.current = selected;
-  }, [selected]);
-
-  const navigateBack = useCallback(() => {
-    setNavStack((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setPage(last.page);
-      setSelected(last.selected);
-      if (typeof gc === "function") {
-        requestIdleCallback(() => gc(), { timeout: 2000 });
-      }
-      return prev.slice(0, -1);
-    });
-  }, []);
-
-  const navigate = useCallback((pg, data = null) => {
-    setNavStack((prev) => [
-      ...prev,
-      { page: pageRef.current, selected: selectedRef.current },
-    ]);
-    setSelected(data);
-    setPage(pg);
-    setShowSearch(false);
-    // After navigating away, the previous page's component unmounts
+  // Stack semantics live in src/router; these wrappers add the app-level side
+  // effects (close search, GC hint after the previous page unmounts).
+  const gcHint = () => {
     if (typeof gc === "function") {
       requestIdleCallback(() => gc(), { timeout: 2000 });
     }
+  };
+
+  const navigateBack = useCallback(() => {
+    if (getRouter().getState().back()) gcHint();
+  }, []);
+
+  const navigate = useCallback((pg, data = null) => {
+    getRouter().getState().navigate(pg, data);
+    setShowSearch(false);
+    gcHint();
   }, []);
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
@@ -705,7 +688,7 @@ export default function App() {
         setShowSearch(true);
       }
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        if (pageRef.current === "downloads") {
+        if (getRouter().getState().stack.at(-1).name === "downloads") {
           e.preventDefault();
           setDlSearchOpen(true);
         }
@@ -799,50 +782,18 @@ export default function App() {
     setSkipped(false);
   }, []);
 
-  // Ref so toggleSave never needs `saved` as a dep (avoids recreation on every save)
-  const savedRef = useRef(saved);
-  useEffect(() => {
-    savedRef.current = saved;
-  }, [saved]);
-
   const toggleSave = useCallback(
     (item) => {
-      const mt = getMediaType(item);
-      const id = `${mt}_${item.id}`;
-      const currentSaved = savedRef.current;
-      const isRemoving = !!currentSaved[id];
-      const next = { ...currentSaved };
-
-      if (isRemoving) {
-        delete next[id];
-        showToast(i18n.t("app.toast.removedFromWatchlist"));
-        setSavedOrder((prev) => {
-          const currentOrder = prev || Object.keys(currentSaved);
-          const newOrder = currentOrder.filter((k) => k !== id);
-          storage.set("savedOrder", newOrder);
-          return newOrder;
-        });
-      } else {
-        next[id] = {
-          id: item.id,
-          title: item.title || item.name,
-          poster_path: item.poster_path,
-          media_type: mt,
-          vote_average: item.vote_average,
-          year: (item.release_date || item.first_air_date || "").slice(0, 4),
-        };
-        showToast(i18n.t("app.toast.addedToWatchlist"));
-        setSavedOrder((prev) => {
-          const currentOrder = prev || Object.keys(currentSaved);
-          const newOrder = [...currentOrder, id];
-          storage.set("savedOrder", newOrder);
-          return newOrder;
-        });
-      }
-      setSaved(next);
-      storage.set("saved", next);
+      const result = libraryStore.getState().toggleSave(item);
+      showToast(
+        i18n.t(
+          result === "removed"
+            ? "app.toast.removedFromWatchlist"
+            : "app.toast.addedToWatchlist",
+        ),
+      );
     },
-    [showToast, getMediaType],
+    [showToast],
   );
 
   const isSaved = useCallback(
@@ -853,80 +804,15 @@ export default function App() {
     [saved, getMediaType],
   );
 
-  const addHistory = useCallback((item) => {
-    // Respect the "disable watch history" setting
-    const historyEnabled = storage.get(STORAGE_KEYS.HISTORY_ENABLED);
-    if (historyEnabled === 0 || historyEnabled === false) return;
-    const entry = {
-      id: item.id,
-      title: item.title || item.name,
-      poster_path: item.poster_path,
-      media_type: getMediaType(item),
-      watchedAt: Date.now(),
-      // Store as numbers so the progress key always matches exactly
-      season: item.season != null ? Number(item.season) : null,
-      episode: item.episode != null ? Number(item.episode) : null,
-      episodeName: item.episodeName || null,
-    };
-    // Functional update - never reads stale history from closure
-    setHistory((prev) => {
-      // For TV: dedupe per episode (same show+season+episode).
-      // For movies: dedupe by id+media_type as before.
-      const filtered = prev.filter((h) => {
-        if (h.id !== entry.id || h.media_type !== entry.media_type) return true;
-        if (entry.media_type === "tv") {
-          return !(h.season === entry.season && h.episode === entry.episode);
-        }
-        return false;
-      });
-      const next = [entry, ...filtered].slice(0, 100);
-      storage.set("history", next);
-      return next;
-    });
-  }, []); // no deps needed
-
-  const saveProgress = useCallback((key, pct) => {
-    // Functional update - without this, TVPage's setInterval keeps spreading
-    // the progress object from when the interval was created, overwriting
-    // saves from other episodes (classic stale closure bug).
-    setProgress((prev) => {
-      if (prev[key] === pct) return prev; // no change - skip write
-      const next = { ...prev, [key]: pct };
-      storage.set("progress", next);
-      return next;
-    });
-  }, []); // no deps needed
-
-  const markWatched = useCallback((key) => {
-    setWatched((prev) => {
-      const next = { ...prev, [key]: true };
-      storage.set("watched", next);
-      return next;
-    });
-  }, []);
-
-  const markUnwatched = useCallback((key) => {
-    setWatched((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      storage.set("watched", next);
-      return next;
-    });
-  }, []);
-
-  const removeHistory = useCallback((item) => {
-    setHistory((prev) => {
-      const next = prev.filter((h) => {
-        if (h.id !== item.id || h.media_type !== item.media_type) return true;
-        if (item.media_type === "tv") {
-          return !(h.season === item.season && h.episode === item.episode);
-        }
-        return false;
-      });
-      storage.set("history", next);
-      return next;
-    });
-  }, []);
+  // Store actions are stable references, safe to pass straight to pages.
+  const {
+    addHistory,
+    saveProgress,
+    markWatched,
+    markUnwatched,
+    removeHistory,
+    reorderSaved: handleReorderSaved,
+  } = libraryStore.getState();
 
   // Memoized, avoids re-filtering on every download-progress event
   // Pre-compute progress keys for history items once; only re-runs when history changes.
@@ -980,11 +866,6 @@ export default function App() {
     return list;
   }, [saved, savedOrder, librarySort]);
 
-  const handleReorderSaved = useCallback((newOrder) => {
-    setSavedOrder(newOrder);
-    storage.set("savedOrder", newOrder);
-  }, []);
-
   // Stable handler
   const handleGoToDownloads = useCallback(
     (id) => {
@@ -1012,7 +893,7 @@ export default function App() {
           activeDownloads={activeDownloadCount}
           onReorderSaved={handleReorderSaved}
           onRemoveSaved={toggleSave}
-          canGoBack={navStack.length > 0}
+          canGoBack={canGoBack}
           onBack={navigateBack}
           onShowShortcuts={() => setShowShortcuts(true)}
         />
@@ -1196,7 +1077,10 @@ export default function App() {
             }}
           >
             <span>
-              🎉 {t("app.updateBanner.available", { version: updateBanner.latest })}
+              🎉{" "}
+              {t("app.updateBanner.available", {
+                version: updateBanner.latest,
+              })}
             </span>
             <button
               onClick={() => setShowUpdateModal(true)}

@@ -23,7 +23,9 @@ export function useSourceId(sourceId, type, tmdbId, apiKey) {
     const resolve = idType === "kinopoisk" ? fetchKinopoiskId : fetchImdbId;
     resolve(type, tmdbId, apiKey)
       .then((id) => !cancelled && setState({ key, id, error: null }))
-      .catch((e) => !cancelled && setState({ key, id: null, error: e.message }));
+      .catch(
+        (e) => !cancelled && setState({ key, id: null, error: e.message }),
+      );
     return () => {
       cancelled = true;
     };
@@ -34,7 +36,8 @@ export function useSourceId(sourceId, type, tmdbId, apiKey) {
     return { id: tmdbId, loading: false, error: null, idLabel };
   }
   // Ignore results that belong to a previous title / source type
-  if (state.key !== key) return { id: null, loading: true, error: null, idLabel };
+  if (state.key !== key)
+    return { id: null, loading: true, error: null, idLabel };
   return {
     id: state.id,
     loading: !state.id && !state.error,

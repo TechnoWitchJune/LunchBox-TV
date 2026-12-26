@@ -94,8 +94,7 @@ export function startGamepadLoop(handlers, isActive) {
     const ly = pad.axes[1] || 0;
     let dir = null;
     if (pad.buttons[BTN.UP]?.pressed || ly < -AXIS_DEADZONE) dir = "up";
-    else if (pad.buttons[BTN.DOWN]?.pressed || ly > AXIS_DEADZONE)
-      dir = "down";
+    else if (pad.buttons[BTN.DOWN]?.pressed || ly > AXIS_DEADZONE) dir = "down";
     else if (pad.buttons[BTN.LEFT]?.pressed || lx < -AXIS_DEADZONE)
       dir = "left";
     else if (pad.buttons[BTN.RIGHT]?.pressed || lx > AXIS_DEADZONE)
@@ -141,8 +140,7 @@ export function useGamepadLoop(handlers, isActive, enabled = true) {
         onButtonDown: (i) => handlersRef.current.onButtonDown?.(i),
         onButtonUp: (i) => handlersRef.current.onButtonUp?.(i),
         onDirection: (d) => handlersRef.current.onDirection?.(d),
-        onConnectionChange: (c) =>
-          handlersRef.current.onConnectionChange?.(c),
+        onConnectionChange: (c) => handlersRef.current.onConnectionChange?.(c),
       },
       () => (isActiveRef.current ? isActiveRef.current() : true),
     );

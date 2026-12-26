@@ -144,7 +144,7 @@ export const PLAYER_SOURCES = [
     colorParam: null, // vidsrc doesn't support color param
     langParam: "ds_lang", // ISO 639-1 language code
     params: {
-      autoplay: "1"
+      autoplay: "1",
     },
     movieUrl: (id) => `https://vsembed.su/embed/movie/${id}`,
     tvUrl: (id, season, ep) =>
@@ -166,8 +166,7 @@ export const PLAYER_SOURCES = [
       pip: "hide",
     },
     movieUrl: (id) => `https://vidfast.vc/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://vidfast.vc/tv/${id}/${season}/${ep}`,
+    tvUrl: (id, season, ep) => `https://vidfast.vc/tv/${id}/${season}/${ep}`,
   },
   {
     id: "vidlove",
@@ -444,7 +443,8 @@ export function fetchKinopoiskId(type, tmdbId, apiKey) {
         kp = await _wikidataKinopoisk("P345", imdb);
       }
     }
-    if (!kp) throw new Error(`No Kinopoisk ID found for TMDB ${kind} ${tmdbId}`);
+    if (!kp)
+      throw new Error(`No Kinopoisk ID found for TMDB ${kind} ${tmdbId}`);
     _kpCache.set(key, kp);
     return kp;
   })().finally(() => _kpPending.delete(key));

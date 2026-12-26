@@ -145,7 +145,7 @@ function register({ getDownloads, saveDownloads }) {
 
           const res = await fetchWithTimeout(
             `https://api.subdl.com/api/v1/subtitles?${params}`,
-            { headers: { "User-Agent": "Streambert" } },
+            { headers: { "User-Agent": "LunchBoxTV" } },
             12000,
           );
           if (!res.ok) {
@@ -296,7 +296,7 @@ function register({ getDownloads, saveDownloads }) {
         const downloadUrl = `https://dl.subdl.com${subdlPath}`;
         const res = await fetchWithTimeout(
           downloadUrl,
-          { headers: { "User-Agent": "Streambert" } },
+          { headers: { "User-Agent": "LunchBoxTV" } },
           30000,
         );
         if (!res.ok)
@@ -310,7 +310,7 @@ function register({ getDownloads, saveDownloads }) {
         const safeName = path.basename(extracted.name);
         const tmpPath = path.join(
           os.tmpdir(),
-          `streambert_sub_${Date.now()}_${safeName}`,
+          `lunchbox-tv_sub_${Date.now()}_${safeName}`,
         );
         fs.writeFileSync(tmpPath, extracted.data);
 
@@ -381,9 +381,7 @@ function register({ getDownloads, saveDownloads }) {
         const isInKnownDownloadDir = allDownloads.some((d) => {
           if (!d.downloadPath) return false;
           const dp = path.resolve(d.downloadPath);
-          return (
-            resolvedDir === dp || resolvedDir.startsWith(dp + path.sep)
-          );
+          return resolvedDir === dp || resolvedDir.startsWith(dp + path.sep);
         });
         if (!isKnownFile && !isInKnownDownloadDir) {
           return {
@@ -393,7 +391,10 @@ function register({ getDownloads, saveDownloads }) {
         }
 
         const dir = path.dirname(resolvedFilePath);
-        const baseName = path.basename(resolvedFilePath, path.extname(resolvedFilePath));
+        const baseName = path.basename(
+          resolvedFilePath,
+          path.extname(resolvedFilePath),
+        );
         const results = [];
         const langCounter = {};
 
@@ -410,7 +411,7 @@ function register({ getDownloads, saveDownloads }) {
               const subdlPath = decodeURIComponent(parts.slice(2).join("_"));
               const res = await fetchWithTimeout(
                 `https://dl.subdl.com${subdlPath}`,
-                { headers: { "User-Agent": "Streambert" } },
+                { headers: { "User-Agent": "LunchBoxTV" } },
                 30000,
               );
               if (!res.ok) continue;
@@ -460,7 +461,9 @@ function register({ getDownloads, saveDownloads }) {
         // Merge into download registry
         if (results.length > 0 && resolvedFilePath) {
           const downloads = getDownloads();
-          const idx = downloads.findIndex((d) => d.filePath === resolvedFilePath);
+          const idx = downloads.findIndex(
+            (d) => d.filePath === resolvedFilePath,
+          );
           if (idx >= 0) {
             const existing = downloads[idx].subtitlePaths || [];
             const existingFileIds = new Set(

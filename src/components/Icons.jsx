@@ -1,7 +1,9 @@
-export const StreambertLogo = ({ style }) => (
+// Placeholder artwork: public/logo.svg is still the upstream mark until the
+// LunchBox TV SVG lands (design doc §10.1).
+export const AppLogo = ({ style }) => (
   <img
     src="./logo.svg"
-    alt="Streambert"
+    alt="LunchBox TV"
     width="44"
     height="44"
     style={{ width: "100%", height: "100%", display: "block", ...style }}

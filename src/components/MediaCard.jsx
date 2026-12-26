@@ -118,7 +118,9 @@ const MediaCard = memo(function MediaCard({
           <div className="card-overlay">
             {isUnreleased ? (
               <div className="card-unreleased-overlay">
-                <span className="card-unreleased-label">{t("mediaCard.unreleased")}</span>
+                <span className="card-unreleased-label">
+                  {t("mediaCard.unreleased")}
+                </span>
               </div>
             ) : (
               <div className="card-play">

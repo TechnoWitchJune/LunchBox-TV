@@ -48,9 +48,7 @@ export default function BlockedStatsModal({
 
         <div className="blocked-modal-list">
           {sessionDomains.length === 0 ? (
-            <div className="blocked-modal-empty">
-              {t("blocked.empty")}
-            </div>
+            <div className="blocked-modal-empty">{t("blocked.empty")}</div>
           ) : (
             sessionDomains.map(([domain, count]) => (
               <div key={domain} className="blocked-modal-row">

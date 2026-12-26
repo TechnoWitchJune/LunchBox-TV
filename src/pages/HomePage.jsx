@@ -424,7 +424,12 @@ export default function HomePage({
         if (id === "topRated") {
           if (topRatedItems.length === 0) return null;
           if (viewMode === "list")
-            return renderList("topRated", t("home.rows.topRated"), null, topRatedItems);
+            return renderList(
+              "topRated",
+              t("home.rows.topRated"),
+              null,
+              topRatedItems,
+            );
           return (
             <TrendingCarousel
               key="topRated"

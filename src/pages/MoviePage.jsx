@@ -1,21 +1,9 @@
-import {
-  useState,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  memo,
-  useCallback,
-  useMemo,
-} from "react";
+import { useState, useEffect, memo, useCallback, useMemo } from "react";
 import {
   tmdbFetch,
   imgUrl,
   PLAYER_SOURCES,
   getSourceUrl,
-  sourceSupportsProgress,
-  sourceSkipsResetGuard,
-  sourceProgressViaFrames,
-  sourceIsAsync,
   sourceSupportsAnime,
   sourceIsAnimeCapable,
   getAnimeSourceUrl,
@@ -24,10 +12,6 @@ import {
   isAnimeContent,
   ANIME_DEFAULT_SOURCE,
   NON_ANIME_DEFAULT_SOURCE,
-  NEEDS_INTERCEPT,
-  CLEAN_USER_AGENT,
-  sourceUsesCleanUa,
-  getNextNonAsyncSource,
 } from "../utils/api";
 import {
   PlayIcon,
@@ -36,14 +20,10 @@ import {
   BackIcon,
   StarIcon,
   FilmIcon,
-  DownloadIcon,
   WatchedIcon,
   TrailerIcon,
   RatingShieldIcon,
   RatingLockIcon,
-  SourceIcon,
-  ShieldBlockIcon,
-  PopOutIcon,
   CastIcon,
 } from "../components/Icons";
 import DownloadModal from "../components/DownloadModal";
@@ -51,13 +31,7 @@ import TrailerModal from "../components/TrailerModal";
 import BlockedStatsModal from "../components/BlockedStatsModal";
 import { useBlockedStats } from "../utils/useBlockedStats";
 import MediaCard from "../components/MediaCard";
-import {
-  storage,
-  STORAGE_KEYS,
-  getFailoverSource,
-  setFailoverSource,
-  clearFailoverSource,
-} from "../utils/storage";
+import { storage } from "../utils/storage";
 import {
   fetchMovieRating,
   isRestricted,
@@ -66,15 +40,9 @@ import {
 } from "../utils/ageRating";
 import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
-import {
-  GAMEPAD_PLAYER_SCRIPT,
-  GAMEPAD_EXIT_CHECK_JS,
-  GAMEPAD_EXIT_RESET_JS,
-  GAMEPAD_CLEANUP_JS,
-} from "../utils/playerGamepadScript";
 import { useSourceId } from "../utils/useSourceId";
-import { setPlayerGamepadActive } from "../utils/gamepadPlayerState";
-import HiAnimeLoader from "../components/HiAnimeLoader";
+import Player from "../components/player/Player";
+import { usePlayerStream } from "../components/player/usePlayerStream";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 
@@ -106,57 +74,45 @@ export default function MoviePage({
   const [showCast, setShowCast] = useState(false);
   const credits = useCredits("movie", item.id, apiKey);
 
-  const [m3u8Url, setM3u8Url] = useState(null);
-  const [interceptedSubs, setInterceptedSubs] = useState([]);
-  const [playerSource, setPlayerSource] = useState(
-    () => storage.get("playerSource") || NON_ANIME_DEFAULT_SOURCE,
-  );
-
   // Accent colour + subtitle lang come from App-level state (via props),
   // so they are always fresh after Settings save without any extra storage reads.
   const playerAccentColor = playerSettings?.accentColor ?? null;
   const playerSubLang = playerSettings?.subtitleLang ?? null;
-  const progressViaFrames = useMemo(
-    () => sourceProgressViaFrames(playerSource),
-    [playerSource],
-  );
-  const [showSourceMenu, setShowSourceMenu] = useState(false);
-  const [dubMode, setDubMode] = useState(
-    () => storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub",
-  );
   const [anilistData, setAnilistData] = useState(null);
-  const [menuPos, setMenuPos] = useState(null);
-  const sourceRef = useRef(null);
-  const playerWrapRef = useRef(null);
-  const webviewRef = useRef(null);
-  // Always-current refs for interval callbacks, avoids stale closures without restarting the interval
-  const saveProgressRef = useRef(saveProgress);
-  saveProgressRef.current = saveProgress;
-  const onMarkWatchedRef = useRef(onMarkWatched);
-  onMarkWatchedRef.current = onMarkWatched;
-  // HiAnime async URL resolution
-  const [resolvedPlayerUrl, setResolvedPlayerUrl] = useState(null);
-  const [resolvingUrl, setResolvingUrl] = useState(false);
-  const [resolveError, setResolveError] = useState(null);
-  // Refs mirror the above so the resolve-effect can guard without stale closures
-  const resolvingUrlRef = useRef(false);
-  const resolvedPlayerUrlRef = useRef(null);
   const [collection, setCollection] = useState(null); // { name, parts }
-  // Webview loading overlay
-  const [webviewLoading, setWebviewLoading] = useState(false);
+
+  const progressKey = `movie_${item.id}`;
+  const playTitle = (details || item).title || (details || item).name;
+
+  // Source, sub/dub, async resolution and captured stream URLs
+  const stream = usePlayerStream({
+    playing,
+    resetKey: String(item.id),
+    resolve: {
+      failoverBase: `movie_${item.id}`,
+      title: playTitle,
+      seasonNumber: 1,
+      episodeNumber: 1,
+      isMovie: true,
+      progressKey,
+      errors: {
+        localPlayerFailed: i18n.t("movie.localPlayerFailed"),
+        notFound: i18n.t("movie.notFoundOnHiAnime"),
+        generic: i18n.t("movie.genericError"),
+      },
+    },
+  });
+  const {
+    playerSource,
+    setPlayerSource,
+    dubMode,
+    m3u8Url,
+    interceptedSubs,
+    clearCaptured,
+  } = stream;
 
   // ID the selected source expects (TMDB id, or converted IMDb id)
   const srcId = useSourceId(playerSource, "movie", item.id, apiKey);
-  // Re-show the loading overlay once a resolved IMDb id swaps in the real URL
-  useEffect(() => {
-    if (srcId.id && playing) setWebviewLoading(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [srcId.id]);
-  const [playerFullscreen, setPlayerFullscreen] = useState(false);
-  // pipOpen=true: main webview shows about:blank, pop-out window has the real player
-  const [pipOpen, setPipOpen] = useState(false);
-  const pipUrlRef = useRef(null); // URL to restore when pop-out closes
-  const pipWebContentsIdRef = useRef(null); // cached WebContents ID of the pop-out window
 
   // Derived: detect anime before any effects so effects can use it
   const isAnime = useMemo(
@@ -215,7 +171,6 @@ export default function MoviePage({
   const ratingCountry = useMemo(() => getRatingCountry(storage), []);
   const restricted = isRestricted(rating.minAge, ageLimitSetting);
 
-  const progressKey = `movie_${item.id}`;
   const pct = progress[progressKey] || 0;
   const isWatched = !!watched?.[progressKey];
   const hasProgress = pct > 0;
@@ -257,13 +212,6 @@ export default function MoviePage({
   const [watchedThreshold] = useState(
     () => storage.get("watchedThreshold") ?? 20,
   );
-
-  // Ref to prevent double-marking
-  const autoMarkedRef = useRef(false);
-  // Tracks last known playback position, used to detect resolution-change resets
-  const lastKnownTimeRef = useRef(0);
-  // Timestamp until which we ignore reset detection (post-seekback cooldown)
-  const seekBackCooldownRef = useRef(0);
 
   useEffect(() => {
     let mounted = true;
@@ -329,18 +277,10 @@ export default function MoviePage({
     };
   }, [details?.belongs_to_collection?.id, apiKey]);
 
-  // Reset m3u8 URL, subtitle URL and source menu whenever the movie or source changes
+  // Upstream clears AniList data on every movie/source/dub switch (the
+  // stream itself is reset inside usePlayerStream / <Player>).
   useEffect(() => {
-    setM3u8Url(null);
-    setInterceptedSubs([]);
-    setShowSourceMenu(false);
     setAnilistData(null);
-    resolvedPlayerUrlRef.current = null;
-    setResolvedPlayerUrl(null);
-    resolvingUrlRef.current = false;
-    setResolvingUrl(false);
-    setResolveError(null);
-    setWebviewLoading(true); // instantly blank the player on every source/item switch
   }, [item.id, playerSource, dubMode]);
 
   // Fetch AniList data + auto-set source for anime/non-anime
@@ -374,397 +314,11 @@ export default function MoviePage({
     };
   }, [item.id, isAnime]);
 
-  // Resolve HiAnime movie URL via main-process IPC (scraping, no CORS)
-  useEffect(() => {
-    if (!playing) return;
-    const epKey = `movie_${item.id}_${dubMode}`;
-
-    // Auto-failover: if a previous attempt taught us HiAnime doesn't have
-    // this title, skip straight to the cached fallback source.
-    if (sourceIsAsync(playerSource)) {
-      const cached = getFailoverSource(epKey);
-      if (cached && cached !== playerSource) {
-        setM3u8Url(null);
-        setInterceptedSubs([]);
-        resolvedPlayerUrlRef.current = null;
-        setResolvedPlayerUrl(null);
-        resolvingUrlRef.current = false;
-        setResolvingUrl(false);
-        setResolveError(null);
-        setPlayerSource(cached);
-        return;
-      }
-    }
-
-    if (!sourceIsAsync(playerSource)) return;
-    // Use refs as guards
-    if (resolvedPlayerUrlRef.current || resolvingUrlRef.current) return;
-    resolvingUrlRef.current = true;
-    setResolvingUrl(true);
-    setResolveError(null);
-    const startTime = storage.get("dlTime_" + progressKey) || 0;
-    let mounted = true;
-    window.electron
-      .resolveHiAnime({
-        title,
-        seasonNumber: 1,
-        episodeNumber: 1,
-        isMovie: true,
-        translationType: dubMode,
-      })
-      .then((res) => {
-        if (!mounted) return;
-        if (res?.ok && res.url) {
-          clearFailoverSource(epKey);
-          if (res.isDirectMp4 !== undefined) {
-            window.electron
-              .setPlayerVideo({
-                url: res.url,
-                referer: res.referer || "https://hianime.at/",
-                subtitle: res.subtitle || null,
-                startTime,
-              })
-              .then((r) => {
-                if (!mounted) return;
-                resolvedPlayerUrlRef.current = r.playerUrl;
-                setResolvedPlayerUrl(r.playerUrl);
-                setM3u8Url(res.url);
-              })
-              .catch(() => {
-                if (mounted) setResolveError(i18n.t("movie.localPlayerFailed"));
-              });
-          } else {
-            resolvedPlayerUrlRef.current = res.url;
-            setResolvedPlayerUrl(res.url);
-          }
-        } else {
-          // HiAnime doesn't have this title → switch to the next source
-          // automatically and remember the choice for next time.
-          const next = getNextNonAsyncSource(playerSource);
-          if (next) {
-            setFailoverSource(epKey, next);
-            setM3u8Url(null);
-            setInterceptedSubs([]);
-            resolvedPlayerUrlRef.current = null;
-            setResolvedPlayerUrl(null);
-            setResolveError(null);
-            setPlayerSource(next);
-          } else {
-            setResolveError(res?.error || i18n.t("movie.notFoundOnHiAnime"));
-          }
-        }
-      })
-      .catch((e) => {
-        if (mounted) setResolveError(e.message || i18n.t("movie.genericError"));
-      })
-      .finally(() => {
-        if (mounted) {
-          resolvingUrlRef.current = false;
-          setResolvingUrl(false);
-        }
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [playing, playerSource, dubMode]);
-
-  useEffect(() => {
-    if (!window.electron) return;
-    const handler = window.electron.onM3u8Found((url) => {
-      setM3u8Url((prev) => (prev !== url ? url : prev));
-    });
-    return () => window.electron.offM3u8Found(handler);
-  }, []);
-
-  // Close source dropdown on scroll or click-outside
-  useEffect(() => {
-    if (!showSourceMenu) return;
-    const close = () => setShowSourceMenu(false);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    const handleClick = (e) => {
-      if (
-        sourceRef.current?.contains(e.target) ||
-        e.target.closest(".source-dropdown")
-      )
-        return;
-      close();
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => {
-      window.removeEventListener("scroll", close, { capture: true });
-      document.removeEventListener("mousedown", handleClick);
-    };
-  }, [showSourceMenu]);
-
-  useEffect(() => {
-    if (!window.electron) return;
-    const handler = window.electron.onSubtitleFound(({ url, lang }) => {
-      // Only keep VTT, deduplicate per language (latest wins)
-      if (!url || !url.toLowerCase().includes(".vtt")) return;
-      setInterceptedSubs((prev) => {
-        const filtered = prev.filter((s) => s.lang !== lang);
-        return [...filtered, { url, lang: lang || "unknown" }];
-      });
-    });
-    return () => window.electron.offSubtitleFound(handler);
-  }, []);
-
-  // Reset auto-mark guard when a new movie loads or watched state resets
-  useEffect(() => {
-    autoMarkedRef.current = false;
-    lastKnownTimeRef.current = 0;
-    seekBackCooldownRef.current = 0;
-  }, [item.id, isWatched]);
-
-  // Show loader instantly when play starts
-  useEffect(() => {
-    if (playing) setWebviewLoading(true);
-  }, [playing]);
-
-  // ── Webview memory cleanup ────────────────────────────────────────────────
-  // useLayoutEffect fires synchronously BEFORE React mutates the DOM, so the
-  // webview is still attached when we navigate it to about:blank.
-  // This lets Chromium unload.
-  useLayoutEffect(() => {
-    if (playing) return;
-    const wv = webviewRef.current;
-    if (wv) {
-      try {
-        wv.src = "about:blank";
-      } catch {}
-    }
-  }, [playing]);
-
-  // On unmount: signal main process to destroy the player WebContents and flush session cache.
-  useEffect(() => {
-    return () => {
-      window.electron?.playerStopped?.();
-    };
-  }, []);
-
-  // ── Controller support: play/pause, seek, volume, fullscreen ─────────────
-  // Only active while the "controller support" setting is on.
-  const [gamepadEnabled, setGamepadEnabled] = useState(
-    () => storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false, // default on
-  );
-  useEffect(() => {
-    const handler = () =>
-      setGamepadEnabled(storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false);
-    window.addEventListener("streambert:gamepad-settings-changed", handler);
-    return () =>
-      window.removeEventListener(
-        "streambert:gamepad-settings-changed",
-        handler,
-      );
-  }, []);
-
-  useEffect(() => {
-    setPlayerGamepadActive(gamepadEnabled && playing);
-    return () => setPlayerGamepadActive(false);
-  }, [playing, gamepadEnabled]);
-
-  useEffect(() => {
-    const wv = webviewRef.current;
-    if (!wv || !playing || !gamepadEnabled) return;
-
-    const inject = () => {
-      wv.executeJavaScript(GAMEPAD_PLAYER_SCRIPT).catch(() => {});
-    };
-    wv.addEventListener("dom-ready", inject);
-    try {
-      inject();
-    } catch {}
-
-    // Poll for a B-button "leave the player" request from the guest script.
-    const exitPoll = setInterval(async () => {
-      try {
-        const requested = await wv.executeJavaScript(GAMEPAD_EXIT_CHECK_JS);
-        if (requested) {
-          wv.executeJavaScript(GAMEPAD_EXIT_RESET_JS).catch(() => {});
-          setPlaying(false);
-        }
-      } catch {}
-    }, 250);
-
-    return () => {
-      wv.removeEventListener("dom-ready", inject);
-      clearInterval(exitPoll);
-      try {
-        wv.executeJavaScript(GAMEPAD_CLEANUP_JS);
-      } catch {}
-    };
-    // playerSource: the webview is remounted when the UA mode changes
-  }, [playing, gamepadEnabled, playerSource]);
-
-  // Attach webview load events so we know when the new source has painted
-  useEffect(() => {
-    if (!playing) return;
-    const wv = webviewRef.current;
-    if (!wv) return;
-    const done = () => setWebviewLoading(false);
-    wv.addEventListener("did-finish-load", done);
-    wv.addEventListener("did-fail-load", done);
-    return () => {
-      wv.removeEventListener("did-finish-load", done);
-      wv.removeEventListener("did-fail-load", done);
-    };
-  }, [playing, playerSource, item.id]);
-
-  // ── Auto-track progress + auto-watched every 5s ──────────────────────────
-  useEffect(() => {
-    if (!playing || !sourceSupportsProgress(playerSource)) return;
-    let interval = null;
-    const timer = setTimeout(() => {
-      interval = setInterval(async () => {
-        try {
-          const wv = webviewRef.current;
-          if (!wv) return;
-          let result;
-          // When the pop-out window is open the main webview shows about:blank
-          // -> query the pip window's webContents directly.
-          if (
-            pipWebContentsIdRef.current != null &&
-            window.electron?.queryVideoProgress
-          ) {
-            result = await window.electron.queryVideoProgress(
-              pipWebContentsIdRef.current,
-            );
-          } else if (progressViaFrames && window.electron?.queryVideoProgress) {
-            result = await window.electron.queryVideoProgress(
-              wv.getWebContentsId(),
-            );
-          } else {
-            result = await wv.executeJavaScript(`
-              (() => {
-                const v = document.querySelector('video')
-                if (!v || !v.duration || v.duration === Infinity || v.paused) return null
-                // Re-attach seek tracker if video element was recreated (e.g. quality change)
-                if (!v._seekTracked) {
-                  v._seekTracked = true
-                  v.addEventListener('seeked', () => {
-                    v._lastUserSeek = Date.now()
-                    v._lastUserSeekTo = v.currentTime
-                  })
-                }
-                return {
-                  currentTime: v.currentTime,
-                  duration: v.duration,
-                  recentUserSeek: v._lastUserSeek ? (Date.now() - v._lastUserSeek < 6000) : false,
-                  lastUserSeekTo: v._lastUserSeekTo ?? null,
-                }
-              })()
-            `);
-          }
-          if (result && result.duration > 0) {
-            const ct = result.currentTime;
-
-            // ── Resolution-change reset detection ──────────────────────────
-            // Videasy resets to 0 on quality change. We only seek back if:
-            // - ct is near zero (≤5s)
-            // - we were well into the video (>30s)
-            // - the user did NOT manually seek in the last 6s
-            const now = Date.now();
-            if (
-              !sourceSkipsResetGuard(playerSource) &&
-              lastKnownTimeRef.current > 30 &&
-              ct <= 5 &&
-              !result.recentUserSeek
-            ) {
-              if (now > seekBackCooldownRef.current) {
-                // First reset: seek back and start cooldown
-                const seekTo = lastKnownTimeRef.current;
-                seekBackCooldownRef.current = now + 8000;
-                try {
-                  await wv.executeJavaScript(`
-                    (() => {
-                      const v = document.querySelector('video')
-                      if (v) v.currentTime = ${seekTo}
-                    })()
-                  `);
-                } catch {}
-              }
-              // In both cases (first reset or cooldown): skip progress save with wrong position
-              return;
-            }
-
-            // If user seeked, update ref to their chosen position immediately
-            if (result.recentUserSeek && result.lastUserSeekTo !== null) {
-              lastKnownTimeRef.current = result.lastUserSeekTo;
-            } else {
-              lastKnownTimeRef.current = ct;
-            }
-            const p = Math.floor((ct / result.duration) * 100);
-            saveProgressRef.current(progressKey, Math.min(p, 100));
-            // Also persist actual seconds so DownloadsPage can show resume position
-            storage.set("dlTime_" + progressKey, Math.floor(ct));
-
-            // Auto-mark watched when remaining time ≤ threshold
-            const remaining = result.duration - ct;
-            if (
-              !autoMarkedRef.current &&
-              remaining <= watchedThreshold &&
-              remaining >= 0
-            ) {
-              autoMarkedRef.current = true;
-              onMarkWatchedRef.current?.(progressKey);
-            }
-          }
-        } catch {}
-      }, 5000);
-    }, 3000);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
-    };
-  }, [playing, progressKey, watchedThreshold, playerSource, progressViaFrames]);
-
   const handlePlay = useCallback(() => {
-    setM3u8Url(null);
-    setInterceptedSubs([]);
+    clearCaptured();
     setPlaying(true);
     onHistory({ ...d, media_type: "movie" });
-  }, [d, onHistory]);
-
-  // Intercept fullscreen requests from embedded players (vidsrc / 2embed use
-  // the native Fullscreen API which would otherwise fullscreen the entire app).
-  // Videasy and HiAnime handle fullscreen internally via CSS, skip those.
-  useEffect(() => {
-    if (!playing) return;
-    if (!NEEDS_INTERCEPT.includes(playerSource)) return;
-    const enterH = window.electron?.onWebviewEnterFullscreen?.(() => {
-      setPlayerFullscreen(true);
-      document.documentElement.setAttribute("data-player-fullscreen", "1");
-    });
-    const leaveH = window.electron?.onWebviewLeaveFullscreen?.(() => {
-      setPlayerFullscreen(false);
-      document.documentElement.removeAttribute("data-player-fullscreen");
-      if (document.fullscreenElement) document.exitFullscreen?.();
-    });
-    return () => {
-      if (enterH) window.electron?.offWebviewEnterFullscreen?.(enterH);
-      if (leaveH) window.electron?.offWebviewLeaveFullscreen?.(leaveH);
-      document.documentElement.removeAttribute("data-player-fullscreen");
-    };
-  }, [playing, playerSource]);
-
-  // ── PiP pop-out: navigate main webview away so only one stream is active ──
-  useEffect(() => {
-    if (!playing) return;
-    const openH = window.electron?.onPipOpened?.(async () => {
-      setPipOpen(true);
-      pipWebContentsIdRef.current =
-        (await window.electron.getPipWebContentsId?.()) ?? null;
-    });
-    const closeH = window.electron?.onPipClosed?.(() => {
-      pipUrlRef.current = null;
-      pipWebContentsIdRef.current = null;
-      setPipOpen(false);
-    });
-    return () => {
-      if (openH) window.electron?.offPipOpened?.(openH);
-      if (closeH) window.electron?.offPipClosed?.(closeH);
-    };
-  }, [playing]);
+  }, [d, onHistory, clearCaptured]);
 
   const handleSetDownloaderFolder = useCallback((folder) => {
     setDownloaderFolder(folder);
@@ -856,7 +410,9 @@ export default function MoviePage({
                 </span>
               )}
               {year && <span>{year}</span>}
-              {d.runtime && <span>{t("movie.runtimeMin", { runtime: d.runtime })}</span>}
+              {d.runtime && (
+                <span>{t("movie.runtimeMin", { runtime: d.runtime })}</span>
+              )}
               {d.original_language && (
                 <span>{d.original_language?.toUpperCase()}</span>
               )}
@@ -981,342 +537,29 @@ export default function MoviePage({
 
       {playing && !restricted && !isUnreleased && (
         <div className="section">
-          <div
-            className={`player-wrap${playerFullscreen ? " player-wrap--fullscreen" : ""}`}
-            ref={playerWrapRef}
-          >
-            {/* Universal source-loading overlay, shown instantly on every source/item switch */}
-            {webviewLoading && !resolveError && (
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  zIndex: 10,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "rgba(0,0,0,0.92)",
-                  gap: 14,
-                  borderRadius: "inherit",
-                }}
-              >
-                {sourceIsAsync(playerSource) ? (
-                  <HiAnimeLoader
-                    what="movie"
-                    playerStarting={!resolvingUrl && !!resolvedPlayerUrl}
-                  />
-                ) : (
-                  <>
-                    <div className="spinner" />
-                    <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                      {t("movie.loadingSource", {
-                        source:
-                          PLAYER_SOURCES.find((s) => s.id === playerSource)
-                            ?.label ?? t("movie.sourceLower"),
-                      })}
-                    </span>
-                  </>
-                )}
-              </div>
-            )}
-            {/* HiAnime: error if lookup failed */}
-            {sourceIsAsync(playerSource) && resolveError && !resolvingUrl && (
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  zIndex: 10,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "rgba(0,0,0,0.85)",
-                  gap: 10,
-                  borderRadius: "inherit",
-                }}
-              >
-                <span style={{ fontSize: 28 }}>⚠️</span>
-                <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                  {t("movie.notFoundOnHiAnime")}
-                </span>
-                <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                  {resolveError}
-                </span>
-                <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                  {t("movie.tryDifferentSourceOrDub")}
-                </span>
-              </div>
-            )}
-            {/* ID conversion failed (sources that need an IMDb / Kinopoisk ID) */}
-            {srcId.error && (
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  zIndex: 11,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "rgba(0,0,0,0.85)",
-                  gap: 10,
-                  borderRadius: "inherit",
-                }}
-              >
-                <span style={{ fontSize: 28 }}>⚠️</span>
-                <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                  {t("movie.couldNotResolveId", { idLabel: srcId.idLabel })}
-                </span>
-                <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                  {t("movie.idErrorTryDifferent", { error: srcId.error })}
-                </span>
-              </div>
-            )}
-            {/* Pop-out active: main stream is paused, pop-out has the real player */}
-            {pipOpen && (
-              <div
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  zIndex: 20,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "rgba(0,0,0,0.92)",
-                  gap: 16,
-                  borderRadius: "inherit",
-                }}
-              >
-                <PopOutIcon size={36} />
-                <span
-                  style={{
-                    fontSize: 15,
-                    color: "var(--text1)",
-                    fontWeight: 600,
-                  }}
-                >
-                  {t("movie.playingInPopout")}
-                </span>
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: "var(--text2)",
-                    textAlign: "center",
-                    maxWidth: 260,
-                  }}
-                >
-                  {t("movie.popoutReloadHint")}
-                </span>
-                <button
-                  className="player-overlay-btn"
-                  onClick={() => window.electron?.closePipWindow?.()}
-                  style={{ marginTop: 4 }}
-                >
-                  {t("movie.closePopoutReturn")}
-                </button>
-              </div>
-            )}
-            <webview
-              ref={webviewRef}
-              // A fresh guest per UA mode: loadURL's userAgent override sticks
-              // to the WebContents, so it can't be unset on a reused webview.
-              key={sourceUsesCleanUa(playerSource) ? "ua-clean" : "ua-default"}
-              useragent={
-                sourceUsesCleanUa(playerSource) ? CLEAN_USER_AGENT : undefined
-              }
-              src={
-                pipOpen
-                  ? "about:blank"
-                  : sourceIsAsync(playerSource)
-                    ? resolvedPlayerUrl || "about:blank"
-                    : playerDirectUrl || "about:blank"
-              }
-              partition="persist:player"
-              allowpopups="false"
-              sandbox="allow-scripts allow-same-origin allow-forms"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-                border: "none",
-                visibility:
-                  webviewLoading ||
-                  (sourceIsAsync(playerSource) && !resolvedPlayerUrl)
-                    ? "hidden"
-                    : "visible",
-              }}
-            />
-            {/* Left-side overlay button group, flex row, no fixed px offsets */}
-            <div className="player-overlay-group">
-              <button
-                ref={sourceRef}
-                className="player-overlay-btn"
-                onClick={() => {
-                  const rect = sourceRef.current?.getBoundingClientRect();
-                  if (rect)
-                    setMenuPos({ top: rect.bottom + 6, left: rect.left });
-                  setShowSourceMenu((v) => !v);
-                }}
-                title={t("movie.changeSource")}
-              >
-                <SourceIcon />
-                {PLAYER_SOURCES.find((s) => s.id === playerSource)?.label ??
-                  t("movie.source")}
-              </button>
-              {/* Sub/Dub toggle: HiAnime, and anime-capable sources (Vidnest) on anime titles */}
-              {(sourceIsAsync(playerSource) ||
-                (isAnime && sourceSupportsAnime(playerSource))) && (
-                <button
-                  className="player-overlay-btn"
-                  onClick={() => {
-                    const next = dubMode === "sub" ? "dub" : "sub";
-                    setDubMode(next);
-                    storage.set(STORAGE_KEYS.HIANIME_DUB_MODE, next);
-                    setM3u8Url(null);
-                    setInterceptedSubs([]);
-                    resolvedPlayerUrlRef.current = null;
-                    setResolvedPlayerUrl(null);
-                    resolvingUrlRef.current = false;
-                    setResolvingUrl(false);
-                    setResolveError(null);
-                  }}
-                  title={t("movie.toggleSubDub")}
-                >
-                  {dubMode === "sub" ? t("movie.sub") : t("movie.dub")}
-                </button>
-              )}
-              {/* Blocked ads & trackers button */}
-              <button
-                className="player-overlay-btn"
-                onClick={() => {
-                  setShowSourceMenu(false);
-                  setShowBlockedModal(true);
-                }}
-                title={t("movie.blockedAdsTrackers")}
-              >
-                <ShieldBlockIcon />
-                {blockedSession > 0 && (
-                  <span className="player-blocked-badge">{blockedSession}</span>
-                )}
-              </button>
-              {/* Pop-out button*/}
-              <button
-                className="player-overlay-btn"
-                onClick={() => {
-                  if (pipOpen) {
-                    window.electron?.closePipWindow?.();
-                    return;
-                  }
-                  const url = sourceIsAsync(playerSource)
-                    ? resolvedPlayerUrl
-                    : playerDirectUrl;
-                  if (!url) return;
-                  pipUrlRef.current = url;
-                  window.electron?.openPipWindow?.(
-                    url,
-                    item.title,
-                    sourceUsesCleanUa(playerSource) ? CLEAN_USER_AGENT : null,
-                  );
-                }}
-                title={pipOpen ? t("movie.closePopout") : t("movie.popOutPlayer")}
-                disabled={
-                  !pipOpen &&
-                  (webviewLoading ||
-                    !!(sourceIsAsync(playerSource) && !resolvedPlayerUrl))
-                }
-                style={pipOpen ? { color: "var(--red)" } : undefined}
-              >
-                <PopOutIcon />
-              </button>
-            </div>
-            {showSourceMenu && menuPos && (
-              <div
-                className="source-dropdown source-dropdown--fixed"
-                style={{ top: menuPos.top, left: menuPos.left }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {PLAYER_SOURCES.map((src) => (
-                  <button
-                    key={src.id}
-                    className={
-                      "source-dropdown__item" +
-                      (playerSource === src.id
-                        ? " source-dropdown__item--active"
-                        : "")
-                    }
-                    onClick={() => {
-                      setShowSourceMenu(false);
-                      if (src.id === playerSource) return;
-                      // Manual selection wins over auto-failover
-                      clearFailoverSource(`movie_${item.id}_${dubMode}`);
-                      setPlayerSource(src.id);
-                      storage.set(STORAGE_KEYS.PLAYER_SOURCE, src.id);
-                      setM3u8Url(null);
-                      setInterceptedSubs([]);
-                      resolvedPlayerUrlRef.current = null;
-                      setResolvedPlayerUrl(null);
-                      resolvingUrlRef.current = false;
-                      setResolvingUrl(false);
-                      setResolveError(null);
-                    }}
-                  >
-                    <span>{src.label}</span>
-                    {src.tag && (
-                      <span className="source-dropdown__tag">{src.tag}</span>
-                    )}
-                    {src.note && (
-                      <span className="source-dropdown__note">{src.note}</span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button
-              className="player-overlay-btn"
-              onClick={() =>
-                movieDownload
-                  ? onGoToDownloads?.(movieDownload.id)
-                  : (setShowSourceMenu(false), setShowDownload(true))
-              }
-              title={
-                movieDownload
-                  ? movieDownload.status === "downloading"
-                    ? t("movie.downloadingViewInDownloads")
-                    : t("movie.alreadyDownloadedViewInDownloads")
-                  : t("movie.download")
-              }
-            >
-              {movieDownload ? (
-                <span
-                  className="player-downloaded-icon"
-                  style={{
-                    color:
-                      movieDownload.status === "downloading"
-                        ? "var(--red)"
-                        : "#4caf50",
-                  }}
-                >
-                  {movieDownload.status === "downloading" ? "↓" : "✓"}
-                </span>
-              ) : (
-                <DownloadIcon />
-              )}
-              {!movieDownload && m3u8Url && (
-                <span className="player-overlay-dot" />
-              )}
-              {!sourceSupportsProgress(playerSource) && (
-                <span
-                  className="player-no-progress-hint"
-                  title={t("movie.noProgressTrackingTitle")}
-                >
-                  {t("movie.noTracking")}
-                </span>
-              )}
-            </button>
-          </div>
+          <Player
+            stream={stream}
+            directUrl={playerDirectUrl}
+            streamKey={`${item.id}|${playerSource}|${dubMode}`}
+            srcId={srcId}
+            title={item.title}
+            loaderWhat="movie"
+            resolveErrorTitle={t("movie.notFoundOnHiAnime")}
+            showDubToggle={
+              stream.isAsync || (isAnime && sourceSupportsAnime(playerSource))
+            }
+            blockedCount={blockedSession}
+            onShowBlocked={() => setShowBlockedModal(true)}
+            download={movieDownload}
+            onDownload={() => setShowDownload(true)}
+            onGoToDownload={onGoToDownloads}
+            onExit={() => setPlaying(false)}
+            progressKey={progressKey}
+            progressResetKey={String(isWatched)}
+            onSaveProgress={saveProgress}
+            onMarkWatched={onMarkWatched}
+            watchedThreshold={watchedThreshold}
+          />
 
           {displayPct > 0 && (
             <div className="progress-bar-row">

@@ -242,7 +242,7 @@ function register(getMainWindow) {
           return { ok: false, error: "Invalid or unknown downloader token" };
         }
         const id = crypto.randomUUID();
-        const logPath = path.join(os.tmpdir(), `streambert_dl_${id}.log`);
+        const logPath = path.join(os.tmpdir(), `lunchbox-tv_dl_${id}.log`);
 
         const entry = {
           id,
@@ -274,7 +274,7 @@ function register(getMainWindow) {
         try {
           fs.writeFileSync(
             logPath,
-            `Streambert Download Log\nName: ${name}\nURL: ${m3u8Url}\nStarted: ${new Date().toISOString()}\n${"─".repeat(60)}\n`,
+            `LunchBox TV Download Log\nName: ${name}\nURL: ${m3u8Url}\nStarted: ${new Date().toISOString()}\n${"─".repeat(60)}\n`,
             "utf8",
           );
         } catch {}
@@ -600,6 +600,7 @@ function register(getMainWindow) {
             try {
               const ext = path.extname(downloads[idx].filePath) || ".mp4";
               const safeName = name
+                // eslint-disable-next-line no-control-regex -- stripping control chars is the point
                 .replace(/[<>:"/\\|?*\x00-\x1f]/g, "")
                 .replace(/\s+/g, " ")
                 .trim();

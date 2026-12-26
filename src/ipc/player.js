@@ -5,52 +5,44 @@ const { spawn, spawnSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const https = require("https");
-const http = require("http");
+const crypto = require("crypto");
 const os = require("os");
 
 let _updateAbortController = null;
 
-// ── Trusted release sources for the auto-updater ──────────────────────────────
-// Same validation logic applies to every entry below, adding a new source
-// means adding a row here, not a new code path.
-//
-// IMPORTANT: GitHub and Codeberg use completely different asset URL structures:
-//   GitHub:   https://github.com/<owner>/<repo>/releases/download/<tag>/<file>
-//   Codeberg: https://codeberg.org/attachments/<uuid>
-//             (Gitea stores release attachments under /attachments/, not under the repo path)
-const TRUSTED_UPDATE_SOURCES = [
-  {
-    id: "github",
-    origin: "https://github.com",
-    // Must match the full repo path so an attacker can't use
-    // a different repo on github.com to serve a malicious binary.
-    pathPrefix: "/truelockmc/streambert/releases/download/",
-    redirectHosts: [
-      "github.com",
-      "objects.githubusercontent.com",
-      "release-assets.githubusercontent.com",
-    ],
-  },
-  {
-    id: "codeberg",
-    origin: "https://codeberg.org",
-    // Codeberg (Gitea) release assets are served from /attachments/<uuid>.
-    // The UUID is random and unguessable.
-    pathPrefix: "/attachments/",
-    redirectHosts: ["codeberg.org"],
-  },
-];
+// ── Auto-updater trust ────────────────────────────────────────────────────────
+// Only release assets of this app's GitHub repo are accepted, and only after
+// their SHA-256 has been resolved from the release and matched on disk. See
+// updateVerify.js for where the expected hash comes from and its limits.
+const updateVerify = require("./updateVerify");
 
-// Returns the matching trusted source for a parsed URL, or null.
-function findTrustedUpdateSource(parsedUrl) {
-  return (
-    TRUSTED_UPDATE_SOURCES.find(
-      (s) =>
-        parsedUrl.origin === s.origin &&
-        parsedUrl.pathname.startsWith(s.pathPrefix),
-    ) || null
-  );
+async function fetchFromGitHub(url, accept) {
+  const res = await fetch(url, {
+    headers: { "User-Agent": "LunchBoxTV-AutoUpdater", Accept: accept },
+    redirect: "follow",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching release info`);
+  // fetch() follows redirects itself: re-check where we actually ended up.
+  const finalUrl = res.url || url;
+  if (
+    !finalUrl.startsWith("https://api.github.com/") &&
+    !updateVerify.isTrustedAssetDownload(finalUrl)
+  ) {
+    throw new Error("Release info redirected to an untrusted host");
+  }
+  return res;
 }
+
+const updateVerifyDeps = {
+  fetchJson: async (url) =>
+    (await fetchFromGitHub(url, "application/vnd.github+json")).json(),
+  fetchText: async (url) =>
+    (await fetchFromGitHub(url, "application/octet-stream")).text(),
+};
+
+// POSIX single-quote escaping for paths interpolated into the update script.
+const shQuote = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
 // ── Stream metadata (Referer / UA) remembered per captured m3u8 URL ──────────
 // The session hook in index.js records these so "open in external player" can
@@ -61,7 +53,10 @@ const STREAM_META_MAX = 50;
 // Header values end up in player command lines / config: strip control chars
 // (no header or option injection via CR/LF) and cap the length.
 const cleanHeader = (v, max = 4096) =>
-  typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max) : "";
+  typeof v === "string"
+    ? // eslint-disable-next-line no-control-regex -- stripping control chars is the point
+      v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max)
+    : "";
 
 function hasStreamMeta(url) {
   return streamMeta.has(url);
@@ -223,178 +218,191 @@ function register(getMainWindow, { writeSecretMigration }) {
   );
 
   // ── Open a live stream URL (m3u8) in an external player (mpv / VLC) ────────
-  ipcMain.handle("open-stream-external", async (_, { url, title, subtitles } = {}) => {
-    if (!isHttpUrl(url)) return { ok: false, error: "Invalid stream URL" };
+  ipcMain.handle(
+    "open-stream-external",
+    async (_, { url, title, subtitles } = {}) => {
+      if (!isHttpUrl(url)) return { ok: false, error: "Invalid stream URL" };
 
-    const platform = process.platform;
-    const meta = streamMeta.get(url) || {};
-    const safeTitle =
-      typeof title === "string" ? title.replace(/[\r\n]/g, " ").slice(0, 200) : "";
-    const subUrls = (Array.isArray(subtitles) ? subtitles : [])
-      .map((s) => (typeof s === "string" ? s : s?.url))
-      .filter(isHttpUrl);
+      const platform = process.platform;
+      const meta = streamMeta.get(url) || {};
+      const safeTitle =
+        typeof title === "string"
+          ? title.replace(/[\r\n]/g, " ").slice(0, 200)
+          : "";
+      const subUrls = (Array.isArray(subtitles) ? subtitles : [])
+        .map((s) => (typeof s === "string" ? s : s?.url))
+        .filter(isHttpUrl);
 
-    const resolveBin = (bin) => {
-      if (path.isAbsolute(bin)) return fs.existsSync(bin) ? bin : null;
-      if (binCache.has(bin)) return binCache.get(bin);
-      try {
-        const r = spawnSync(platform === "win32" ? "where" : "which", [bin], {
-          encoding: "utf8",
-        });
-        if (r.status === 0 && r.stdout.trim()) {
-          const found = r.stdout.trim().split(/\r?\n/)[0].trim();
-          binCache.set(bin, found);
-          return found;
-        }
-      } catch {}
-      return null;
-    };
-    // Launch and wait for a short time.
-    // The player's output goes to a log FILE (not a pipe) so it is fully
-    // independent of this app: quitting Streambert will not close the player
-    const tryLaunch = (bin, args) => {
-      const resolved = resolveBin(bin);
-      if (!resolved) return Promise.resolve(null);
-      return new Promise((resolve) => {
-        const logPath = path.join(
-          os.tmpdir(),
-          `streambert_player_${process.pid}_${Date.now()}.log`,
-        );
-        let fd = null;
-        let done = false;
-        const finish = (v) => {
-          if (done) return;
-          done = true;
-          resolve(v);
-        };
-        const closeFd = () => {
-          if (fd !== null) {
-            try {
-              fs.closeSync(fd);
-            } catch {}
-            fd = null;
-          }
-        };
-        const removeLog = () => {
-          try {
-            fs.unlinkSync(logPath);
-          } catch {}
-        };
+      const resolveBin = (bin) => {
+        if (path.isAbsolute(bin)) return fs.existsSync(bin) ? bin : null;
+        if (binCache.has(bin)) return binCache.get(bin);
         try {
-          fd = fs.openSync(logPath, "a", 0o600);
-          const child = spawn(resolved, args, {
-            detached: true,
-            stdio: ["ignore", fd, fd],
-            windowsHide: false,
+          const r = spawnSync(platform === "win32" ? "where" : "which", [bin], {
+            encoding: "utf8",
           });
-          child.on("error", () => {
+          if (r.status === 0 && r.stdout.trim()) {
+            const found = r.stdout.trim().split(/\r?\n/)[0].trim();
+            binCache.set(bin, found);
+            return found;
+          }
+        } catch {}
+        return null;
+      };
+      // Launch and wait for a short time.
+      // The player's output goes to a log FILE (not a pipe) so it is fully
+      // independent of this app: quitting LunchBox TV will not close the player
+      const tryLaunch = (bin, args) => {
+        const resolved = resolveBin(bin);
+        if (!resolved) return Promise.resolve(null);
+        return new Promise((resolve) => {
+          const logPath = path.join(
+            os.tmpdir(),
+            `lunchbox-tv_player_${process.pid}_${Date.now()}.log`,
+          );
+          let fd = null;
+          let done = false;
+          const finish = (v) => {
+            if (done) return;
+            done = true;
+            resolve(v);
+          };
+          const closeFd = () => {
+            if (fd !== null) {
+              try {
+                fs.closeSync(fd);
+              } catch {}
+              fd = null;
+            }
+          };
+          const removeLog = () => {
+            try {
+              fs.unlinkSync(logPath);
+            } catch {}
+          };
+          try {
+            fd = fs.openSync(logPath, "a", 0o600);
+            const child = spawn(resolved, args, {
+              detached: true,
+              stdio: ["ignore", fd, fd],
+              windowsHide: false,
+            });
+            child.on("error", () => {
+              closeFd();
+              removeLog();
+              finish(null);
+            });
+            child.on("exit", (code, signal) => {
+              closeFd();
+              let text = "";
+              try {
+                text = fs.readFileSync(logPath, "utf8").slice(-4000);
+              } catch {}
+              removeLog();
+              const lines = text
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .filter(Boolean);
+              const key = [...lines]
+                .reverse()
+                .find((l) =>
+                  /error|failed|forbidden|denied|unable|invalid|unknown option/i.test(
+                    l,
+                  ),
+                );
+              const tail = lines.slice(-3).join(" | ");
+              const detail =
+                key && !tail.includes(key) ? `${key} | ${tail}` : tail;
+              // After the startup window this only cleans up; finish() is a no-op
+              finish({
+                failed: true,
+                error:
+                  `${detail || "No output"} (exit ${code ?? signal})`.slice(
+                    0,
+                    400,
+                  ),
+              });
+            });
+            setTimeout(() => {
+              if (done) return;
+              closeFd(); // the child keeps its own copy of the descriptor
+              child.unref();
+              finish({ failed: false });
+            }, 2500);
+          } catch {
             closeFd();
             removeLog();
             finish(null);
-          });
-          child.on("exit", (code, signal) => {
-            closeFd();
-            let text = "";
-            try {
-              text = fs.readFileSync(logPath, "utf8").slice(-4000);
-            } catch {}
-            removeLog();
-            const lines = text
-              .split(/\r?\n/)
-              .map((l) => l.trim())
-              .filter(Boolean);
-            const key = [...lines]
-              .reverse()
-              .find((l) =>
-                /error|failed|forbidden|denied|unable|invalid|unknown option/i.test(l),
-              );
-            const tail = lines.slice(-3).join(" | ");
-            const detail = key && !tail.includes(key) ? `${key} | ${tail}` : tail;
-            // After the startup window this only cleans up; finish() is a no-op
-            finish({
-              failed: true,
-              error: `${detail || "No output"} (exit ${code ?? signal})`.slice(0, 400),
-            });
-          });
-          setTimeout(() => {
-            if (done) return;
-            closeFd(); // the child keeps its own copy of the descriptor
-            child.unref();
-            finish({ failed: false });
-          }, 2500);
-        } catch {
-          closeFd();
-          removeLog();
-          finish(null);
-        }
-      });
-    };
+          }
+        });
+      };
 
-    const mpvPaths =
-      platform === "win32"
-        ? ["mpv", "C:\\Program Files\\mpv\\mpv.exe"]
-        : platform === "darwin"
-          ? ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv", "mpv"]
-          : ["/usr/bin/mpv", "/usr/local/bin/mpv", "/snap/bin/mpv", "mpv"];
-    const vlcPaths =
-      platform === "win32"
-        ? [
-            "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
-            "C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe",
-            "vlc",
-          ]
-        : platform === "darwin"
-          ? ["/Applications/VLC.app/Contents/MacOS/VLC", "vlc"]
-          : ["/usr/bin/vlc", "/usr/local/bin/vlc", "/snap/bin/vlc", "vlc"];
+      const mpvPaths =
+        platform === "win32"
+          ? ["mpv", "C:\\Program Files\\mpv\\mpv.exe"]
+          : platform === "darwin"
+            ? ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv", "mpv"]
+            : ["/usr/bin/mpv", "/usr/local/bin/mpv", "/snap/bin/mpv", "mpv"];
+      const vlcPaths =
+        platform === "win32"
+          ? [
+              "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
+              "C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe",
+              "vlc",
+            ]
+          : platform === "darwin"
+            ? ["/Applications/VLC.app/Contents/MacOS/VLC", "vlc"]
+            : ["/usr/bin/vlc", "/usr/local/bin/vlc", "/snap/bin/vlc", "vlc"];
 
-    const mpvArgs = ["--ytdl=no", "--msg-level=all=warn"];
-    if (meta.referer) mpvArgs.push(`--referrer=${meta.referer}`);
-    if (meta.userAgent) mpvArgs.push(`--user-agent=${meta.userAgent}`);
-    if (meta.origin) mpvArgs.push(`--http-header-fields=Origin: ${meta.origin}`);
-    if (safeTitle) mpvArgs.push(`--force-media-title=${safeTitle}`);
-    subUrls.forEach((u) => mpvArgs.push(`--sub-file=${u}`));
-    mpvArgs.push("--", url);
+      const mpvArgs = ["--ytdl=no", "--msg-level=all=warn"];
+      if (meta.referer) mpvArgs.push(`--referrer=${meta.referer}`);
+      if (meta.userAgent) mpvArgs.push(`--user-agent=${meta.userAgent}`);
+      if (meta.origin)
+        mpvArgs.push(`--http-header-fields=Origin: ${meta.origin}`);
+      if (safeTitle) mpvArgs.push(`--force-media-title=${safeTitle}`);
+      subUrls.forEach((u) => mpvArgs.push(`--sub-file=${u}`));
+      mpvArgs.push("--", url);
 
-    // VLC cannot load remote subtitle files via CLI, so subtitles are skipped.
-    const vlcArgs = [];
-    if (meta.referer) vlcArgs.push(`--http-referrer=${meta.referer}`);
-    if (meta.userAgent) vlcArgs.push(`--http-user-agent=${meta.userAgent}`);
-    if (safeTitle) vlcArgs.push(`--meta-title=${safeTitle}`);
-    vlcArgs.push(url);
+      // VLC cannot load remote subtitle files via CLI, so subtitles are skipped.
+      const vlcArgs = [];
+      if (meta.referer) vlcArgs.push(`--http-referrer=${meta.referer}`);
+      if (meta.userAgent) vlcArgs.push(`--http-user-agent=${meta.userAgent}`);
+      if (safeTitle) vlcArgs.push(`--meta-title=${safeTitle}`);
+      vlcArgs.push(url);
 
-    let lastError = null;
-    for (const bin of mpvPaths) {
-      const r = await tryLaunch(bin, mpvArgs);
-      if (!r) continue;
-      if (!r.failed) return { ok: true, player: "mpv" };
-      lastError = r.error;
-      break; // mpv exists but failed; the same stream would fail in VLC too
-    }
-    if (!lastError) {
-      for (const bin of vlcPaths) {
-        const r = await tryLaunch(bin, vlcArgs);
+      let lastError = null;
+      for (const bin of mpvPaths) {
+        const r = await tryLaunch(bin, mpvArgs);
         if (!r) continue;
-        if (!r.failed) return { ok: true, player: "vlc" };
+        if (!r.failed) return { ok: true, player: "mpv" };
         lastError = r.error;
-        break;
+        break; // mpv exists but failed; the same stream would fail in VLC too
       }
-    }
-    if (lastError) {
-      const sent = [
-        meta.referer && "Referer",
-        meta.origin && "Origin",
-        meta.userAgent && "User-Agent",
-      ].filter(Boolean);
+      if (!lastError) {
+        for (const bin of vlcPaths) {
+          const r = await tryLaunch(bin, vlcArgs);
+          if (!r) continue;
+          if (!r.failed) return { ok: true, player: "vlc" };
+          lastError = r.error;
+          break;
+        }
+      }
+      if (lastError) {
+        const sent = [
+          meta.referer && "Referer",
+          meta.origin && "Origin",
+          meta.userAgent && "User-Agent",
+        ].filter(Boolean);
+        return {
+          ok: false,
+          error: `${lastError} [sent: ${sent.join(", ") || "no captured headers"}]`,
+        };
+      }
       return {
         ok: false,
-        error: `${lastError} [sent: ${sent.join(", ") || "no captured headers"}]`,
+        error: "No external player found. Install mpv or VLC and try again.",
       };
-    }
-    return {
-      ok: false,
-      error: "No external player found. Install mpv or VLC and try again.",
-    };
-  });
+    },
+  );
 
   // ── Window controls (custom Windows titlebar) ─────────────────────────────
   ipcMain.handle("window-minimize", () => {
@@ -528,23 +536,28 @@ function register(getMainWindow, { writeSecretMigration }) {
         return { ok: false, error: "Invalid format" };
       }
 
-      let parsed;
-      try {
-        parsed = new URL(url);
-      } catch {
-        return { ok: false, error: "Invalid URL" };
-      }
-
-      // Same check for every trusted source (GitHub, Codeberg, ...)
-      // see TRUSTED_UPDATE_SOURCES above.
-      const trustedSource = findTrustedUpdateSource(parsed);
-      if (!trustedSource) {
+      if (!updateVerify.parseReleaseAssetUrl(url)) {
         return { ok: false, error: "Unauthorized update source" };
       }
-      const ALLOWED_REDIRECT_HOSTS = trustedSource.redirectHosts;
+      const ALLOWED_REDIRECT_HOSTS = updateVerify.RELEASE_REDIRECT_HOSTS;
 
       _updateAbortController = new AbortController();
       const { signal } = _updateAbortController;
+
+      // Resolve the expected hash BEFORE downloading: no hash, no update.
+      let expected;
+      try {
+        expected = await updateVerify.resolveExpectedSha256(
+          url,
+          updateVerifyDeps,
+        );
+      } catch (e) {
+        return {
+          ok: false,
+          error: `Update not verifiable: ${e.message}. Download it manually from the releases page.`,
+        };
+      }
+      if (signal.aborted) return { ok: false, error: "Cancelled" };
 
       const ext =
         format === "exe"
@@ -556,7 +569,14 @@ function register(getMainWindow, { writeSecretMigration }) {
               : format === "dmg"
                 ? ".dmg"
                 : ".AppImage";
-      const destPath = path.join(os.tmpdir(), `streambert-update${ext}`);
+      // Private 0700 directory: on Linux /tmp is shared, and a predictable
+      // path would let another local user swap the file between the hash
+      // check and execution.
+      const workDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), "lunchbox-tv-update-"),
+      );
+      const destPath = path.join(workDir, `lunchbox-tv-update${ext}`);
+      const hash = crypto.createHash("sha256");
 
       await new Promise((resolve, reject) => {
         if (signal.aborted) return reject(new Error("Cancelled"));
@@ -572,18 +592,20 @@ function register(getMainWindow, { writeSecretMigration }) {
           } catch {
             return reject(new Error("Invalid redirect URL"));
           }
-          if (!ALLOWED_REDIRECT_HOSTS.includes(reqParsed.hostname)) {
+          if (
+            reqParsed.protocol !== "https:" ||
+            !ALLOWED_REDIRECT_HOSTS.includes(reqParsed.hostname)
+          ) {
             return reject(
               new Error(`Untrusted redirect host: ${reqParsed.hostname}`),
             );
           }
 
-          const lib = reqUrl.startsWith("https") ? https : http;
-          const req = lib.get(
+          const req = https.get(
             reqUrl,
             {
               headers: {
-                "User-Agent": "Streambert-AutoUpdater",
+                "User-Agent": "LunchBoxTV-AutoUpdater",
                 Accept: "application/octet-stream",
               },
             },
@@ -617,6 +639,7 @@ function register(getMainWindow, { writeSecretMigration }) {
                   return;
                 }
                 downloaded += chunk.length;
+                hash.update(chunk);
                 file.write(chunk);
                 const percent =
                   total > 0 ? Math.round((downloaded / total) * 100) : 0;
@@ -648,6 +671,17 @@ function register(getMainWindow, { writeSecretMigration }) {
 
       if (signal.aborted) return { ok: false, error: "Cancelled" };
 
+      const actual = hash.digest("hex");
+      if (actual !== expected.sha256) {
+        try {
+          fs.rmSync(workDir, { recursive: true, force: true });
+        } catch {}
+        return {
+          ok: false,
+          error: "Downloaded update failed its checksum and was deleted.",
+        };
+      }
+
       // ── Helper: send "Installing…" to renderer ──────────────────────────────
       const sendInstalling = () => {
         const mw = getMainWindow();
@@ -664,16 +698,16 @@ function register(getMainWindow, { writeSecretMigration }) {
         fs.chmodSync(destPath, 0o755);
         const currentAppImage = process.env.APPIMAGE;
         if (currentAppImage) {
-          const scriptPath = path.join(os.tmpdir(), "streambert-update.sh");
+          const scriptPath = path.join(workDir, "lunchbox-tv-update.sh");
           const pid = process.pid;
           const target = currentAppImage;
           const scriptContent =
             [
               "#!/bin/sh",
               `while kill -0 ${pid} 2>/dev/null; do sleep 0.2; done`,
-              `mv -f "${destPath}" "${target}"`,
-              `chmod +x "${target}"`,
-              `"${target}" &`,
+              `mv -f ${shQuote(destPath)} ${shQuote(target)}`,
+              `chmod +x ${shQuote(target)}`,
+              `${shQuote(target)} &`,
             ].join("\n") + "\n";
           fs.writeFileSync(scriptPath, scriptContent, { mode: 0o755 });
           spawn("sh", [scriptPath], {
@@ -782,7 +816,6 @@ function register(getMainWindow, { writeSecretMigration }) {
   // CSP. Fetch them here in the main process and return a base64 data-URI.
 
   const ALLOWED_IMAGE_HOSTS = new Set([
-    "codeberg.org",
     "github.com",
     "user-images.githubusercontent.com",
     "private-user-images.githubusercontent.com",
@@ -804,7 +837,7 @@ function register(getMainWindow, { writeSecretMigration }) {
     https
       .get(
         url,
-        { headers: { "User-Agent": "Streambert-ReleaseNotes" } },
+        { headers: { "User-Agent": "LunchBoxTV-ReleaseNotes" } },
         (res) => {
           if (
             res.statusCode >= 300 &&

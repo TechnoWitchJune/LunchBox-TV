@@ -758,10 +758,7 @@ function getPlayerServer() {
         try {
           script = loadHlsJs();
         } catch (e) {
-          console.error(
-            "[hianime] hls.js not found:",
-            e.message,
-          );
+          console.error("[hianime] hls.js not found:", e.message);
           res.writeHead(500, { "Content-Type": "text/plain" });
           res.end("hls.js missing");
           return;

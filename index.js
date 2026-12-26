@@ -1,4 +1,4 @@
-// -- Streambert main process entry point ---------------------------------------
+// -- LunchBox TV main process entry point -------------------------------------
 // Responsible for: window creation, session setup, ad-blocking, scheduled
 // backup trigger, and app lifecycle. All heavy IPC logic lives in src/ipc/.
 
@@ -13,23 +13,25 @@ const {
 const path = require("path");
 
 // -- RAM / performance flags ---------------------------------------------------
-// Low-RAM mode is ON by default. Disable it with STREAMBERT_LOW_RAM=0.
-if (process.env.STREAMBERT_LOW_RAM === undefined) {
-  process.env.STREAMBERT_LOW_RAM = "1";
+// Low-RAM mode is ON by default. Disable it with LUNCHBOX_LOW_RAM=0.
+// (The upstream STREAMBERT_LOW_RAM name is still honoured.)
+if (process.env.LUNCHBOX_LOW_RAM === undefined) {
+  process.env.LUNCHBOX_LOW_RAM = process.env.STREAMBERT_LOW_RAM ?? "1";
 }
-if (process.env.STREAMBERT_LOW_RAM === "1") {
+const LOW_RAM = process.env.LUNCHBOX_LOW_RAM === "1";
+if (LOW_RAM) {
   app.commandLine.appendSwitch(
     "js-flags",
     "--max-old-space-size=256 --expose-gc",
   );
-  console.log("STREAMBERT_LOW_RAM mode on");
+  console.log("low-RAM mode on");
   // Run the network stack in the browser process → one less utility process
   app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
   // Cap disk cache and limit renderer processes
   app.commandLine.appendSwitch("disk-cache-size", String(80 * 1024 * 1024));
   app.commandLine.appendSwitch("renderer-process-limit", "3");
 } else {
-  console.log("STREAMBERT_LOW_RAM mode off");
+  console.log("low-RAM mode off");
 }
 
 // -- Startup benchmark ---------------------------------------------------------
@@ -286,10 +288,14 @@ const playerWcIds = new Set();
 let sessionsConfigured = false;
 
 // Returns the default Chromium user agent without Electron/app identifiers.
+// Electron inserts "<app.getName()>/<version>", and our name contains a
+// space ("LunchBox TV/0.1.0"), so match the brand with an optional separator.
 function buildCleanUserAgent() {
   return app.userAgentFallback
     .replace(/\s?Electron\/\S+/i, "")
+    .replace(/\s?lunchbox[\s-]?tv\/\S+/i, "")
     .replace(/\s?streambert\/\S+/i, "")
+    .replace(/\s{2,}/g, " ")
     .trim();
 }
 
@@ -513,10 +519,9 @@ function createWindow() {
       backgroundThrottling: true,
       spellcheck: false,
       // Caps the renderer's V8 heap + exposes gc() for manual GC hints after navigation
-      additionalArguments:
-        process.env.STREAMBERT_LOW_RAM === "1"
-          ? ["--js-flags=--max-old-space-size=256 --expose-gc"]
-          : [],
+      additionalArguments: LOW_RAM
+        ? ["--js-flags=--max-old-space-size=256 --expose-gc"]
+        : [],
     },
   });
 
