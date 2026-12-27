@@ -466,14 +466,25 @@ body,
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 
-/* Endless home rows in list view */
-.load-more-row {
-    display: flex;
-    justify-content: center;
-    margin-top: 16px;
+/* Endless home rows in list view: one page of the grid, carousel arrows */
+.paged-grid {
+    position: relative;
+    padding: 0 44px;
 }
-.load-more-sentinel {
-    height: 1px;
+/* Level with the first row of cards (a page can be several rows tall) */
+.paged-grid > .carousel-btn {
+    top: 160px;
+}
+body.compact-mode .paged-grid > .carousel-btn {
+    top: 110px;
+}
+.paged-grid > .carousel-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+    pointer-events: none;
+}
+.carousel-btn--busy {
+    opacity: 0.6;
 }
 
 body.compact-mode .cards-grid {

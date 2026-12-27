@@ -1,8 +1,9 @@
 import { recommendationInputs } from "../utils/recommendations";
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import TrendingCarousel from "../components/TrendingCarousel";
+import PagedGrid from "../components/PagedGrid";
 import { PlayIcon, StarIcon } from "../components/Icons";
 import { imgUrl, tmdbFetch } from "../utils/api";
 import { useRatings, getRatingForItem } from "../utils/useRatings";
@@ -19,26 +20,6 @@ const TOP_RATED = [
   { media_type: "movie", paths: ["/movie/top_rated"] },
   { media_type: "tv", paths: ["/tv/top_rated"] },
 ];
-
-// List view: rows stack vertically, so an endless row in the middle would
-// bury every row below it. Only the bottom row loads on scroll; the others
-// get a button.
-function LoadMoreSentinel({ onVisible }) {
-  const ref = useRef(null);
-  const cb = useRef(onVisible);
-  cb.current = onVisible;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => e.isIntersecting && cb.current(),
-      { root: document.querySelector(".main"), rootMargin: "600px 0px" },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return <div ref={ref} className="load-more-sentinel" aria-hidden="true" />;
-}
 
 export default function HomePage({
   trending,
@@ -188,13 +169,6 @@ export default function HomePage({
     trendingTV: { items: trendingTVItems, feed: trendingShows },
     topRated: { items: topRatedItems, feed: topRated },
   };
-  // The bottom-most row on screen may load on scroll (see LoadMoreSentinel).
-  const lastRowId = [...rowOrder].reverse().find((id) => {
-    if (!rowVisible[id]) return false;
-    if (id === "continue") return inProgress.length > 0;
-    return pagedRows[id]?.items.length > 0;
-  });
-
   return (
     <div className="fade-in">
       {/* ── Offline ── */}
@@ -332,8 +306,12 @@ export default function HomePage({
         return (
           <div key={id} className="section" data-row={id}>
             <div className="section-title">{title}</div>
-            <div className="cards-grid">
-              {items.map((item) => {
+            <PagedGrid
+              items={items}
+              hasMore={feed.hasMore}
+              loading={feed.loading}
+              onLoadMore={feed.loadMore}
+              renderItem={(item) => {
                 const type = item.media_type === "tv" ? "tv" : "movie";
                 const rk = `${type}_${item.id}`;
                 const rd = enrichedRatingsMap[rk] || {};
@@ -350,22 +328,8 @@ export default function HomePage({
                     restricted={rd.restricted}
                   />
                 );
-              })}
-            </div>
-            {feed.hasMore &&
-              (id === lastRowId ? (
-                <LoadMoreSentinel onVisible={feed.loadMore} />
-              ) : (
-                <div className="load-more-row">
-                  <button
-                    className="btn btn-secondary load-more-btn"
-                    onClick={feed.loadMore}
-                    disabled={feed.loading}
-                  >
-                    {feed.loading ? t("home.loadingMore") : t("home.showMore")}
-                  </button>
-                </div>
-              ))}
+              }}
+            />
           </div>
         );
       })}
