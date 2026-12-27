@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { avatarUri, cachedAvatarUri, seedOf } from "../../utils/avatarStyles";
 
 // Avatar images come from the main process as data: URLs; cache them for the
 // session so the picker and sidebar don't re-read files.
@@ -30,39 +31,59 @@ function useAvatarUrl(sha) {
   return url;
 }
 
-// Stable colour per profile id for the initial-letter fallback.
-const HUES = [4, 28, 48, 140, 175, 200, 225, 265, 300, 330];
-function hueFor(id = "") {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return HUES[h % HUES.length];
+// Generated pictures (DiceBear, drawn locally): the profile's style, from the
+// kept seed if the user locked one, else from the current name.
+export function GeneratedAvatar({ styleId, seed, size = 96, className = "" }) {
+  const [uri, setUri] = useState(() => cachedAvatarUri(styleId, seed));
+  useEffect(() => {
+    let live = true;
+    const hit = cachedAvatarUri(styleId, seed);
+    if (hit) setUri(hit);
+    else
+      avatarUri(styleId, seed)
+        .then((u) => live && setUri(u))
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [styleId, seed]);
+  const style = { width: size, height: size };
+  return uri ? (
+    <img
+      className={`profile-avatar profile-avatar-generated ${className}`}
+      src={uri}
+      alt=""
+      style={style}
+      draggable={false}
+    />
+  ) : (
+    <span
+      className={`profile-avatar profile-avatar-generated ${className}`}
+      style={style}
+      aria-hidden="true"
+    />
+  );
 }
 
 export default function Avatar({ profile, size = 96, className = "" }) {
   const url = useAvatarUrl(profile?.avatar);
-  const style = { width: size, height: size, fontSize: size * 0.45 };
   if (url) {
     return (
       <img
         className={`profile-avatar ${className}`}
         src={url}
         alt=""
-        style={style}
+        style={{ width: size, height: size }}
         draggable={false}
       />
     );
   }
-  const initial = (profile?.name || "?").trim().charAt(0).toUpperCase();
   return (
-    <div
-      className={`profile-avatar profile-avatar-initial ${className}`}
-      style={{
-        ...style,
-        background: `hsl(${hueFor(profile?.id)} 55% 38%)`,
-      }}
-      aria-hidden="true"
-    >
-      {initial}
-    </div>
+    <GeneratedAvatar
+      styleId={profile?.avatar_style}
+      seed={seedOf(profile)}
+      size={size}
+      className={className}
+    />
   );
 }

@@ -30,6 +30,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@dicebear/core": "11.2.1",
+    "@dicebear/styles": "11.2.1",
     "hls.js": "1.5.17",
     "i18next": "^25.0.0",
     "react": "^18.2.0",

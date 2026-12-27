@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
+import ReorderButtons, { moveItem } from "../components/ReorderButtons";
 import { useLibrary, libraryStore, playlistCards } from "../store/library";
+import { useDragReorder } from "../utils/useDragReorder";
+import { toast } from "../utils/toast";
 
 /**
- * One playlist: play order, rename, delete. Reordering uses explicit
- * move buttons rather than drag-and-drop so it works with a controller.
+ * One playlist: play order, rename, delete. Reorder mode is the app-wide
+ * idiom (§17.5 WP7): Move up/down for the pad, drag for the mouse.
+ * Removing a title or deleting the list can be undone from the toast.
  */
 export default function PlaylistPage({
   id,
@@ -13,8 +17,6 @@ export default function PlaylistPage({
   onBack,
   progress,
   watched,
-  onMarkWatched,
-  onMarkUnwatched,
 }) {
   const { t } = useTranslation();
   const playlist = useLibrary((s) => s.playlists.find((p) => p.id === id));
@@ -23,7 +25,13 @@ export default function PlaylistPage({
   const cards = useMemo(() => playlistCards(items, meta), [items, meta]);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reorder, setReorder] = useState(false);
+  const keys = useMemo(() => cards.map((c) => c.media_key), [cards]);
+  const commitOrder = useCallback(
+    (next) => libraryStore.getState().reorderPlaylist(id, next),
+    [id],
+  );
+  const dragProps = useDragReorder(keys, commitOrder, reorder);
 
   if (!playlist) {
     return (
@@ -37,13 +45,33 @@ export default function PlaylistPage({
   }
 
   const isWatchlist = playlist.kind === "watchlist";
-  const keys = cards.map((c) => c.media_key);
-  const move = (idx, delta) => {
-    const to = idx + delta;
-    if (to < 0 || to >= keys.length) return;
-    const next = [...keys];
-    [next[idx], next[to]] = [next[to], next[idx]];
-    libraryStore.getState().reorderPlaylist(id, next);
+  // System lists (Watch Later, Liked) can't be renamed or deleted.
+  const isSystem = isWatchlist || playlist.kind === "liked";
+
+  const removeItem = (item) => {
+    const lib = libraryStore.getState();
+    const before = lib.playlistKeys(id);
+    lib.removeFromPlaylist(id, item.media_key);
+    toast(t("actions.removedFromPlaylist"), {
+      label: t("actions.undo"),
+      run: () => libraryStore.getState().restoreToPlaylist(id, item, before),
+    });
+  };
+
+  const deleteList = () => {
+    const name = playlist.name;
+    const snapshot = cards;
+    libraryStore.getState().deletePlaylist(id);
+    onBack();
+    toast(t("playlists.deleted", { name }), {
+      label: t("actions.undo"),
+      run: async () => {
+        const lib = libraryStore.getState();
+        const pl = await lib.createPlaylist(name);
+        if (!pl) return;
+        for (const item of snapshot) await lib.addToPlaylist(pl.id, item);
+      },
+    });
   };
 
   const saveName = async () => {
@@ -78,13 +106,17 @@ export default function PlaylistPage({
           </div>
         ) : (
           <div className="library-title">
-            {isWatchlist ? t("playlists.watchlist") : playlist.name}
+            {isWatchlist
+              ? t("playlists.watchlist")
+              : playlist.kind === "liked"
+                ? t("playlists.liked")
+                : playlist.name}
           </div>
         )}
         <div className="library-sub">
           {t("playlists.itemCount", { count: cards.length })}
         </div>
-        {!isWatchlist && !renaming && (
+        {!isSystem && !renaming && (
           <div className="playlist-actions">
             <button
               type="button"
@@ -96,38 +128,26 @@ export default function PlaylistPage({
             >
               {t("playlists.rename")}
             </button>
-            {confirmDelete ? (
-              <>
-                <span className="playlist-confirm">
-                  {t("playlists.deleteConfirm", { name: playlist.name })}
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    libraryStore.getState().deletePlaylist(id);
-                    onBack();
-                  }}
-                >
-                  {t("playlists.delete")}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setConfirmDelete(false)}
-                >
-                  {t("profiles.cancel")}
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => setConfirmDelete(true)}
-              >
-                {t("playlists.delete")}
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              data-delete-playlist
+              onClick={deleteList}
+            >
+              {t("playlists.delete")}
+            </button>
+          </div>
+        )}
+        {cards.length > 1 && !renaming && (
+          <div className="playlist-actions">
+            <button
+              type="button"
+              className={`btn ${reorder ? "btn-primary" : "btn-secondary"} library-reorder-toggle`}
+              aria-pressed={reorder}
+              onClick={() => setReorder((r) => !r)}
+            >
+              {reorder ? t("library.reorderDone") : t("library.reorder")}
+            </button>
           </div>
         )}
       </div>
@@ -139,50 +159,40 @@ export default function PlaylistPage({
           {cards.map((item, idx) => {
             const pk = `${item.media_type}_${item.id}`;
             return (
-              <div key={item.media_key} className="playlist-entry">
+              <div
+                key={item.media_key}
+                className={`library-tile playlist-entry${reorder ? " library-tile--reorder" : ""}`}
+                {...dragProps(item.media_key, idx)}
+              >
                 <MediaCard
                   item={item}
+                  surface="playlist"
+                  qaExtra={{ playlistId: id }}
                   onClick={() => onSelect(item)}
                   progress={progress?.[pk] || 0}
                   watched={watched}
-                  onMarkWatched={onMarkWatched}
-                  onMarkUnwatched={onMarkUnwatched}
                 />
-                <div className="playlist-entry-controls">
+                {reorder ? (
+                  <ReorderButtons
+                    index={idx}
+                    count={cards.length}
+                    label={item.title || ""}
+                    onMove={(from, to) => commitOrder(moveItem(keys, from, to))}
+                  />
+                ) : (
                   <button
                     type="button"
-                    className="playlist-entry-btn"
-                    onClick={() => move(idx, -1)}
-                    disabled={idx === 0}
-                    aria-label={t("playlists.moveUp")}
-                    title={t("playlists.moveUp")}
-                  >
-                    ◀
-                  </button>
-                  <button
-                    type="button"
-                    className="playlist-entry-btn"
-                    onClick={() =>
-                      libraryStore
-                        .getState()
-                        .removeFromPlaylist(id, item.media_key)
-                    }
-                    aria-label={t("playlists.remove")}
+                    className="library-remove"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeItem(item);
+                    }}
+                    aria-label={`${t("playlists.remove")}: ${item.title || ""}`}
                     title={t("playlists.remove")}
                   >
                     ✕
                   </button>
-                  <button
-                    type="button"
-                    className="playlist-entry-btn"
-                    onClick={() => move(idx, 1)}
-                    disabled={idx === cards.length - 1}
-                    aria-label={t("playlists.moveDown")}
-                    title={t("playlists.moveDown")}
-                  >
-                    ▶
-                  </button>
-                </div>
+                )}
               </div>
             );
           })}

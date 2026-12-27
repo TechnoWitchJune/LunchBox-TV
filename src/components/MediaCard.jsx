@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, memo } from "react";
+import { memo } from "react";
 import { useTranslation } from "react-i18next";
 import { imgUrl, isAnimeContent } from "../utils/api";
 import {
@@ -9,16 +9,19 @@ import {
   RatingShieldIcon,
   RatingLockIcon,
 } from "./Icons";
+import { qaProps } from "./quickActions/triggers";
 
 const MediaCard = memo(function MediaCard({
   item,
   onClick,
   progress,
   watched,
-  onMarkWatched,
-  onMarkUnwatched,
   ageRating,
   restricted,
+  surface = "home",
+  qaExtra,
+  // Replaces the year/type line (e.g. "S1:E2 · 23 min left").
+  caption,
 }) {
   const { t } = useTranslation();
   const title = item.title || item.name;
@@ -41,149 +44,99 @@ const MediaCard = memo(function MediaCard({
 
   const isWatched = !!watched?.[watchedKey];
 
-  // Context menu state
-  const [menu, setMenu] = useState(null); // { x, y }
-  const menuRef = useRef(null);
-
-  // For TV series cards without a specific episode, watched marking is disabled
-  const canMarkWatched = !isTV || (item.season != null && item.episode != null);
-
-  const openMenu = useCallback(
-    (e) => {
-      if (!canMarkWatched) return; // no context menu for whole series
-      e.preventDefault();
-      e.stopPropagation();
-      setMenu({ x: e.clientX, y: e.clientY });
-    },
-    [canMarkWatched],
-  );
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    window.addEventListener("click", close);
-    window.addEventListener("contextmenu", close);
-    return () => {
-      window.removeEventListener("click", close);
-      window.removeEventListener("contextmenu", close);
-    };
-  }, [menu]);
-
-  const handleMarkWatched = (e) => {
-    e.stopPropagation();
-    onMarkWatched?.(watchedKey);
-    setMenu(null);
-  };
-  const handleMarkUnwatched = (e) => {
-    e.stopPropagation();
-    onMarkUnwatched?.(watchedKey);
-    setMenu(null);
-  };
-
   return (
-    <>
-      <div
-        className={`card${isWatched ? " ep-watched" : ""}${isUnreleased ? " card--unreleased" : ""}`}
-        onClick={onClick}
-        onContextMenu={isUnreleased ? undefined : openMenu}
-      >
-        <div className="card-poster">
-          {item.poster_path ? (
-            <img
-              src={imgUrl(item.poster_path, "w342")}
-              alt={title}
-              loading="lazy"
-            />
-          ) : (
-            <div className="no-poster">
-              {isTV ? <TVIcon /> : <FilmIcon />}
-              <span style={{ fontSize: 10, color: "var(--text3)" }}>
-                {t("mediaCard.noImage")}
+    <div
+      className={`card${isWatched ? " ep-watched" : ""}${isUnreleased ? " card--unreleased" : ""}`}
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) onClick?.(e);
+      }}
+      {...qaProps(item, surface, { restricted, ...qaExtra })}
+    >
+      <div className="card-poster">
+        {item.poster_path ? (
+          <img
+            src={imgUrl(item.poster_path, "w342")}
+            alt={title}
+            loading="lazy"
+          />
+        ) : (
+          <div className="no-poster">
+            {isTV ? <TVIcon /> : <FilmIcon />}
+            <span style={{ fontSize: 10, color: "var(--text3)" }}>
+              {t("mediaCard.noImage")}
+            </span>
+          </div>
+        )}
+        {ageRating && (
+          <div
+            className={`card-age-badge${restricted ? " card-age-badge--restricted" : ""}`}
+          >
+            {restricted ? (
+              <RatingLockIcon size={9} />
+            ) : (
+              <RatingShieldIcon size={9} />
+            )}
+            {ageRating}
+          </div>
+        )}
+
+        <div className="card-overlay">
+          {isUnreleased ? (
+            <div className="card-unreleased-overlay">
+              <span className="card-unreleased-label">
+                {t("mediaCard.unreleased")}
               </span>
             </div>
-          )}
-          {ageRating && (
-            <div
-              className={`card-age-badge${restricted ? " card-age-badge--restricted" : ""}`}
-            >
-              {restricted ? (
-                <RatingLockIcon size={9} />
-              ) : (
-                <RatingShieldIcon size={9} />
-              )}
-              {ageRating}
-            </div>
-          )}
-
-          <div className="card-overlay">
-            {isUnreleased ? (
-              <div className="card-unreleased-overlay">
-                <span className="card-unreleased-label">
-                  {t("mediaCard.unreleased")}
-                </span>
-              </div>
-            ) : (
-              <div className="card-play">
-                <PlayIcon />
-              </div>
-            )}
-          </div>
-          {!isUnreleased && progress > 0 && !isWatched && (
-            <div className="card-progress">
-              <div
-                className="card-progress-fill"
-                style={{ width: `${Math.min(progress, 100)}%` }}
-              />
-            </div>
-          )}
-          {!isUnreleased && isWatched && (
-            <div className="card-watched-badge">
-              <WatchedIcon size={26} />
+          ) : (
+            <div className="card-play">
+              <PlayIcon />
             </div>
           )}
         </div>
-        <div className="card-info">
-          <div className="card-title" title={title}>
-            {title}
+        {!isUnreleased && progress > 0 && !isWatched && (
+          <div className="card-progress">
+            <div
+              className="card-progress-fill"
+              style={{ width: `${Math.min(progress, 100)}%` }}
+            />
           </div>
-          <div className="card-year">
-            {isTV && item.season != null && item.episode != null
+        )}
+        {!isUnreleased && isWatched && (
+          <div className="card-watched-badge">
+            <WatchedIcon size={26} />
+          </div>
+        )}
+      </div>
+      <div className="card-info">
+        <div className="card-title" title={title}>
+          {title}
+        </div>
+        <div className="card-year">
+          {caption
+            ? caption
+            : isTV && item.season != null && item.episode != null
               ? `S${item.season}E${item.episode}${item.episodeName ? ` · ${item.episodeName}` : ""}`
               : `${year} · ${isTV ? t("common.series") : t("common.movie")}`}
-          </div>
         </div>
-        <span
-          className={`card-badge${isUnreleased ? " card-badge--unreleased" : ""}${isAnime && !isUnreleased ? " card-badge--anime" : ""}`}
-        >
-          {isUnreleased
-            ? t("mediaCard.badgeSoon")
-            : isAnime
-              ? t("mediaCard.badgeAnime")
-              : isTV
-                ? t("mediaCard.badgeTV")
-                : t("mediaCard.badgeHD")}
-        </span>
       </div>
-
-      {menu && (
-        <div
-          ref={menuRef}
-          className="context-menu"
-          style={{ top: menu.y, left: menu.x }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {isWatched ? (
-            <button className="context-menu-item" onClick={handleMarkUnwatched}>
-              {t("mediaCard.markUnwatched")}
-            </button>
-          ) : (
-            <button className="context-menu-item" onClick={handleMarkWatched}>
-              {t("mediaCard.markWatched")}
-            </button>
-          )}
-        </div>
+      {item.newEpisode && (
+        <span className="card-new-badge">{t("home.newEpisodeBadge")}</span>
       )}
-    </>
+      <span
+        className={`card-badge${isUnreleased ? " card-badge--unreleased" : ""}${isAnime && !isUnreleased ? " card-badge--anime" : ""}`}
+      >
+        {isUnreleased
+          ? t("mediaCard.badgeSoon")
+          : isAnime
+            ? t("mediaCard.badgeAnime")
+            : isTV
+              ? t("mediaCard.badgeTV")
+              : t("mediaCard.badgeHD")}
+      </span>
+    </div>
   );
 });
 export default MediaCard;

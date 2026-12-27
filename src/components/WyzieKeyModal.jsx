@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { secureStorage, STORAGE_KEYS } from "../utils/storage";
 
 export default function WyzieKeyModal({ onDone, onSkip }) {
+  useModalBehavior(onSkip);
   const [manualKey, setManualKey] = useState("");
   const [phase, setPhase] = useState("prompt");
   const [errorMsg, setErrorMsg] = useState("");

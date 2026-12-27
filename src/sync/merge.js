@@ -115,6 +115,7 @@ function mergeWatchState(a, b) {
     completed_at: completion.at,
     play_count: Math.max(num(A.play_count), num(B.play_count)),
     last_played: Math.max(num(A.last_played), num(B.last_played)),
+    dismissed_at: Math.max(num(A.dismissed_at), num(B.dismissed_at)),
     ...derivePosition(positions),
     positions: serializePositions(positions),
   };

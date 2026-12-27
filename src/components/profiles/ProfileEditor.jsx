@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
+import AvatarPicker from "./AvatarPicker";
+import { seedOf } from "../../utils/avatarStyles";
 import PinPad from "./PinPad";
 import { sessionStore, useSession, adultsWithPin } from "../../store/session";
 import { storage, STORAGE_KEYS } from "../../utils/storage";
@@ -35,6 +37,7 @@ export default function ProfileEditor({
   onDone,
   embedded = false,
   firstRun = false, // the very first profile: always an adult, no Cancel
+  stepLabel = null, // "Step 1 of 3" during first run
   children, // extra content under the actions (first-run restore)
 }) {
   const { t } = useTranslation();
@@ -45,6 +48,12 @@ export default function ProfileEditor({
   const [name, setName] = useState(profile?.name ?? "");
   const [isKid, setIsKid] = useState(!!profile?.is_kid);
   const [avatar, setAvatar] = useState(profile?.avatar ?? null);
+  // "Keep this generated picture": the name it was drawn from (or null =
+  // follow the name as it changes).
+  const [avatarSeed, setAvatarSeed] = useState(profile?.avatar_seed ?? null);
+  // Generated style (null = the default, Shape Face).
+  const [avatarStyle, setAvatarStyle] = useState(profile?.avatar_style ?? null);
+  const [pickerFor, setPickerFor] = useState(null); // the button, when open
   const [hasPin, setHasPin] = useState(!!profile?.has_pin);
   const [pendingPin, setPendingPin] = useState(null); // new profiles only
   const [pinStep, setPinStep] = useState(null); // null | {first?: string}
@@ -69,7 +78,13 @@ export default function ProfileEditor({
   const [busy, setBusy] = useState(false);
 
   const session = sessionStore.getState();
-  const preview = { id: profile?.id ?? "new", name: name || "?", avatar };
+  const preview = {
+    id: profile?.id ?? "new",
+    name: name || "?",
+    avatar,
+    avatar_seed: avatarSeed,
+    avatar_style: avatarStyle,
+  };
   const becomingKid = isKid && (isNew || !profile.is_kid);
   const canDelete = !isNew && canDeleteProfile(profile, profiles);
 
@@ -88,7 +103,10 @@ export default function ProfileEditor({
   const chooseAvatar = () =>
     run(async () => {
       const sha = await window.electron.library.importAvatar();
-      if (sha) setAvatar(sha);
+      if (sha) {
+        setAvatar(sha);
+        setAvatarSeed(null); // a chosen picture replaces the kept one
+      }
     });
 
   const applyKidDefaults = async (id) => {
@@ -108,7 +126,13 @@ export default function ProfileEditor({
   const commit = () =>
     run(async () => {
       if (isNew) {
-        const p = await session.createProfile({ name, is_kid: isKid, avatar });
+        const p = await session.createProfile({
+          name,
+          is_kid: isKid,
+          avatar,
+          avatar_seed: avatar ? null : avatarSeed,
+          avatar_style: avatarStyle,
+        });
         if (pendingPin && !isKid) await session.setPin(p.id, pendingPin);
         if (isKid) await applyKidDefaults(p.id);
         onDone({ saved: true, id: p.id });
@@ -118,6 +142,8 @@ export default function ProfileEditor({
           name,
           is_kid: isKid,
           avatar,
+          avatar_seed: avatar ? null : avatarSeed,
+          avatar_style: avatarStyle,
         });
         if (becomingKid) {
           // Kids are guarded by an adult's PIN, not their own.
@@ -268,6 +294,7 @@ export default function ProfileEditor({
 
   return (
     <div className={wrapClass}>
+      {stepLabel && <div className="onboarding-step">{stepLabel}</div>}
       {!embedded && (
         <h1 className="profiles-title">
           {firstRun
@@ -286,20 +313,47 @@ export default function ProfileEditor({
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={chooseAvatar}
+            aria-haspopup="dialog"
+            onClick={(e) => setPickerFor(e.currentTarget)}
             disabled={busy}
           >
-            {t("profiles.chooseImage")}
+            {t("profiles.choosePicture")}
           </button>
-          {avatar && (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setAvatar(null)}
-              disabled={busy}
-            >
-              {t("profiles.removeImage")}
-            </button>
+          {pickerFor && (
+            <AvatarPicker
+              anchorEl={pickerFor}
+              seed={seedOf(preview)}
+              selected={avatar ? "photo" : avatarStyle}
+              onClose={() => setPickerFor(null)}
+              onPickStyle={(id) => {
+                setAvatarStyle(id);
+                setAvatar(null); // a generated style replaces a photo
+                setPickerFor(null);
+              }}
+              onPickPhoto={() => {
+                setPickerFor(null);
+                chooseAvatar();
+              }}
+            />
+          )}
+          {!avatar && (
+            <label className="profile-field-row profile-keep-generated">
+              <input
+                type="checkbox"
+                checked={avatarSeed != null}
+                disabled={busy}
+                // Lock exactly what's shown: with no name yet that's the
+                // placeholder seed ("?").
+                onChange={(e) =>
+                  setAvatarSeed(
+                    e.target.checked
+                      ? seedOf({ name, avatar_seed: null })
+                      : null,
+                  )
+                }
+              />
+              <span>{t("profiles.keepGenerated")}</span>
+            </label>
           )}
         </div>
         <div className="profile-editor-fields">

@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ProfileEditor from "./ProfileEditor";
 import { sessionStore } from "../../store/session";
 import { restoreBackup } from "../../utils/backup";
+import { beginOnboarding } from "../../utils/onboarding";
 
 /**
  * First launch (or after Reset App): the library is empty, so the user makes
@@ -14,6 +15,14 @@ export default function FirstRunSetup() {
   const { t } = useTranslation();
   const fileRef = useRef(null);
   const [status, setStatus] = useState(null);
+  const [total, setTotal] = useState(null);
+  useEffect(() => {
+    let on = true;
+    beginOnboarding().then((n) => on && setTotal(n));
+    return () => {
+      on = false;
+    };
+  }, []);
 
   const onFile = (e) => {
     const file = e.target.files?.[0];
@@ -45,6 +54,7 @@ export default function FirstRunSetup() {
     <ProfileEditor
       profile={null}
       firstRun
+      stepLabel={total ? t("setup.stepOf", { n: 1, total }) : null}
       onDone={(r) => r?.id && sessionStore.getState().finishSetup(r.id)}
     >
       <div className="first-run-restore">

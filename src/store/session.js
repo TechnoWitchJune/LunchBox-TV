@@ -61,6 +61,7 @@ export const sessionStore = createStore((set, get) => ({
   profile: null,
   error: null,
   unlocked: [], // profile ids whose settings are unlocked this session
+  pickerMode: "pick", // what the picker opens on: "pick" | "manage"
   adultVerified: false,
 
   start() {
@@ -123,13 +124,28 @@ export const sessionStore = createStore((set, get) => ({
     });
   },
 
-  /** Back to the picker (sidebar "switch profile"). */
-  async switchProfile() {
+  /** Back to the picker; `{ manage: true }` opens it on Manage profiles. */
+  async switchProfile({ manage = false } = {}) {
     await get().lockSettings();
     unbindProfileSettings();
     libraryStore.getState().hydrate(null);
     const profiles = await api().call("listProfiles");
-    set({ status: "picker", activeProfileId: null, profile: null, profiles });
+    set({
+      status: "picker",
+      activeProfileId: null,
+      profile: null,
+      profiles,
+      pickerMode: manage ? "manage" : "pick",
+    });
+  },
+
+  /** Straight to another profile (profile menu). PIN checks happen before. */
+  async switchTo(profileId) {
+    if (profileId === get().activeProfileId) return;
+    await get().lockSettings();
+    unbindProfileSettings();
+    libraryStore.getState().hydrate(null);
+    await get().activate(profileId);
   },
 
   async refreshProfiles() {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { CloseIcon, ExternalLinkIcon } from "./Icons";
 import { storage } from "../utils/storage";
 
@@ -60,6 +61,7 @@ const SETUP_JS = `
 `;
 
 export default function TrailerModal({ trailerKey, title, onClose }) {
+  useModalBehavior(onClose);
   const webviewRef = useRef(null);
   const [currentSrc, setCurrentSrc] = useState(null);
   const [statusMsg, setStatusMsg] = useState("Loading trailer…");

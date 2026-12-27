@@ -1,41 +1,66 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { tmdbFetch, imgUrl } from "../utils/api";
 import { SearchIcon, CloseIcon } from "./Icons";
-import { storage } from "../utils/storage";
+import { qaProps } from "./quickActions/triggers";
 import { useTranslation, Trans } from "react-i18next";
+import {
+  loadHistory,
+  saveHistory,
+  pushHistory,
+  loadLastQuery,
+  saveLastQuery,
+} from "../utils/searchHistory";
+import { matchRows } from "../utils/homeRows";
+import { rowNames } from "../utils/useHomeRows";
 
-const HISTORY_KEY = "searchHistory";
-const MAX_HISTORY = 12;
-
-function loadHistory() {
-  return storage.get(HISTORY_KEY) || [];
-}
-
-function saveHistory(history) {
-  storage.set(HISTORY_KEY, history);
-}
-
-export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
+export default function SearchModal({
+  apiKey,
+  onSelect,
+  onClose,
+  offline,
+  initialQuery = "",
+  onOpenRow,
+  onMoreResults,
+}) {
+  useModalBehavior(onClose);
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
+  // A typed key seeds the query; otherwise the last query comes back,
+  // selected, so typing replaces it.
+  const [query, setQuery] = useState(() => initialQuery || loadLastQuery());
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState(loadHistory);
   const inputRef = useRef();
 
   useEffect(() => {
-    const tid = setTimeout(() => inputRef.current?.focus(), 50);
+    const tid = setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      if (initialQuery) {
+        // Carry on typing after what was typed into the top-bar launcher.
+        el.setSelectionRange?.(el.value.length, el.value.length);
+      } else {
+        el.select?.();
+      }
+    }, 50);
     return () => clearTimeout(tid);
   }, []);
 
   useEffect(() => {
+    saveLastQuery(query);
     if (!query.trim()) {
       setResults([]);
+      setError(false);
       return;
     }
     let mounted = true;
     const timer = setTimeout(async () => {
       setLoading(true);
+      setError(false);
       try {
         const data = await tmdbFetch(
           `/search/multi?query=${encodeURIComponent(query)}&page=1`,
@@ -48,23 +73,27 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
               .slice(0, 12),
           );
         }
-      } catch {}
+      } catch {
+        // A failure is an error, not "no results".
+        if (mounted) {
+          setResults([]);
+          setError(true);
+        }
+      }
       if (mounted) setLoading(false);
     }, 380);
     return () => {
       mounted = false;
       clearTimeout(timer);
     };
-  }, [query, apiKey]);
+  }, [query, apiKey, attempt]);
+
+  const rowHits = onOpenRow ? matchRows(query, rowNames(t)) : [];
+  const names = rowNames(t);
 
   const addToHistory = useCallback((term) => {
-    const trimmed = term.trim();
-    if (!trimmed) return;
     setHistory((prev) => {
-      const next = [trimmed, ...prev.filter((h) => h !== trimmed)].slice(
-        0,
-        MAX_HISTORY,
-      );
+      const next = pushHistory(prev, term);
       saveHistory(next);
       return next;
     });
@@ -85,16 +114,19 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
   }, []);
 
   const handleSelect = (r) => {
-    const trimmed = query.trim();
-    if (trimmed) {
-      const next = [trimmed, ...history.filter((h) => h !== trimmed)].slice(
-        0,
-        MAX_HISTORY,
-      );
-      saveHistory(next);
-      setHistory(next);
-    }
+    addToHistory(query);
     onSelect(r);
+    onClose();
+  };
+
+  const openRow = (id) => {
+    onOpenRow(id);
+    onClose();
+  };
+
+  const moreResults = () => {
+    addToHistory(query);
+    onMoreResults(query.trim());
     onClose();
   };
 
@@ -105,7 +137,11 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
 
   const handleKey = (e) => {
     if (e.key === "Escape") onClose();
-    if (e.key === "Enter" && query.trim()) addToHistory(query);
+    if (e.key === "Enter" && query.trim()) {
+      // Enter opens the full results (or just remembers the query).
+      if (onMoreResults) moreResults();
+      else addToHistory(query);
+    }
   };
 
   const showHistory = !query && history.length > 0;
@@ -164,18 +200,65 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
             </div>
           )}
 
-          {!loading && query && results.length === 0 && (
-            <div className="search-empty">
-              {t("search.noResults", { query })}
+          {rowHits.length > 0 && (
+            <div className="search-group" data-group="rows">
+              <div className="search-group-title">{t("search.rows")}</div>
+              {rowHits.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="search-result search-row-result"
+                  data-row-result={id}
+                  onClick={() => openRow(id)}
+                >
+                  <span className="search-row-icon" aria-hidden>
+                    ☰
+                  </span>
+                  <div className="search-result-info">
+                    <div className="search-result-title">{names[id]}</div>
+                    <div className="search-result-meta">
+                      {t("search.rowMeta")}
+                    </div>
+                  </div>
+                </button>
+              ))}
             </div>
+          )}
+
+          {!loading && error && !offline && (
+            <div className="search-error" role="alert">
+              <span>{t("search.error")}</span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setAttempt((n) => n + 1)}
+              >
+                {t("home.offline.retry")}
+              </button>
+            </div>
+          )}
+
+          {!loading &&
+            !error &&
+            query.trim() &&
+            results.length === 0 &&
+            rowHits.length === 0 && (
+              <div className="search-empty">
+                {t("search.noResults", { query })}
+              </div>
+            )}
+
+          {!loading && results.length > 0 && rowHits.length > 0 && (
+            <div className="search-group-title">{t("search.titles")}</div>
           )}
 
           {!loading &&
             results.map((r) => (
               <div
-                key={r.id}
+                key={`${r.media_type}_${r.id}`}
                 className="search-result"
                 onClick={() => handleSelect(r)}
+                {...qaProps(r, "search")}
               >
                 <img
                   src={
@@ -201,6 +284,17 @@ export default function SearchModal({ apiKey, onSelect, onClose, offline }) {
                 </span>
               </div>
             ))}
+
+          {!loading && query.trim() && onMoreResults && !offline && (
+            <button
+              type="button"
+              className="search-more"
+              data-more-results
+              onClick={moreResults}
+            >
+              {t("search.moreResults", { query: query.trim() })} ›
+            </button>
+          )}
 
           {showHistory && (
             <div className="search-history">

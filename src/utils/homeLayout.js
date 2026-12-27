@@ -5,7 +5,9 @@ import { storage } from "./storage";
 
 export const HOME_ROWS = [
   { id: "continue", label: "Continue Watching" },
-  { id: "recommended", label: "Recommended for You" },
+  { id: "newEpisodes", label: "New Episodes" },
+  { id: "watchLater", label: "Watch Later" },
+  { id: "recommended", label: "Recommended" },
   { id: "trendingMovies", label: "Trending Movies" },
   { id: "trendingTV", label: "Trending Series" },
   { id: "topRated", label: "Top Rated" },
@@ -22,10 +24,7 @@ export function loadHomeLayout() {
   const knownIds = new Set(HOME_ROWS.map((r) => r.id));
 
   const order = savedOrder
-    ? [
-        ...savedOrder.filter((id) => knownIds.has(id)),
-        ...DEFAULT_ROW_ORDER.filter((id) => !savedOrder.includes(id)),
-      ]
+    ? mergeNewRows(savedOrder.filter((id) => knownIds.has(id)))
     : DEFAULT_ROW_ORDER;
 
   const visible = savedVisible
@@ -33,6 +32,22 @@ export function loadHomeLayout() {
     : DEFAULT_ROW_VISIBLE;
 
   return { order, visible };
+}
+
+/**
+ * Rows added in an update slot in after the row they follow by default
+ * (e.g. Watch Later after Continue Watching), not at the very end.
+ */
+export function mergeNewRows(saved) {
+  const out = [...saved];
+  DEFAULT_ROW_ORDER.forEach((id, i) => {
+    if (out.includes(id)) return;
+    const prev = DEFAULT_ROW_ORDER.slice(0, i)
+      .reverse()
+      .find((p) => out.includes(p));
+    out.splice(prev ? out.indexOf(prev) + 1 : 0, 0, id);
+  });
+  return out;
 }
 
 export function saveHomeLayout(order, visible) {

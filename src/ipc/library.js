@@ -43,7 +43,9 @@ const ALLOWED_OPS = new Set([
   "saveProgress",
   "setCompleted",
   "setCompletedMany",
+  "dismissFromContinue",
   "removeFromHistory",
+  "restoreToHistory",
   "clearWatchData",
   "listPlaylists",
   "createPlaylist",
@@ -219,9 +221,15 @@ function register(getMainWindow) {
     "library:updateProfile",
     guard((id, patch = {}) => {
       // pin_hash is settable only through setPin.
-      const { name, is_kid, avatar } = patch;
+      const { name, is_kid, avatar, avatar_seed, avatar_style } = patch;
       getGuard().beforeUpdate(id, { name, is_kid, avatar });
-      return getRepo().updateProfile(id, { name, is_kid, avatar });
+      return getRepo().updateProfile(id, {
+        name,
+        is_kid,
+        avatar,
+        avatar_seed,
+        avatar_style,
+      });
     }),
   );
 

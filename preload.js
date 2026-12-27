@@ -38,6 +38,18 @@ contextBridge.exposeInMainWorld("electron", {
   fileExists: (path) => ipcRenderer.invoke("file-exists", path),
   scanDirectory: (path) => ipcRenderer.invoke("scan-directory", path),
 
+  // Downloader auto-install (src/ipc/downloaderInstall.js)
+  downloaderInfo: () => ipcRenderer.invoke("downloader:info"),
+  installDownloader: () => ipcRenderer.invoke("downloader:install"),
+  ensureFolder: (folder) =>
+    ipcRenderer.invoke("downloader:ensure-folder", folder),
+  onDownloaderInstallProgress: (cb) => {
+    const h = (_, p) => cb(p);
+    ipcRenderer.on("downloader:install-progress", h);
+    return () =>
+      ipcRenderer.removeListener("downloader:install-progress", h);
+  },
+
   // Misc
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   openExternal: (url) => ipcRenderer.invoke("open-external", url),
@@ -110,6 +122,7 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Quit app
   quitApp: () => ipcRenderer.invoke("quit-app"),
+  systemPower: (action) => ipcRenderer.invoke("system-power", action),
 
   // Signal to main process that the player has stopped
   playerStopped: () => ipcRenderer.send("player-stopped"),

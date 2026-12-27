@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
+import DetailsError from "../components/DetailsError";
+import LikeButton from "../components/LikeButton";
+import ExpandableText from "../components/ExpandableText";
 import { useTranslation, Trans } from "react-i18next";
 import i18n from "../i18n";
 import {
@@ -26,7 +29,6 @@ import {
 import {
   BookmarkIcon,
   BookmarkFillIcon,
-  BackIcon,
   StarIcon,
   PlayIcon,
   TVIcon,
@@ -34,13 +36,13 @@ import {
   TrailerIcon,
   RatingShieldIcon,
   RatingLockIcon,
-  CastIcon,
+  DownloadIcon,
 } from "../components/Icons";
 import DownloadModal from "../components/DownloadModal";
 import TrailerModal from "../components/TrailerModal";
 import BlockedStatsModal from "../components/BlockedStatsModal";
 import { useBlockedStats } from "../utils/useBlockedStats";
-import { storage, STORAGE_KEYS } from "../utils/storage";
+import { storage, STORAGE_KEYS, isElectron } from "../utils/storage";
 import { useAutoplay } from "../utils/useAutoplay";
 import { fetchAniSkipTimings } from "../utils/aniSkip";
 import {
@@ -53,8 +55,11 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
-import { libraryStore } from "../store/library";
-import AddToListButton from "../components/playlists/AddToListButton";
+import { libraryStore, useLibrary } from "../store/library";
+import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
+import PlaylistPicker from "../components/quickActions/PlaylistPicker";
+import { takeIntent } from "../utils/intent";
+import { seriesAction, actionLabel } from "../utils/primaryAction";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { seekToJs } from "../components/player/progress";
 
@@ -105,90 +110,6 @@ const _CIRCLE_75 = _makePartialCircle(75);
 const _CIRCLE_MAP = { 25: _CIRCLE_25, 50: _CIRCLE_50, 75: _CIRCLE_75 };
 function PartialCircleIcon({ pct }) {
   return _CIRCLE_MAP[pct] ?? null;
-}
-
-// Generic context menu (used for both episode and season actions)
-function ContextMenu({
-  x,
-  y,
-  isWatched,
-  hasProgress,
-  watchedLabel,
-  unwatchedLabel,
-  onMarkWatched,
-  onMarkUnwatched,
-  onMarkNotStarted,
-  rewatching,
-  onStartOver,
-  onClose,
-}) {
-  const { t } = useTranslation();
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    const close = () => onCloseRef.current();
-    window.addEventListener("click", close);
-    window.addEventListener("contextmenu", close);
-    return () => {
-      window.removeEventListener("click", close);
-      window.removeEventListener("contextmenu", close);
-    };
-  }, []);
-  return (
-    <div
-      className="context-menu"
-      style={{ top: y, left: x }}
-      onClick={(e) => e.stopPropagation()}
-    >
-      {isWatched ? (
-        <button
-          className="context-menu-item"
-          onClick={(e) => {
-            e.stopPropagation();
-            onMarkUnwatched();
-            onCloseRef.current();
-          }}
-        >
-          ↩ {unwatchedLabel}
-        </button>
-      ) : (
-        <button
-          className="context-menu-item"
-          onClick={(e) => {
-            e.stopPropagation();
-            onMarkWatched();
-            onCloseRef.current();
-          }}
-        >
-          ✓ {watchedLabel}
-        </button>
-      )}
-      {onStartOver && rewatching && (
-        <button
-          className="context-menu-item"
-          onClick={(e) => {
-            e.stopPropagation();
-            onStartOver();
-            onCloseRef.current();
-          }}
-        >
-          ⟲ {t("tv.contextMenu.startOver")}
-        </button>
-      )}
-      {onMarkNotStarted && !isWatched && hasProgress && (
-        <button
-          className="context-menu-item"
-          onClick={(e) => {
-            e.stopPropagation();
-            onMarkNotStarted();
-            onCloseRef.current();
-          }}
-        >
-          ⊘ {t("tv.contextMenu.markNotStarted")}
-        </button>
-      )}
-    </div>
-  );
 }
 
 // Expandable episode description
@@ -408,7 +329,6 @@ export default function TVPage({
   onHistory,
   progress,
   saveProgress,
-  onBack,
   onSettings,
   onDownloadStarted,
   watched,
@@ -420,6 +340,8 @@ export default function TVPage({
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(null);
+  const [detailsError, setDetailsError] = useState(false);
+  const [detailsAttempt, setDetailsAttempt] = useState(0);
   const [seasonData, setSeasonData] = useState(null);
   const [failedSeasons, setFailedSeasons] = useState(() => new Set()); // season numbers which give 404 on TMDB
   const [selectedSeason, setSelectedSeason] = useState(() =>
@@ -496,7 +418,13 @@ export default function TVPage({
   const [downloaderFolder, setDownloaderFolder] = useState(
     () => storage.get("downloaderFolder") || "",
   );
-  const [epMenu, setEpMenu] = useState(null); // { x, y, pk }
+  const [epMenu, setEpMenu] = useState(null); // { x, y, pk, el? }
+  const [moreMenu, setMoreMenu] = useState(null); // { x, y, el }
+  // "Play this episode" waiting for its season to load (intents and the
+  // primary button): { season, episode, download? } — season null = decide
+  // with seriesAction once details are in.
+  const [pendingPlay, setPendingPlay] = useState(null);
+  const [pendingDownload, setPendingDownload] = useState(false);
 
   // Blocked request stats, reset key includes season+episode so counter resets on each ep
   const blockedResetKey = `${item.id}_s${selectedSeason}_e${selectedEp?.episode_number ?? 0}`;
@@ -546,6 +474,7 @@ export default function TVPage({
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    setDetailsError(false);
     tmdbFetch(`/tv/${item.id}`, apiKey)
       .then((d) => {
         if (!mounted) return;
@@ -572,7 +501,9 @@ export default function TVPage({
         }
       })
       .catch(() => {
-        if (mounted) setDetails(item);
+        if (!mounted) return;
+        setDetails(item);
+        setDetailsError(true);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -580,7 +511,7 @@ export default function TVPage({
     return () => {
       mounted = false;
     };
-  }, [item.id, apiKey]);
+  }, [item.id, apiKey, detailsAttempt]);
 
   // ── Fetch episode group mapping if this show has one ─────────────────────
   useEffect(() => {
@@ -1040,8 +971,10 @@ export default function TVPage({
 
   const markSeasonWatched = useCallback(
     (seasonNum) =>
-      libraryStore.getState().markManyWatched(airedKeysOfSeason(seasonNum)),
-    [airedKeysOfSeason],
+      libraryStore
+        .getState()
+        .markManyWatched(airedKeysOfSeason(seasonNum), item),
+    [airedKeysOfSeason, item],
   );
 
   const markSeasonUnwatched = useCallback(
@@ -1072,8 +1005,8 @@ export default function TVPage({
   const isShowWatched =
     showAiredKeys.length > 0 && showAiredKeys.every((k) => watched?.[k]);
   const markShowWatched = useCallback(
-    () => libraryStore.getState().markManyWatched(showAiredKeys),
-    [showAiredKeys],
+    () => libraryStore.getState().markManyWatched(showAiredKeys, item),
+    [showAiredKeys, item],
   );
   const markShowUnwatched = useCallback(
     () =>
@@ -1286,6 +1219,89 @@ export default function TVPage({
     [d, selectedSeason, onHistory, resetStream],
   );
 
+  // ── Smart primary action (§17.5 WP2) ─────────────────────────────────
+  const watchRows = useLibrary((st) => st.watch);
+  const primary = useMemo(
+    () => seriesAction(watchRows, item.id, details?.seasons ? details : null),
+    [watchRows, item.id, details],
+  );
+  const showUnreleased = isUnreleased(d.first_air_date);
+
+  // Intents: Play / Resume / Download from quick actions, Continue
+  // Watching or the hero. Taken once per navigation.
+  useEffect(() => {
+    const intent = takeIntent(item);
+    if (intent?.action === "play" || intent?.action === "download") {
+      setPendingPlay({
+        season: intent.season ?? null,
+        episode: intent.episode ?? null,
+        download: intent.action === "download",
+      });
+    }
+  }, [item]);
+
+  useEffect(() => {
+    if (!pendingPlay || loading) return;
+    let { season, episode } = pendingPlay;
+    if (season == null || episode == null) {
+      const a = seriesAction(
+        libraryStore.getState().watch,
+        item.id,
+        details?.seasons ? details : null,
+      );
+      season = a.season;
+      episode = a.episode;
+      if (season == null) {
+        // No details to go on: the first episode of the season shown.
+        season = selectedSeason;
+        episode = currentSeasonEpisodes[0]?.episode_number ?? null;
+        if (episode == null) return; // wait for the season to load
+      }
+      setPendingPlay({ ...pendingPlay, season, episode });
+      return;
+    }
+    if (selectedSeason !== season) {
+      setSelectedSeason(season);
+      return;
+    }
+    if (!currentSeasonEpisodes.length) return; // season still loading
+    const ep = currentSeasonEpisodes.find((e) => e.episode_number === episode);
+    setPendingPlay(null);
+    if (!ep || restricted || isUnreleased(ep.air_date)) return;
+    playEpisode(ep);
+    if (pendingPlay.download) setPendingDownload(true);
+  }, [
+    pendingPlay,
+    loading,
+    details,
+    item.id,
+    selectedSeason,
+    currentSeasonEpisodes,
+    playEpisode,
+    restricted,
+  ]);
+
+  // Download asked for before the stream was captured.
+  useEffect(() => {
+    if (pendingDownload && m3u8Url) {
+      setPendingDownload(false);
+      setShowDownload(true);
+    }
+  }, [pendingDownload, m3u8Url]);
+
+  const startPrimary = (extra = {}) =>
+    setPendingPlay({
+      season: primary.season,
+      episode: primary.episode,
+      ...extra,
+    });
+
+  const startDownload = () => {
+    if (playing && m3u8Url) setShowDownload(true);
+    else if (playing) setPendingDownload(true);
+    else startPrimary({ download: true });
+  };
+
   const nextEp = useMemo(() => {
     if (!selectedEp || !currentSeasonEpisodes) return null;
     const idx = currentSeasonEpisodes.findIndex(
@@ -1342,6 +1358,9 @@ export default function TVPage({
 
   return (
     <div className="fade-in">
+      {detailsError && !loading && (
+        <DetailsError onRetry={() => setDetailsAttempt((n) => n + 1)} />
+      )}
       {loading && (
         <div className="loader">
           <div className="spinner" />
@@ -1424,8 +1443,42 @@ export default function TVPage({
                     )}
                   </div>
                 )}
-                <p className="detail-overview">{displayOverview}</p>
+                <ExpandableText
+                  className="detail-overview"
+                  text={displayOverview}
+                />
                 <div className="detail-actions">
+                  {showUnreleased ? (
+                    <button className="btn btn-primary btn-restricted" disabled>
+                      {t("movie.unreleased")}
+                    </button>
+                  ) : restricted ? (
+                    <button
+                      className="btn btn-primary btn-restricted"
+                      disabled
+                      title={t("tv.ageRestrictedRatingSetting")}
+                    >
+                      {t("movie.restricted")}
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-primary"
+                      data-primary-action
+                      disabled={!!pendingPlay}
+                      onClick={() => startPrimary()}
+                    >
+                      <PlayIcon /> {actionLabel(primary, t)}
+                    </button>
+                  )}
+                  <LikeButton item={item} mediaType="tv" />
+                  <button
+                    className="btn btn-secondary"
+                    onClick={onSave}
+                    aria-pressed={isSaved}
+                  >
+                    {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
+                    {t("actions.watchLater")}
+                  </button>
                   {trailerKey &&
                     (restricted ? (
                       <button
@@ -1443,44 +1496,45 @@ export default function TVPage({
                         <TrailerIcon /> {t("tv.trailer")}
                       </button>
                     ))}
-                  <button
-                    className="btn btn-secondary"
-                    onClick={() => setShowCast(true)}
-                  >
-                    <CastIcon /> {t("tv.cast")}
-                  </button>
-                  <button className="btn btn-secondary" onClick={onSave}>
-                    {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
-                    {isSaved ? t("tv.saved") : t("common.save")}
-                  </button>
-                  <AddToListButton item={{ ...d, media_type: "tv" }} />
-                  {showAiredKeys.length > 0 &&
-                    (isShowWatched ? (
+                  {isElectron &&
+                    !restricted &&
+                    !showUnreleased &&
+                    (currentEpDownload ? (
                       <button
-                        className="btn btn-ghost watched-btn"
-                        onClick={markShowUnwatched}
-                        title={t("tv.showWatchedHint")}
+                        className="btn btn-secondary"
+                        onClick={() => onGoToDownloads?.(currentEpDownload.id)}
                       >
-                        <WatchedIcon size={16} /> {t("tv.showWatched")}
+                        <DownloadIcon /> {t("actions.inDownloads")}
                       </button>
                     ) : (
                       <button
-                        className="btn btn-ghost"
-                        onClick={markShowWatched}
-                        title={t("tv.markShowWatchedHint")}
+                        className="btn btn-secondary"
+                        onClick={startDownload}
+                        disabled={pendingDownload || !!pendingPlay}
                       >
-                        {t("tv.markShowWatched")}
+                        <DownloadIcon /> {t("actions.download")}
                       </button>
                     ))}
-                  <button className="btn btn-ghost" onClick={onBack}>
-                    <BackIcon /> {t("tv.back")}
+                  <button
+                    className="btn btn-ghost"
+                    aria-haspopup="menu"
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setMoreMenu({
+                        x: r.left,
+                        y: r.bottom + 4,
+                        el: e.currentTarget,
+                      });
+                    }}
+                  >
+                    {t("actions.more")} ▾
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {playing && selectedEp && (
+          {playing && selectedEp && !restricted && (
             <div className="section">
               <div
                 style={{
@@ -1516,6 +1570,12 @@ export default function TVPage({
                     ✓ {t("tv.player.markWatched")}
                   </button>
                 )}
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => setPlaying(false)}
+                >
+                  ✕ {t("actions.closePlayer")}
+                </button>
               </div>
               <Player
                 stream={stream}
@@ -1844,29 +1904,6 @@ export default function TVPage({
                     </div>
                   ) : null;
                 })()}
-              {currentProgressKey && (
-                <div className="progress-mark-row">
-                  <span
-                    style={{
-                      fontSize: 12,
-                      color: "var(--text3)",
-                      marginRight: 4,
-                    }}
-                  >
-                    {t("tv.player.markProgress")}
-                  </span>
-                  {[25, 50, 75, 100].map((p) => (
-                    <button
-                      key={p}
-                      className="btn btn-ghost"
-                      style={{ padding: "5px 14px", fontSize: 12 }}
-                      onClick={() => saveProgress(currentProgressKey, p)}
-                    >
-                      {p}%
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
           )}
 
@@ -1888,6 +1925,7 @@ export default function TVPage({
                           x: e.clientX,
                           y: e.clientY,
                           seasonNum: s.season_number,
+                          el: e.currentTarget,
                         });
                       }}
                       title={t("tv.episodes.seasonRightClick")}
@@ -1978,44 +2016,129 @@ export default function TVPage({
       )}
 
       {epMenu && (
-        <ContextMenu
-          x={epMenu.x}
-          y={epMenu.y}
-          isWatched={!!watched?.[epMenu.pk]}
-          hasProgress={(progress?.[epMenu.pk] ?? 0) > 0}
-          watchedLabel={t("tv.contextMenu.markWatched")}
-          unwatchedLabel={t("tv.contextMenu.markUnwatched")}
-          onMarkWatched={() => onMarkWatched?.(epMenu.pk)}
-          onMarkUnwatched={() => onMarkUnwatched?.(epMenu.pk)}
-          onMarkNotStarted={() => {
-            onMarkUnwatched?.(epMenu.pk);
-            saveProgress?.(epMenu.pk, 0);
-            storage.set("dlTime_" + epMenu.pk, null);
-          }}
-          // Watched and being rewatched: back to the top, still watched.
-          rewatching={
-            !!watched?.[epMenu.pk] &&
-            (progress?.[epMenu.pk] ?? 0) > 0 &&
-            (progress?.[epMenu.pk] ?? 0) < 100
-          }
-          onStartOver={() => {
-            saveProgress?.(epMenu.pk, 0, { seconds: 0 });
-            storage.set("dlTime_" + epMenu.pk, null);
-          }}
+        <QuickActionsMenu
+          anchor={epMenu}
+          title={t("tv.player.seasonEpisodeShort", {
+            season: epMenu.season,
+            episode: epMenu.episode,
+          })}
+          returnFocus={epMenu.el}
           onClose={() => setEpMenu(null)}
+          groups={(() => {
+            const pk = epMenu.pk;
+            const w = !!watched?.[pk];
+            const pct = progress?.[pk] ?? 0;
+            return [
+              [
+                w
+                  ? {
+                      id: "markUnwatched",
+                      label: t("tv.contextMenu.markUnwatched"),
+                    }
+                  : {
+                      id: "markWatched",
+                      label: t("tv.contextMenu.markWatched"),
+                    },
+                ...(w && pct > 0 && pct < 100
+                  ? [{ id: "startOver", label: t("actions.startOver") }]
+                  : []),
+                ...(w || pct > 0
+                  ? [{ id: "clearProgress", label: t("actions.clearProgress") }]
+                  : []),
+              ],
+            ];
+          })()}
+          onSelect={(id) => {
+            const pk = epMenu.pk;
+            setEpMenu(null);
+            if (id === "markWatched") onMarkWatched?.(pk);
+            else if (id === "markUnwatched") onMarkUnwatched?.(pk);
+            else if (id === "startOver") {
+              // Watched and being rewatched: back to the top, still watched.
+              saveProgress?.(pk, 0, { seconds: 0 });
+              storage.set("dlTime_" + pk, null);
+            } else if (id === "clearProgress") {
+              onMarkUnwatched?.(pk);
+              saveProgress?.(pk, 0);
+              storage.set("dlTime_" + pk, null);
+            }
+          }}
         />
       )}
 
       {seasonMenu && (
-        <ContextMenu
-          x={seasonMenu.x}
-          y={seasonMenu.y}
-          isWatched={isSeasonWatched(seasonMenu.seasonNum)}
-          watchedLabel={t("tv.contextMenu.markSeasonWatched")}
-          unwatchedLabel={t("tv.contextMenu.markSeasonUnwatched")}
-          onMarkWatched={() => markSeasonWatched(seasonMenu.seasonNum)}
-          onMarkUnwatched={() => markSeasonUnwatched(seasonMenu.seasonNum)}
+        <QuickActionsMenu
+          anchor={seasonMenu}
+          title={t("tv.seasonLabel", { number: seasonMenu.seasonNum })}
+          returnFocus={seasonMenu.el}
           onClose={() => setSeasonMenu(null)}
+          groups={[
+            [
+              isSeasonWatched(seasonMenu.seasonNum)
+                ? {
+                    id: "unwatched",
+                    label: t("tv.contextMenu.markSeasonUnwatched"),
+                  }
+                : {
+                    id: "watched",
+                    label: t("tv.contextMenu.markSeasonWatched"),
+                  },
+            ],
+          ]}
+          onSelect={(id) => {
+            const n = seasonMenu.seasonNum;
+            setSeasonMenu(null);
+            if (id === "watched") markSeasonWatched(n);
+            else markSeasonUnwatched(n);
+          }}
+        />
+      )}
+
+      {moreMenu && (
+        <QuickActionsMenu
+          anchor={moreMenu}
+          title={title}
+          returnFocus={moreMenu.el}
+          onClose={() => setMoreMenu(null)}
+          groups={[
+            [{ id: "cast", label: t("actions.cast") }],
+            [
+              {
+                id: "addToPlaylist",
+                label: t("actions.addToPlaylist"),
+                submenu: () => (
+                  <PlaylistPicker item={{ ...d, media_type: "tv" }} />
+                ),
+              },
+            ],
+            [
+              ...(showAiredKeys.length
+                ? [
+                    isShowWatched
+                      ? {
+                          id: "showUnwatched",
+                          label: t("actions.markUnwatched"),
+                        }
+                      : { id: "showWatched", label: t("actions.markWatched") },
+                  ]
+                : []),
+              ...(primary.kind === "resume" && !restricted
+                ? [{ id: "startOver", label: t("actions.startOver") }]
+                : []),
+            ],
+          ].filter((g) => g.length)}
+          onSelect={(id) => {
+            setMoreMenu(null);
+            if (id === "cast") setShowCast(true);
+            else if (id === "showWatched") markShowWatched();
+            else if (id === "showUnwatched") markShowUnwatched();
+            else if (id === "startOver") {
+              const pk = `tv_${item.id}_s${primary.season}e${primary.episode}`;
+              saveProgress?.(pk, 0, { seconds: 0 });
+              storage.set("dlTime_" + pk, null);
+              startPrimary();
+            }
+          }}
         />
       )}
 
@@ -2084,7 +2207,14 @@ const EpisodeCard = memo(function EpisodeCard({
         e.preventDefault();
         e.stopPropagation();
         if (!restricted && !epUnreleased)
-          onContextMenu({ x: e.clientX, y: e.clientY, pk });
+          onContextMenu({
+            x: e.clientX,
+            y: e.clientY,
+            pk,
+            season: selectedSeason,
+            episode: ep.episode_number,
+            el: e.currentTarget,
+          });
       }}
       style={epUnreleased ? { cursor: "default" } : undefined}
     >

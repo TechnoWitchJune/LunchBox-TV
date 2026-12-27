@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { useTranslation, Trans } from "react-i18next";
+import { looksLikeToken } from "../utils/tokenFormat";
 import { AppLogo, PlayIcon } from "./Icons";
 import brand from "../brand.json";
 
@@ -42,34 +44,27 @@ async function validateToken(token) {
   }
 }
 
-function errorMessage(reason, status) {
-  switch (reason) {
-    case "invalid_token":
-      return {
-        title: "Invalid token",
-        body: "TMDB rejected the token (401 Unauthorized). Make sure you copied the long JWT Read Access Token, not the shorter API Key.",
-      };
-    case "forbidden":
-      return {
-        title: "Access denied",
-        body: "TMDB returned 403 Forbidden. Your account may be suspended or the token may have been revoked.",
-      };
-    case "timeout":
-      return {
-        title: "Request timed out",
-        body: "TMDB took too long to respond. Check your internet connection and try again.",
-      };
-    case "unreachable":
-      return {
-        title: "Cannot reach TMDB",
-        body: "No connection to api.themoviedb.org. Check your internet connection.",
-      };
-    default:
-      return {
-        title: "Something went wrong",
-        body: `TMDB returned an unexpected error${status ? ` (HTTP ${status})` : ""}. Try again in a moment.`,
-      };
-  }
+const ERROR_KEYS = {
+  invalid_token: "invalidToken",
+  forbidden: "forbidden",
+  timeout: "timeout",
+  unreachable: "unreachable",
+  not_jwt: "notJwt",
+};
+
+function errorMessage(t, reason, status) {
+  const k = ERROR_KEYS[reason];
+  if (k)
+    return {
+      title: t(`setup.errors.${k}.title`),
+      body: t(`setup.errors.${k}.body`),
+    };
+  return {
+    title: t("setup.errors.unexpected.title"),
+    body: status
+      ? t("setup.errors.unexpected.bodyWithStatus", { status })
+      : t("setup.errors.unexpected.body"),
+  };
 }
 
 function ExternalLink({ href, className, children }) {
@@ -87,7 +82,9 @@ function ExternalLink({ href, className, children }) {
   );
 }
 
-export default function SetupScreen({ onSave, onSkip }) {
+/** @param step optional { n, total } during first run (§17.5 WP8). */
+export default function SetupScreen({ onSave, onSkip, step = null }) {
+  const { t } = useTranslation();
   const [key, setKey] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState(null); // { title, body }
@@ -105,6 +102,10 @@ export default function SetupScreen({ onSave, onSkip }) {
   const handleSubmit = async () => {
     const token = key.trim();
     if (!token) return;
+    if (!looksLikeToken(token)) {
+      setError(errorMessage(t, "not_jwt"));
+      return;
+    }
     setChecking(true);
     setError(null);
     const result = await validateToken(token);
@@ -112,7 +113,7 @@ export default function SetupScreen({ onSave, onSkip }) {
     if (result.ok) {
       onSave(token);
     } else {
-      setError(errorMessage(result.reason, result.status));
+      setError(errorMessage(t, result.reason, result.status));
     }
   };
 
@@ -122,31 +123,40 @@ export default function SetupScreen({ onSave, onSkip }) {
         <div className="apikey-logo">
           <AppLogo />
         </div>
-        <div className="apikey-title">{brand.wordmark}</div>
+        {step && (
+          <div className="onboarding-step">
+            {t("setup.stepOf", { n: step.n, total: step.total })}
+          </div>
+        )}
+        <div className="apikey-title">
+          {step ? t("setup.title") : brand.wordmark}
+        </div>
         <p className="apikey-sub">
-          Enter your <strong>free</strong> TMDB{" "}
-          <strong>Read Access Token</strong> to get started.
-          <br />
-          Go to{" "}
-          <ExternalLink
-            className="apikey-link"
-            href="https://www.themoviedb.org/settings/api"
-          >
-            themoviedb.org → Settings → API
-          </ExternalLink>{" "}
-          and copy the <em>API Read Access Token</em> (the long JWT, not the
-          shorter API Key below).
-          <br />
-          <ExternalLink
-            className="apikey-link"
-            href={`${brand.repoUrl}/blob/main/tmdb-tutorial.md`}
-          >
-            Step-by-step guide on how to get that Token
-          </ExternalLink>
+          <Trans
+            i18nKey="setup.intro"
+            components={{
+              strong: <strong />,
+              em: <em />,
+              br: <br />,
+              settingsLink: (
+                <ExternalLink
+                  className="apikey-link"
+                  href="https://www.themoviedb.org/settings/api"
+                />
+              ),
+              guideLink: (
+                <ExternalLink
+                  className="apikey-link"
+                  href={`${brand.repoUrl}/blob/main/tmdb-tutorial.md`}
+                />
+              ),
+            }}
+          />
         </p>
         <input
           className={`apikey-input${error ? " apikey-input-error" : ""}`}
-          placeholder="Paste your TMDB Read Access Token (eyJ...)..."
+          placeholder={t("setup.tokenPlaceholder")}
+          aria-label={t("setup.title")}
           value={key}
           onChange={(e) => {
             setKey(e.target.value);
@@ -182,11 +192,11 @@ export default function SetupScreen({ onSave, onSkip }) {
         >
           {checking ? (
             <>
-              <span className="apikey-spinner" /> Checking…
+              <span className="apikey-spinner" /> {t("setup.checking")}
             </>
           ) : (
             <>
-              <PlayIcon /> Let's go
+              <PlayIcon /> {t("setup.letsGo")}
             </>
           )}
         </button>
@@ -209,8 +219,11 @@ export default function SetupScreen({ onSave, onSkip }) {
             onMouseEnter={(e) => (e.currentTarget.style.color = "var(--text2)")}
             onMouseLeave={(e) => (e.currentTarget.style.color = "var(--text3)")}
           >
-            Skip for now
+            {t("setup.skip")}
           </button>
+        )}
+        {onSkip && step && (
+          <div className="onboarding-skip-hint">{t("setup.skipHint")}</div>
         )}
       </div>
     </div>

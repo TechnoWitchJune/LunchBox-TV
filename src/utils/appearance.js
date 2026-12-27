@@ -53,9 +53,86 @@ export const ACCENT_PRESETS = [
   },
 ];
 
-export function applyAccentColor(presetId) {
-  const preset =
-    ACCENT_PRESETS.find((p) => p.id === presetId) ?? ACCENT_PRESETS[0];
+// ── Custom accent (any colour) ────────────────────────────────────────────────
+// The accent setting holds a preset id ("red") or a hex colour ("#3fa9f5").
+
+/** "#abc" / "abc" / "#AABBCC" → "#aabbcc", or null if it isn't a colour. */
+export function normalizeHex(input) {
+  let h = String(input || "")
+    .trim()
+    .replace(/^#/, "")
+    .toLowerCase();
+  if (/^[0-9a-f]{3}$/.test(h)) h = h.replace(/./g, (c) => c + c);
+  return /^[0-9a-f]{6}$/.test(h) ? `#${h}` : null;
+}
+
+export function hexToRgb(hex) {
+  const h = normalizeHex(hex);
+  if (!h) return null;
+  const n = parseInt(h.slice(1), 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+const toHex = (r, g, b) =>
+  "#" +
+  [r, g, b]
+    .map((v) =>
+      Math.round(Math.max(0, Math.min(255, v)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("");
+
+/** HSL (h 0-360, s/l 0-1) → "#rrggbb". */
+export function hslToHex(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) =>
+    l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return toHex(f(0) * 255, f(8) * 255, f(4) * 255);
+}
+
+/** The picker's colour grid: rows of lightness × columns of hue, then greys. */
+export function colorGrid({
+  hues = 12,
+  rows = [0.3, 0.42, 0.5, 0.62, 0.74],
+} = {}) {
+  const grid = rows.map((l) =>
+    Array.from({ length: hues }, (_, i) => hslToHex((360 / hues) * i, 0.85, l)),
+  );
+  grid.push(
+    Array.from({ length: hues }, (_, i) => {
+      const v = Math.round((255 * i) / (hues - 1));
+      return toHex(v, v, v);
+    }),
+  );
+  return grid;
+}
+
+/** A full accent (main, hover, dim, glow) from one colour. */
+export function accentFromHex(hex) {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+  const { r, g, b } = rgb;
+  const lift = (v) => v + (255 - v) * 0.15;
+  return {
+    id: "custom",
+    color: normalizeHex(hex),
+    color2: toHex(lift(r), lift(g), lift(b)),
+    dim: `rgba(${r},${g},${b},0.15)`,
+    glow: `0 0 30px rgba(${r},${g},${b},0.3)`,
+  };
+}
+
+/** Preset id or hex → the accent's colours (falls back to the first preset). */
+export function resolveAccent(value) {
+  if (normalizeHex(value) && String(value).trim().startsWith("#"))
+    return accentFromHex(value);
+  return ACCENT_PRESETS.find((p) => p.id === value) ?? ACCENT_PRESETS[0];
+}
+
+export function applyAccentColor(value) {
+  const preset = resolveAccent(value);
   const root = document.documentElement;
   root.style.setProperty("--red", preset.color);
   root.style.setProperty("--red2", preset.color2);

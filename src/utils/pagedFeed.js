@@ -28,12 +28,35 @@ export function interleave(arrays) {
   return out;
 }
 
+/**
+ * Score-ordered merge for weighted sources (recommendations): each item
+ * scores its source's `weight`, less the further down that list it sits,
+ * summed over every source that suggests it. Ties keep first-seen order.
+ */
+export function weightedMerge(arrays, sources) {
+  const score = new Map();
+  const first = new Map();
+  arrays.forEach((arr, i) => {
+    const w = sources[i]?.weight ?? 1;
+    arr.forEach((item, rank) => {
+      const k = itemKey(item);
+      score.set(k, (score.get(k) || 0) + w / (1 + rank * 0.15));
+      if (!first.has(k)) first.set(k, item);
+    });
+  });
+  return [...first.keys()]
+    .sort((a, b) => score.get(b) - score.get(a))
+    .map((k) => first.get(k));
+}
+
 export class PagedFeed {
   /**
    * @param sources   [{ media_type: "movie"|"tv", paths: [string, ...] }]
    * @param fetchJson (path) => Promise<{ results, total_pages }>
    * @param exclude   Set<"type_id"> never shown (e.g. already watched)
    * @param initial   page 1 of sources[0], already fetched elsewhere
+   * @param merge     (arrays, sources) => items; default round-robin
+   * @param filter    (item) => boolean; items failing it are dropped
    */
   constructor({
     sources,
@@ -42,7 +65,11 @@ export class PagedFeed {
     pageSize = 20,
     initial = null,
     now = () => Date.now(),
+    merge = null,
+    filter = null,
   }) {
+    this.merge = merge;
+    this.filter = filter;
     this.sources = sources;
     this.fetchJson = fetchJson;
     this.exclude = exclude;
@@ -57,7 +84,7 @@ export class PagedFeed {
     this._pending = null;
     if (initial?.length && sources.length) {
       this.cursors[0].page = 1;
-      this._accept([this._tag(initial, sources[0])]);
+      this._accept([this._tag(initial, sources[0])], [sources[0]]);
     }
   }
 
@@ -117,10 +144,14 @@ export class PagedFeed {
     }));
   }
 
-  _accept(arrays) {
-    for (const item of interleave(arrays)) {
+  _accept(arrays, sources) {
+    const merged = this.merge
+      ? this.merge(arrays, sources)
+      : interleave(arrays);
+    for (const item of merged) {
       const k = itemKey(item);
       if (this.seen.has(k) || this.exclude.has(k)) continue;
+      if (this.filter && !this.filter(item)) continue;
       this.seen.add(k);
       this.buffer.push(item);
     }
@@ -159,7 +190,10 @@ export class PagedFeed {
         }
       }),
     );
-    this._accept(arrays);
+    this._accept(
+      arrays,
+      live.map((i) => this.sources[i]),
+    );
     return ok > 0 || live.length === 0;
   }
 }

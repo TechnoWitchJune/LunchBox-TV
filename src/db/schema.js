@@ -55,7 +55,7 @@ const MIGRATIONS = [
     id         TEXT PRIMARY KEY,
     profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
-    kind       TEXT NOT NULL DEFAULT 'user',   -- 'user' | 'watchlist'
+    kind       TEXT NOT NULL DEFAULT 'user',   -- 'user' | 'watchlist' | 'liked'
     created    INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );
@@ -124,6 +124,22 @@ const MIGRATIONS = [
   UPDATE watch_state
      SET completed_at = last_played, position_s = 0, progress = 0
    WHERE completed = 1;
+  `,
+  // 3 — "Remove from Continue Watching" (design §17.5 WP1). The title is
+  // hidden from Continue Watching while dismissed_at > last_played, so
+  // playing it again anywhere brings it back. Merges as max (§16.1.3).
+  `
+  ALTER TABLE watch_state ADD COLUMN dismissed_at INTEGER NOT NULL DEFAULT 0;
+  `,
+  // 4 — Generated profile pictures. With no avatar image the picture is drawn
+  // from the profile's name; avatar_seed set = "keep this generated picture":
+  // it's drawn from the seed, so renaming doesn't change it.
+  `
+  ALTER TABLE profiles ADD COLUMN avatar_seed TEXT;
+  `,
+  // 5 — Which generated style (src/utils/avatarStyles.js); NULL = default.
+  `
+  ALTER TABLE profiles ADD COLUMN avatar_style TEXT;
   `,
 ];
 

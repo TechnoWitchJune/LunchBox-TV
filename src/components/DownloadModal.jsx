@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
+import DownloadsSetup from "./downloads/DownloadsSetup";
 import { useTranslation, Trans } from "react-i18next";
 import { CloseIcon, DownloadIcon, SettingsIcon, SubtitlesIcon } from "./Icons";
 import {
@@ -394,6 +396,7 @@ export default function DownloadModal({
   posterPath,
   tmdbId,
 }) {
+  useModalBehavior(onClose);
   const { t } = useTranslation();
   const [downloadPath, setDownloadPath] = useState(
     () => storage.get("downloadPath") || "",
@@ -436,15 +439,6 @@ export default function DownloadModal({
   const [showBrowser, setShowBrowser] = useState(false);
 
   const canSearchOS = isElectron && !!tmdbId;
-
-  const ua = navigator.userAgent.toLowerCase();
-  const binaryHint = ua.includes("win")
-    ? "Windows_x64-portable"
-    : ua.includes("mac")
-      ? "macOS_arm64-portable (Apple Silicon) or macOS_x86_64-portable (Intel)"
-      : "Linux_x64-portable";
-  const releaseUrl =
-    "https://github.com/truelockmc/vid-dl-cli-only/releases/latest";
 
   useEffect(() => {
     if (!downloaderFolder || !isElectron) return;
@@ -627,7 +621,39 @@ export default function DownloadModal({
     }
   };
 
-  // ── No download path ───────────────────────────────────────────────────────
+  // ── Downloads not set up yet: the shared setup (install or locate the
+  // downloader, pick a folder), then straight on to the download.
+  const needsSetup =
+    !downloadPath ||
+    !downloaderFolder ||
+    (downloader && !downloader.exists && !checking);
+  if (needsSetup && !settingPath && isElectron) {
+    return (
+      <div className="modal-backdrop" onClick={onClose}>
+        <div className="download-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="download-modal-header">
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <DownloadIcon /> {t("downloadsSetup.title")}
+            </span>
+            <button className="icon-btn" onClick={onClose} data-gamepad-close>
+              <CloseIcon />
+            </button>
+          </div>
+          <div style={{ padding: 24 }}>
+            <DownloadsSetup
+              doneLabel={t("downloadModal.confirm")}
+              onDone={({ downloadPath: p, downloaderFolder: f }) => {
+                setDownloadPath(p);
+                setDownloaderFolder(f);
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Change the download path ───────────────────────────────────────────────
   if (!downloadPath || settingPath) {
     return (
       <div className="modal-backdrop" onClick={onClose}>
@@ -1129,95 +1155,6 @@ export default function DownloadModal({
                   </>
                 )}
               </div>
-
-              {/* ── Downloader setup ──────────────────────────────────────── */}
-              {!downloader?.exists && (
-                <div className="download-instructions">
-                  <div className="download-instructions-title">
-                    {t("downloadModal.setup.title")}
-                  </div>
-                  <ol className="download-steps">
-                    <li>
-                      <Trans
-                        i18nKey="downloadModal.setup.step1"
-                        values={{
-                          url: "github.com/truelockmc/vid-dl-cli-only/releases/latest",
-                          binary: binaryHint,
-                        }}
-                        components={{
-                          link: (
-                            <a
-                              className="download-link"
-                              href="#"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                isElectron &&
-                                  window.electron.openExternal(releaseUrl);
-                              }}
-                            />
-                          ),
-                          code: <code />,
-                        }}
-                      />
-                    </li>
-                    <li>{t("downloadModal.setup.step2")}</li>
-                    <li>
-                      <Trans
-                        i18nKey="downloadModal.setup.step3"
-                        components={{ code: <code /> }}
-                      />
-                    </li>
-                  </ol>
-                  <div className="download-folder-row">
-                    <button
-                      className="btn btn-secondary"
-                      onClick={pickBinaryFolder}
-                    >
-                      {t("downloadModal.setup.chooseFolder")}
-                    </button>
-                    {downloaderFolder && (
-                      <span className="download-folder-path">
-                        {downloaderFolder}
-                      </span>
-                    )}
-                  </div>
-                  {checking && (
-                    <div className="download-checking">
-                      <div
-                        className="spinner"
-                        style={{ width: 16, height: 16, borderWidth: 2 }}
-                      />{" "}
-                      {t("downloadModal.setup.checking")}
-                    </div>
-                  )}
-                  {!checking &&
-                    downloader &&
-                    !downloader.exists &&
-                    downloaderFolder && (
-                      <div className="download-error">
-                        {downloader.reason === "folder_permission" && (
-                          <>{t("downloadModal.setup.permissionDenied")}</>
-                        )}
-                        {downloader.reason === "folder_unreadable" && (
-                          <>{t("downloadModal.setup.folderUnreadable")}</>
-                        )}
-                        {downloader.reason === "no_internal" && (
-                          <Trans
-                            i18nKey="downloadModal.setup.missingInternal"
-                            components={{ code: <code /> }}
-                          />
-                        )}
-                        {(downloader.reason === "no_executable" ||
-                          !downloader.reason) && (
-                          <Trans
-                            i18nKey="downloadModal.setup.noExecutable"
-                            components={{ code: <code /> }}
-                          />
-                        )}
-                      </div>
-                    )}
-                </div>
-              )}
 
               {downloader?.exists && (
                 <div className="download-ready">
