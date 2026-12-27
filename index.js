@@ -44,9 +44,11 @@ const blockStats = require("./src/ipc/blockStats");
 const siteTweaks = require("./src/ipc/siteTweaks");
 const storageIpc = require("./src/ipc/storage");
 const downloadsIpc = require("./src/ipc/downloads");
+const downloaderInstall = require("./src/ipc/downloaderInstall");
 const subtitlesIpc = require("./src/ipc/subtitles");
 const hianimeIpc = require("./src/ipc/hianime");
 const playerIpc = require("./src/ipc/player");
+const powerIpc = require("./src/ipc/power");
 const discordRpc = require("./src/ipc/discordRpc");
 const libraryIpc = require("./src/ipc/library");
 const playerPartitions = require("./src/ipc/playerPartitions");
@@ -630,7 +632,9 @@ function createWindow() {
 
 // -- Register all IPC modules --------------------------------------------------
 storageIpc.register();
+powerIpc.register();
 downloadsIpc.register(getMainWindow);
+downloaderInstall.register(getMainWindow);
 subtitlesIpc.register({
   getDownloads: downloadsIpc.getDownloads,
   saveDownloads: downloadsIpc.saveDownloads,

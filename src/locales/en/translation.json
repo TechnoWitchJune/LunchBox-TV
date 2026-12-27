@@ -20,7 +20,7 @@
     "title": "My Library",
     "subtitle": "Watch history, progress, and saved titles",
     "continueWatching": "Continue Watching",
-    "watchlist": "Watchlist ({{count}})",
+    "watchlist": "Watch Later ({{count}})",
     "watchHistory": "Watch History",
     "removeFromHistory": "Remove from history",
     "emptyTitle": "Nothing here yet",
@@ -30,7 +30,40 @@
       "title": "A-Z",
       "rating": "Top rated",
       "year": "Newest first"
-    }
+    },
+    "tabs": {
+      "watchLater": "Watch Later",
+      "continue": "Continue Watching",
+      "history": "History",
+      "playlists": "Playlists",
+      "downloaded": "Downloaded"
+    },
+    "tabsHint": "LB / RB",
+    "sortLabel": "Sort",
+    "filterLabel": "Show",
+    "sorts": {
+      "manual": "Your order",
+      "title": "A–Z",
+      "rating": "Top rated",
+      "year": "Newest first",
+      "recent": "Most recent",
+      "oldest": "Oldest first",
+      "name": "A–Z",
+      "size": "Most titles"
+    },
+    "filters": {
+      "all": "All",
+      "movie": "Movies",
+      "tv": "Series"
+    },
+    "reorder": "Reorder",
+    "reorderDone": "Done",
+    "reorderNeedsManual": "To reorder, sort by “Your order” and show All.",
+    "removeSaved": "Remove from Watch Later",
+    "removeContinue": "Remove from Continue Watching",
+    "emptyWatchLater": "Save titles with Watch Later on any card or details page.",
+    "emptyContinue": "Anything you start and don't finish shows up here.",
+    "emptyDownloaded": "Downloaded titles show up here."
   },
   "blocked": {
     "title": "Ads & Trackers Blocked",
@@ -71,7 +104,8 @@
       "somethingWrong": "Something went wrong",
       "working": "Working…",
       "savedCheck": "✓ Saved",
-      "save": "Save"
+      "save": "Save",
+      "saved": "Saved"
     },
     "version": {
       "couldNotReach": "Could not reach {{name}}.",
@@ -116,7 +150,7 @@
       "restored": "✓ Backup restored: reloading…",
       "couldNotRead": "Could not read backup file.",
       "title": "Backup & Restore",
-      "description": "Export your watchlist, watch history, progress, and all settings to a JSON file. Import it later to restore everything, useful before reinstalling or switching devices.",
+      "description": "Export your Watch Later list, playlists, watch history, progress, and all settings to a JSON file. Import it later to restore everything, useful before reinstalling or switching devices.",
       "export": "⬆ Export Backup",
       "import": "⬇ Import Backup"
     },
@@ -178,7 +212,7 @@
       "notifications": {
         "title": "Notifications",
         "subtitle": "Desktop alerts for downloads and new episode releases",
-        "profileSubtitle": "Desktop alerts when shows on this profile's watchlist get new episodes"
+        "profileSubtitle": "Desktop alerts when shows in this profile's Watch Later or history get new episodes"
       },
       "discordRpc": {
         "title": "Discord Rich Presence",
@@ -190,7 +224,7 @@
       },
       "library": {
         "title": "Library",
-        "subtitle": "Watchlist sort order, watch history and saved progress"
+        "subtitle": "Watch Later order, watch history and saved progress"
       },
       "backup": {
         "title": "Backup & Restore",
@@ -305,7 +339,8 @@
       "folderTitle": "Download Folder",
       "folderDesc": "Downloaded videos will be saved here. Make sure the folder exists and LunchBox TV has write access to it.",
       "browse": "Browse …",
-      "noFolder": "⚠ No download folder set - videos cannot be downloaded until you set one."
+      "noFolder": "⚠ No download folder set - videos cannot be downloaded until you set one.",
+      "setupTitle": "Download folder & downloader"
     },
     "notifications": {
       "title": "Desktop Notifications",
@@ -392,7 +427,8 @@
         "purple": "Purple",
         "green": "Green",
         "orange": "Orange",
-        "pink": "Pink"
+        "pink": "Pink",
+        "custom": "Custom"
       },
       "hideCustom": "▲ Hide custom colours",
       "editCustom": "▼ Edit custom colours",
@@ -418,7 +454,8 @@
       "reduceAnim": "Reduce animations",
       "reduceAnimDesc": "Disables transitions and hover effects throughout the app.",
       "controller": "Controller support",
-      "controllerDesc": "Navigate menus with a D-pad/stick and use A/B to select and go back. In the player: A play/pause, D-pad seek/volume, LB/RB skip ±15s, Y fullscreen, B exit."
+      "controllerDesc": "Navigate menus with a D-pad/stick and use A/B to select and go back. In the player: A play/pause, D-pad seek/volume, LB/RB skip ±15s, Y fullscreen, B exit.",
+      "controllerTitle": "Controller"
     },
     "library": {
       "title": "Library & Privacy",
@@ -426,11 +463,12 @@
       "sortTitle": "Title A-Z",
       "sortRating": "Top rated",
       "sortYear": "Newest first",
-      "sortOrder": "Watchlist sort order",
-      "sortOrderDesc": "How titles in your watchlist are sorted. \"Custom order\" keeps your drag-and-drop arrangement.",
+      "sortOrder": "Watch Later order",
+      "sortOrderDesc": "How titles in Watch Later are sorted, everywhere they appear. \"Custom order\" keeps the order you set with Reorder in the Library.",
       "recordHistory": "Record watch history",
       "recordHistoryDesc": "When off, nothing you watch will be added to history or \"Continue Watching\".",
-      "historyDisabled": "⚠ Watch history is disabled. Progress tracking and \"Continue Watching\" will not work."
+      "historyFeedsRecommended": "Recommended on Home is built on your watch history. With it off, Recommended won't work properly (it won't appear).",
+      "historyDisabled": "⚠ Watch history is disabled. Progress tracking, \"Continue Watching\" and \"Recommended\" will not work."
     },
     "startPage": {
       "title": "Start Page",
@@ -446,7 +484,41 @@
       "generalTitle": "General settings",
       "generalSubtitle": "Apply to every profile on this device.",
       "unlock": "Unlock",
-      "generalLocked": "While there are kid profiles, only an adult can change these settings."
+      "generalLocked": "While there are kid profiles, only an adult can change these settings.",
+      "switchLabel": "Settings for:",
+      "thisProfile": "This profile",
+      "allProfiles": "All profiles",
+      "allBanner": "Changes here affect every profile on this device."
+    },
+    "clock": {
+      "title": "Clock",
+      "description": "The clock next to your profile picture at the top right. These settings are just for this profile.",
+      "show": "Show clock next to my profile",
+      "timeZone": "Time zone",
+      "automatic": "Automatic ({{zone}})",
+      "format": "Format",
+      "format12": "12-hour (3:45 PM)",
+      "format24": "24-hour (15:45)"
+    },
+    "categories": {
+      "profile": "Profile",
+      "kids": "Kids & content",
+      "playback": "Playback",
+      "subtitles": "Subtitles & audio",
+      "home": "Home & library",
+      "appearance": "Appearance",
+      "controller": "Controller & input",
+      "language": "Language & region",
+      "notifications": "Notifications",
+      "downloads": "Downloads & storage",
+      "sources": "Sources & accounts",
+      "backup": "Backup & restore",
+      "about": "About & updates"
+    },
+    "categoriesLabel": "Settings categories",
+    "search": {
+      "placeholder": "Search settings…",
+      "none": "No settings match “{{query}}”."
     }
   },
   "closeConfirm": {
@@ -490,8 +562,15 @@
         "title": "Something went wrong",
         "body": "TMDB returned an unexpected error. Try again in a moment.",
         "bodyWithStatus": "TMDB returned an unexpected error (HTTP {{status}}). Try again in a moment."
+      },
+      "notJwt": {
+        "title": "That doesn't look like a Read Access Token",
+        "body": "The token is a long code that starts with “eyJ” and has two dots in it. The shorter “API Key” on the same TMDB page won't work."
       }
-    }
+    },
+    "stepOf": "Step {{n}} of {{total}}",
+    "title": "TMDB token",
+    "skipHint": "You can add it later: Home will show what's missing."
   },
   "titlebar": {
     "minimize": "Minimize",
@@ -540,8 +619,8 @@
     },
     "toast": {
       "controllerConnected": "Controller connected",
-      "removedFromWatchlist": "Removed from watchlist",
-      "addedToWatchlist": "Added to watchlist"
+      "removedFromWatchlist": "Removed from Watch Later",
+      "addedToWatchlist": "Added to Watch Later"
     },
     "apiStatus": {
       "invalidToken": "Your TMDB token is invalid, not set or has been revoked. Movies and shows won't load.",
@@ -746,14 +825,16 @@
     "showInFolder": "Show in folder",
     "delete": "Delete",
     "openErrorLog": "Open error log",
-    "viewLog": "View Log"
+    "viewLog": "View Log",
+    "deleteTitle": "Delete download?",
+    "deleteAction": "Delete"
   },
   "profiles": {
     "whoTitle": "Who's watching?",
     "manageTitle": "Manage profiles",
     "addTitle": "Add profile",
     "firstRunTitle": "Create your profile",
-    "firstRunText": "Watchlist, progress and settings are kept per profile. You can add more profiles later, including kid profiles.",
+    "firstRunText": "Watch Later, progress and settings are kept per profile. You can add more profiles later, including kid profiles.",
     "firstRunCreate": "Create profile",
     "firstRunRestoreHint": "Reinstalling?",
     "firstRunRestore": "Restore from a backup",
@@ -797,11 +878,15 @@
     "addNeedsAdult": "An adult's PIN is needed to add a profile.",
     "kidLocked": "{{name}}'s settings can only be changed by an adult.",
     "settingsLocked": "{{name}}'s settings are protected by its PIN.",
-    "undo": "Undo changes"
+    "undo": "Undo changes",
+    "keepGenerated": "Keep this generated picture",
+    "choosePicture": "Choose picture",
+    "customPhoto": "Custom photo"
   },
   "playlists": {
     "title": "Playlists",
-    "watchlist": "Watchlist",
+    "watchlist": "Watch Later",
+    "liked": "Liked",
     "newList": "New playlist",
     "create": "Create",
     "namePlaceholder": "Playlist name",
@@ -819,7 +904,8 @@
     "back": "Back",
     "moveUp": "Move earlier",
     "moveDown": "Move later",
-    "remove": "Remove from playlist"
+    "remove": "Remove from playlist",
+    "deleted": "Deleted “{{name}}”"
   },
   "player": {
     "loadingSource": "Loading {{source}}…",
@@ -897,10 +983,12 @@
   "home": {
     "rows": {
       "continue": "Continue Watching",
-      "recommended": "Recommended for You",
+      "recommended": "Recommended",
       "trendingMovies": "Trending Movies",
       "trendingTV": "Trending Series",
-      "topRated": "Top Rated"
+      "topRated": "Top Rated",
+      "watchLater": "Watch Later",
+      "newEpisodes": "New Episodes"
     },
     "offline": {
       "title": "No internet connection",
@@ -909,7 +997,23 @@
     },
     "heroType": "Trending · Movie",
     "watchNow": "Watch Now",
-    "moreInfo": "More Info"
+    "moreInfo": "More Info",
+    "seeAll": "See all",
+    "newEpisodeBadge": "New episode",
+    "newEpisodeCaption": "New: {{code}}",
+    "rowError": "Couldn't load this row.",
+    "seasons_one": "{{count}} season",
+    "seasons_other": "{{count}} seasons",
+    "reason": {
+      "continue": "Continue watching",
+      "recommended": "Recommended",
+      "trending": "Trending this week"
+    },
+    "noToken": {
+      "title": "Add a TMDB token to browse",
+      "text": "Trending, recommendations, search and details need a free TMDB token. Your library and downloads work without one.",
+      "add": "Add token"
+    }
   },
   "mediaCard": {
     "noImage": "No Image",
@@ -966,7 +1070,13 @@
     "recent": "Recent searches",
     "clearAll": "Clear all",
     "remove": "Remove",
-    "hint": "Search for movies and series  ·  <kbd>ESC</kbd> to close"
+    "hint": "Search for movies, series and home rows  ·  <kbd>Enter</kbd> for all results  ·  <kbd>ESC</kbd> to close",
+    "rows": "Rows",
+    "titles": "Titles",
+    "rowMeta": "Home row · open the full page",
+    "error": "Search isn't working right now. Check your connection and try again.",
+    "moreResults": "More results for “{{query}}”",
+    "noResultsIn": "No {{tab}} match “{{query}}”."
   },
   "shortcuts": {
     "title": "KEYBOARD SHORTCUTS",
@@ -983,7 +1093,8 @@
     "inPlayer": "In player: play-pause, seek, volume, skip ±15s",
     "needHelp": "Need help or found a bug?",
     "openIssue": "Open an issue or browse the README on GitHub",
-    "pressToClose": "Press <kbd>?</kbd> or <kbd>Esc</kbd> to close"
+    "pressToClose": "Press <kbd>?</kbd> or <kbd>Esc</kbd> to close",
+    "quickActions": "Quick actions for the focused title (also right-click)"
   },
   "subtitleModal": {
     "searchFailed": "Search failed",
@@ -1119,6 +1230,220 @@
     "markShowWatched": "✓ Mark show watched",
     "markShowWatchedHint": "Mark every aired episode as watched — e.g. if you watched it somewhere else",
     "showWatched": "Watched",
-    "showWatchedHint": "Every aired episode is watched. Click to mark them all unwatched."
+    "showWatchedHint": "Every aired episode is watched. Click to mark them all unwatched.",
+    "seasonLabel": "Season {{number}}"
+  },
+  "actions": {
+    "play": "Play",
+    "resume": "Resume",
+    "startOver": "Start Over",
+    "details": "Details",
+    "trailer": "Watch trailer",
+    "download": "Download",
+    "deleteDownload": "Delete download",
+    "watchLaterAdd": "Add to Watch Later",
+    "watchLaterRemove": "Remove from Watch Later",
+    "watchLater": "Watch Later",
+    "likeAdd": "Add to Liked",
+    "likeRemove": "Remove from Liked",
+    "like": "Like",
+    "liked": "Liked",
+    "addedLiked": "Added to Liked",
+    "removedLiked": "Removed from Liked",
+    "addToPlaylist": "Add to playlist",
+    "markWatched": "Mark as watched",
+    "markUnwatched": "Mark as unwatched",
+    "dismissContinue": "Remove from Continue Watching",
+    "removeHistory": "Remove from history",
+    "removeFromPlaylist": "Remove from playlist",
+    "reasonRestricted": "Restricted for this profile",
+    "reasonUnreleased": "Not released yet",
+    "close": "Close",
+    "back": "Back",
+    "undo": "Undo",
+    "more": "More",
+    "cast": "Cast",
+    "clearProgress": "Clear progress",
+    "closePlayer": "Close player",
+    "inDownloads": "In Downloads",
+    "failed": "Couldn't do that, try again",
+    "seriesMarkedWatched": "Marked the whole series as watched",
+    "dismissedContinue": "Removed from Continue Watching",
+    "removedHistory": "Removed from history",
+    "removedFromPlaylist": "Removed from playlist",
+    "playNext": "Play next: {{ep}}",
+    "watchAgain": "Watch again",
+    "episodeCode": "S{{s}}:E{{e}}",
+    "minutesLeft_one": "{{count}} min left",
+    "minutesLeft_other": "{{count}} min left",
+    "quickActionsFor": "Quick actions for {{title}}",
+    "cancel": "Cancel"
+  },
+  "downloadsSetup": {
+    "title": "Set up downloads",
+    "subtitle": "Download movies and episodes to watch offline. You can change this later in Settings.",
+    "folderLabel": "Save downloads to",
+    "change": "Change…",
+    "downloaderLabel": "Downloader",
+    "downloaderHelp": "Downloads use the free vid-dl downloader ({{repo}}). Install it here, or locate a copy you already have.",
+    "install": "Install downloader {{version}}",
+    "locate": "Locate existing…",
+    "ready": "Downloader ready",
+    "downloading": "Downloading the downloader… {{progress}}",
+    "phase": {
+      "extract": "Unpacking…",
+      "verify": "Checking it runs…",
+      "download": "Downloading…"
+    },
+    "unsupported": "There's no ready-made build for this computer. Download one yourself and use Locate existing.",
+    "done": "Continue",
+    "later": "Set up later",
+    "invalid": {
+      "folder_permission": "Can't open that folder (permission denied).",
+      "folder_unreadable": "Can't read that folder.",
+      "no_internal": "That folder doesn't look like vid-dl: the _internal folder is missing.",
+      "no_executable": "No vid-dl program found in that folder.",
+      "generic": "That folder doesn't contain the downloader."
+    },
+    "errors": {
+      "checksum_mismatch": "The download didn't match the expected file, so it wasn't installed. Try again later.",
+      "untrusted_host": "The download was redirected somewhere unexpected, so it was stopped.",
+      "does_not_run": "The downloader was installed but won't start on this computer.",
+      "no_executable": "The downloaded package didn't contain the downloader.",
+      "unsupported_platform": "There's no ready-made build for this computer.",
+      "folder": "Couldn't create that download folder. Pick another one.",
+      "generic": "Install failed ({{error}}). Check your connection and try again."
+    }
+  },
+  "topbar": {
+    "search": "Search titles and rows…",
+    "profileMenu": "{{name}} · Profile menu"
+  },
+  "rail": {
+    "label": "Navigation",
+    "back": "Back",
+    "home": "Home",
+    "library": "Library",
+    "downloads": "Downloads",
+    "settings": "Settings",
+    "power": "Power"
+  },
+  "power": {
+    "title": "Power",
+    "exit": "Exit {{app}}",
+    "sleep": "Sleep",
+    "restart": "Restart",
+    "shutdown": "Shut down",
+    "confirm": {
+      "exit": {
+        "title": "Exit {{app}}?",
+        "body": "{{app}} will close."
+      },
+      "sleep": {
+        "title": "Put the computer to sleep?",
+        "body": "{{app}} stays open and will be here when you wake the computer."
+      },
+      "restart": {
+        "title": "Restart the computer?",
+        "body": "Other apps will be asked to quit. Unsaved work in them may be lost, and active downloads stop."
+      },
+      "shutdown": {
+        "title": "Shut down the computer?",
+        "body": "Other apps will be asked to quit. Unsaved work in them may be lost, and active downloads stop."
+      }
+    },
+    "dryRun": "Test mode: would {{action}} (nothing was run)",
+    "failed": "Couldn't {{action}}. Your system didn't allow it."
+  },
+  "profileMenu": {
+    "title": "Profile",
+    "manage": "Manage profiles",
+    "settings": "Settings",
+    "help": "Help & shortcuts",
+    "quit": "Quit",
+    "quitConfirmTitle": "Quit LunchBox TV?",
+    "quitConfirmBody": "Anything playing will stop."
+  },
+  "reorder": {
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "upShort": "Move up",
+    "downShort": "Move down",
+    "mode": "Reorder",
+    "done": "Done"
+  },
+  "searchPage": {
+    "tabs": {
+      "all": "All",
+      "movie": "Movies",
+      "tv": "TV",
+      "anime": "Anime",
+      "person": "People"
+    },
+    "sortBy": "Sort",
+    "sorts": {
+      "relevance": "Best match",
+      "popular": "Popular",
+      "rating": "Top rated",
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "title": "A–Z"
+    },
+    "clear": "Clear search",
+    "trending": "Trending searches",
+    "noMatch": "Nothing matches these filters.",
+    "filters": {
+      "genres": "Genre",
+      "year": "Year",
+      "rating": "Rating",
+      "language": "Language",
+      "hideWatched": "Hide watched",
+      "person": "Person",
+      "withPerson": "With {{name}}",
+      "yearFrom": "From {{year}}",
+      "yearTo": "Up to {{year}}",
+      "decade": "{{decade}}s",
+      "from": "From",
+      "to": "To",
+      "ratingAtLeast": "★ {{n}}+",
+      "any": "Any",
+      "remove": "Remove filter: {{what}}",
+      "clearAll": "Clear all"
+    }
+  },
+  "rowPage": {
+    "notFound": "That row doesn't exist.",
+    "empty": "Nothing here yet.",
+    "count_one": "{{count}} title",
+    "count_other": "{{count}} titles"
+  },
+  "subtitles": {
+    "deleteTitle": "Delete subtitle?",
+    "deleteBody": "Delete the {{lang}} subtitle{{release}}?",
+    "deleteAction": "Delete"
+  },
+  "details": {
+    "showMore": "More",
+    "showLess": "Less",
+    "loadError": "Couldn't load the full details. What's shown may be incomplete."
+  },
+  "colorPicker": {
+    "grid": "Colours",
+    "hex": "Hex colour code",
+    "hint": "Pick a colour or type a hex code, e.g. #3fa9f5"
+  },
+  "subtitlesSetup": {
+    "title": "Subtitles",
+    "subtitle": "Subtitles come from two free services. Add either or both now, or later in Settings → Subtitles & audio.",
+    "wyzieDesc": "Free key, no account: Get key opens a short captcha and fills it in.",
+    "wyziePlaceholder": "Wyzie API key",
+    "getKey": "Get key",
+    "keyOk": "Key works",
+    "redeemFailed": "Couldn't get a key. Paste one instead, or try again.",
+    "invalidKey": "That key didn't work. Check it, or use Get key.",
+    "subdlDesc": "Free account; copy the API key from",
+    "subdlPlaceholder": "SubDL API key",
+    "save": "Save keys",
+    "laterHint": "Downloads and playback work without them; only subtitle search needs a key."
   }
 }

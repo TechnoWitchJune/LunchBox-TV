@@ -13,6 +13,27 @@ import {
 import { storage, isElectron, STORAGE_KEYS } from "../utils/storage";
 import SubtitleDownloaderModal from "../components/SubtitleDownloaderModal";
 import { imgUrl } from "../utils/api";
+import { qaProps } from "../components/quickActions/triggers";
+import { DELETE_DOWNLOAD_EVENT } from "../components/quickActions/QuickActionsHost";
+import { useConfirm } from "../components/ConfirmModal";
+
+/** data-qa for a download's quick-actions menu (§17.5 WP1). */
+const dlQa = (dl) =>
+  dl.tmdbId && dl.mediaType
+    ? qaProps(
+        {
+          id: dl.tmdbId,
+          media_type: dl.mediaType,
+          title: dl.mediaType === "movie" ? dl.name : undefined,
+          name: dl.mediaType === "tv" ? dl.name : undefined,
+          poster_path: dl.posterPath || null,
+          season: dl.season ?? undefined,
+          episode: dl.episode ?? undefined,
+        },
+        "downloads",
+        { downloadId: dl.isLocalOnly ? undefined : dl.id },
+      )["data-qa"]
+    : undefined;
 
 const STATUS_CLASS = {
   downloading: "dl-status--downloading",
@@ -101,6 +122,7 @@ export default function DownloadsPage({
   onSearchClose,
 }) {
   const { t } = useTranslation();
+  const [confirmEl, ask] = useConfirm();
   const [fileExistsCache, setFileExistsCache] = useState({});
   const [localFiles, setLocalFiles] = useState(
     () => storage.get("localFiles") || [],
@@ -318,14 +340,14 @@ export default function DownloadsPage({
 
   const handleDelete = useCallback(
     async (dl) => {
-      if (
-        !confirm(
-          dl.filePath
-            ? t("downloads.deleteConfirmWithFile", { name: dl.name })
-            : t("downloads.deleteConfirm", { name: dl.name }),
-        )
-      )
-        return;
+      const ok = await ask({
+        title: t("downloads.deleteTitle"),
+        body: dl.filePath
+          ? t("downloads.deleteConfirmWithFile", { name: dl.name })
+          : t("downloads.deleteConfirm", { name: dl.name }),
+        confirmLabel: t("downloads.deleteAction"),
+      });
+      if (!ok) return;
       await window.electron.deleteDownload({
         id: dl.id,
         filePath: dl.filePath,
@@ -342,11 +364,22 @@ export default function DownloadsPage({
       if (watchedKey) storage.set(PROGRESS_TIME_PREFIX + watchedKey, null);
       onDeleteDownload(dl.id);
     },
-    [onDeleteDownload, t],
+    [onDeleteDownload, t, ask],
   );
+
+  // "Delete download" from the quick-actions menu.
+  useEffect(() => {
+    const onDel = (e) => {
+      const dl = downloads.find((d) => d.id === e.detail?.id);
+      if (dl) handleDelete(dl);
+    };
+    window.addEventListener(DELETE_DOWNLOAD_EVENT, onDel);
+    return () => window.removeEventListener(DELETE_DOWNLOAD_EVENT, onDel);
+  }, [downloads, handleDelete]);
 
   return (
     <div className="fade-in dl-page">
+      {confirmEl}
       {subtitleModalDl && (
         <SubtitleDownloaderModal
           dl={subtitleModalDl}
@@ -518,6 +551,7 @@ export default function DownloadsPage({
               <ActiveCard
                 key={dl.id}
                 dl={dl}
+                qa={dlQa(dl)}
                 onDelete={() => handleDelete(dl)}
                 onSelect={
                   dl.tmdbId && dl.mediaType
@@ -596,6 +630,7 @@ export default function DownloadsPage({
                 <LocalFileCard
                   key={dl.id}
                   dl={dl}
+                  qa={dlQa(dl)}
                   fileExists={dl.isLocalOnly ? true : fileExistsCache[dl.id]}
                   onWatch={(subtitlePaths) =>
                     subtitlePaths?.length > 0
@@ -616,7 +651,15 @@ export default function DownloadsPage({
                   watchedKey={watchedKey}
                   isWatched={watchedKey ? !!watched?.[watchedKey] : false}
                   onMarkWatched={
-                    watchedKey ? () => onMarkWatched?.(watchedKey) : null
+                    watchedKey
+                      ? () =>
+                          onMarkWatched?.(watchedKey, {
+                            id: dl.tmdbId || dl.mediaId,
+                            media_type: dl.mediaType,
+                            title: dl.name,
+                            poster_path: dl.posterPath || null,
+                          })
+                      : null
                   }
                   onMarkUnwatched={
                     watchedKey ? () => onMarkUnwatched?.(watchedKey) : null
@@ -675,11 +718,11 @@ export default function DownloadsPage({
 }
 
 // ── Active download card ───────────────────────────────────────────────────────
-const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect }) {
+const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect, qa }) {
   const { t } = useTranslation();
   const pct = dl.progress || 0;
   return (
-    <div className="dl-card dl-card-active">
+    <div className="dl-card dl-card-active" data-qa={qa}>
       <div className="dl-card__header">
         <Poster posterPath={dl.posterPath} size={42} />
         <div className="dl-card__info">
@@ -780,6 +823,7 @@ const DURATION_PREFIX = "dlDur_";
 
 // ── Local file / completed download card ──────────────────────────────────────
 const LocalFileCard = memo(function LocalFileCard({
+  qa,
   dl,
   fileExists,
   onWatch,
@@ -967,6 +1011,7 @@ const LocalFileCard = memo(function LocalFileCard({
     <div
       ref={highlightRef}
       className={`dl-card${isHighlighted ? " dl-card-highlighted" : ""}`}
+      data-qa={qa}
     >
       <div className="dl-card__row">
         <div

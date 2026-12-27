@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { useTranslation, Trans } from "react-i18next";
 import { CloseIcon, ShieldBlockIcon } from "./Icons";
 
@@ -12,6 +13,7 @@ export default function BlockedStatsModal({
   alltimeTotal,
   onClose,
 }) {
+  useModalBehavior(onClose);
   const { t, i18n } = useTranslation();
 
   // Close on Escape

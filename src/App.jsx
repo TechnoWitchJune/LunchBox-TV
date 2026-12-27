@@ -16,7 +16,7 @@ import { storage, secureStorage, STORAGE_KEYS } from "./utils/storage";
 import {
   applyAccentColor,
   applyTheme,
-  ACCENT_PRESETS,
+  resolveAccent,
 } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
 import { tmdbFetch, setApiErrorHandlers, imgUrl } from "./utils/api";
@@ -30,13 +30,35 @@ import {
 } from "./utils/discordPresence";
 
 import Sidebar from "./components/Sidebar";
+import PowerMenu from "./components/PowerMenu";
+import TopBar from "./components/topbar/TopBar";
+import ProfileMenu from "./components/topbar/ProfileMenu";
 import SearchModal from "./components/SearchModal";
+import { TOAST_EVENT } from "./utils/toast";
+import {
+  onboardingStep,
+  lastOnboardingStep,
+  endOnboarding,
+} from "./utils/onboarding";
 import SetupScreen from "./components/SetupScreen";
 import CloseConfirmModal from "./components/CloseConfirmModal";
 import UpdateModal from "./components/UpdateModal";
 import { useGamepadNav } from "./utils/useGamepadNav";
 import { libraryStore, useLibrary } from "./store/library";
 import { getRouter, useRoute, useCanGoBack } from "./router";
+import QuickActionsHost from "./components/quickActions/QuickActionsHost";
+import DownloadsSetupScreen from "./components/downloads/DownloadsSetupScreen";
+import SubtitlesSetupScreen, {
+  subtitlesSetupNeeded,
+} from "./components/SubtitlesSetupScreen";
+import {
+  downloadsReady,
+  DOWNLOADS_SETUP_SEEN_KEY,
+} from "./components/downloads/DownloadsSetup";
+import {
+  installQuickActionTriggers,
+  openForFocused,
+} from "./components/quickActions/triggers";
 
 // Lazy-loaded pages: each chunk is only downloaded when the user first visits
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -46,6 +68,8 @@ const LibraryPage = lazy(() => import("./pages/LibraryPage"));
 const PlaylistPage = lazy(() => import("./pages/PlaylistPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
+const RowPage = lazy(() => import("./pages/RowPage"));
+const SearchPage = lazy(() => import("./pages/SearchPage"));
 import {
   checkForUpdatesWithFallback,
   DEFAULT_UPDATE_SOURCE,
@@ -68,6 +92,32 @@ export default function App() {
     () => storage.get(STORAGE_KEYS.LIBRARY_SORT) || "manual",
   );
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // Profile menu (§17.5 WP3): { el } — the avatar it opened from.
+  const [profileMenu, setProfileMenu] = useState(null);
+  // Text typed into the top-bar search launcher, handed to the pop-up.
+  const [searchSeed, setSearchSeed] = useState("");
+  // First-run downloads step (after the TMDB token). Shown once per device,
+  // and not at all where downloads already work.
+  const [downloadsGate, setDownloadsGate] = useState(() =>
+    !window.electron || storage.get(DOWNLOADS_SETUP_SEEN_KEY)
+      ? "done"
+      : "checking",
+  );
+  // First-run subtitle keys step (after downloads), once per device.
+  const [subtitlesGate, setSubtitlesGate] = useState("checking");
+  useEffect(() => {
+    subtitlesSetupNeeded().then((need) =>
+      setSubtitlesGate(need ? "show" : "done"),
+    );
+  }, []);
+  useEffect(() => {
+    if (downloadsGate !== "checking") return;
+    downloadsReady().then((ok) => {
+      if (ok) storage.set(DOWNLOADS_SETUP_SEEN_KEY, true);
+      setDownloadsGate(ok ? "done" : "show");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [platform, setPlatform] = useState(null);
 
   // Library state lives in the store (src/store/library.js); App still
@@ -78,12 +128,15 @@ export default function App() {
   const history = useLibrary((s) => s.history);
   const watched = useLibrary((s) => s.watched);
   const watchedTitles = useLibrary((s) => s.watchedTitles);
+  const watchRows = useLibrary((s) => s.watch);
   const [toast, setToast] = useState(null);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   // null | "checking" | { entries: object[] } | "none"
-  const [episodeCheckStatus, setEpisodeCheckStatus] = useState(null);
-  const episodeDismissTimerRef = useRef(null);
+  // Last-aired episode per show (EPISODE_RELEASE_CACHE), for New Episodes.
+  const [episodeCache, setEpisodeCache] = useState(
+    () => storage.get(STORAGE_KEYS.EPISODE_RELEASE_CACHE) || {},
+  );
 
   const [trending, setTrending] = useState([]);
   const [trendingTV, setTrendingTV] = useState([]);
@@ -96,9 +149,7 @@ export default function App() {
   const readPlayerSettings = () => {
     const accentId = storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red";
     const inPlayer = storage.get(STORAGE_KEYS.ACCENT_IN_PLAYER) !== false; // default true
-    const accentHex = inPlayer
-      ? (ACCENT_PRESETS.find((p) => p.id === accentId)?.color ?? null)
-      : null;
+    const accentHex = inPlayer ? resolveAccent(accentId).color : null;
     const subtitleLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || null;
     return { accentColor: accentHex, subtitleLang };
   };
@@ -159,12 +210,14 @@ export default function App() {
 
   // ── Startup: new-episode notification check ──────────────────────────────
   // Only runs once the API key has been loaded from secure storage (i.e. the
-  // app is fully started and past the setup screen). Shows an in-app status
-  // pill while checking, then either a result card or a brief "nothing new" message.
+  // app is fully started and past the setup screen). Results feed Home's New
+  // Episodes row (and an OS notification when enabled).
   useEffect(() => {
     if (!apiKeyLoaded) return;
+    // The check always runs (it feeds Home's New Episodes row); the OS
+    // notification is what the setting turns off.
     const notifyPref = storage.get(STORAGE_KEYS.NOTIFY_NEW_EPISODE);
-    if (notifyPref === false || notifyPref === 0) return;
+    const notify = !(notifyPref === false || notifyPref === 0);
 
     let cancelled = false;
 
@@ -175,9 +228,14 @@ export default function App() {
 
       if (!apiKey || cancelled) return;
 
-      const tvSeries = Object.values(saved).filter(
-        (item) => item && item.media_type === "tv" && item.id,
-      );
+      // Shows in Watch Later plus shows this profile has watched.
+      const seenIds = new Set();
+      const tvSeries = [...Object.values(saved), ...history].filter((item) => {
+        if (!item || item.media_type !== "tv" || !item.id) return false;
+        if (seenIds.has(item.id)) return false;
+        seenIds.add(item.id);
+        return true;
+      });
       if (!tvSeries.length) return;
 
       // Only re-check entries older than 12 h
@@ -185,19 +243,15 @@ export default function App() {
       const now = Date.now();
       const CACHE_TTL = 12 * 60 * 60 * 1000;
       const toCheck = tvSeries.filter(
-        (s) => !cache[s.id] || now - (cache[s.id].checkedAt || 0) > CACHE_TTL,
+        (s) =>
+          !cache[s.id] ||
+          !("lastEp" in cache[s.id]) || // older entries: fetch the episode
+          now - (cache[s.id].checkedAt || 0) > CACHE_TTL,
       );
 
       if (!toCheck.length) {
-        setEpisodeCheckStatus("none");
-        episodeDismissTimerRef.current = setTimeout(() => {
-          if (!cancelled) setEpisodeCheckStatus(null);
-        }, 2000);
         return;
       }
-
-      // Only show loading pill when there's actually something to check
-      setEpisodeCheckStatus("checking");
 
       const BATCH = 3;
       // Each entry: { title, season, id, seriesItem }
@@ -282,6 +336,14 @@ export default function App() {
 
               cache[series.id] = {
                 lastEpDate: lastDate,
+                // For Home's New Episodes row (which episode is new).
+                lastEp: lastEp
+                  ? {
+                      season: lastEp.season_number,
+                      episode: lastEp.episode_number,
+                      airDate: lastDate,
+                    }
+                  : null,
                 // keep nextEpDate for reference but don't use it for detection
                 nextEpDate: data.next_episode_to_air?.air_date || null,
                 checkedAt: now,
@@ -297,21 +359,13 @@ export default function App() {
       if (cancelled) return;
 
       storage.set(STORAGE_KEYS.EPISODE_RELEASE_CACHE, cache);
+      setEpisodeCache({ ...cache });
 
-      if (newEpisodeEntries.length === 0) {
-        setEpisodeCheckStatus("none");
-        // Auto-dismiss after 2 s
-        episodeDismissTimerRef.current = setTimeout(() => {
-          if (!cancelled) setEpisodeCheckStatus(null);
-        }, 2000);
-        return;
-      }
+      if (newEpisodeEntries.length === 0) return;
 
-      // Show in-app result card
-      setEpisodeCheckStatus({ entries: newEpisodeEntries });
-
-      // Also fire OS notification
-      if (window.electron?.showNotification) {
+      // Phase 1.5: the floating result card is gone — Home's New Episodes
+      // row shows them. The OS notification stays (if enabled).
+      if (notify && window.electron?.showNotification) {
         const names = newEpisodeEntries.map((e) => e.title);
         const body =
           names.length === 1
@@ -332,12 +386,9 @@ export default function App() {
       }
     }
 
-    checkNewEpisodes().catch(() => {
-      if (!cancelled) setEpisodeCheckStatus(null);
-    });
+    checkNewEpisodes().catch(() => {});
     return () => {
       cancelled = true;
-      clearTimeout(episodeDismissTimerRef.current);
     };
   }, [apiKeyLoaded]);
 
@@ -345,6 +396,7 @@ export default function App() {
   const [downloads, setDownloads] = useState([]);
   const [highlightDownload, setHighlightDownload] = useState(null);
   const [closeConfirm, setCloseConfirm] = useState(null); // { count }
+  const [powerMenu, setPowerMenu] = useState(null); // { el } the Power button
 
   // ── Load API key from secure storage on startup ──
   useEffect(() => {
@@ -682,6 +734,13 @@ export default function App() {
     gcHint();
   }, []);
 
+  /** Rail / logo: pop back to a top-level page when it's underneath. */
+  const goTo = useCallback((pg) => {
+    getRouter().getState().goTo(pg);
+    setShowSearch(false);
+    gcHint();
+  }, []);
+
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
@@ -706,8 +765,20 @@ export default function App() {
           setShowShortcuts((v) => !v);
         }
       }
-      // Ctrl+Z / Cmd+Z → navigate back
-      if ((e.metaKey || e.ctrlKey) && e.key === "z" && !e.shiftKey) {
+      // Ctrl+Z / Cmd+Z → navigate back (but not while editing text: there
+      // it's the field's own undo).
+      const tgt = e.target;
+      const editing =
+        tgt &&
+        (tgt.tagName === "INPUT" ||
+          tgt.tagName === "TEXTAREA" ||
+          tgt.isContentEditable);
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key === "z" &&
+        !e.shiftKey &&
+        !editing
+      ) {
         e.preventDefault();
         navigateBack();
       }
@@ -739,7 +810,13 @@ export default function App() {
     enabled: gamepadEnabled,
     onBack: navigateBack,
     onOpenSearch: () => setShowSearch(true),
+    onQuickActions: openForFocused,
+    onProfileMenu: () =>
+      setProfileMenu((m) =>
+        m ? null : { el: document.querySelector(".topbar-avatar") },
+      ),
   });
+  useEffect(() => installQuickActionTriggers(), []);
   useEffect(() => {
     if (!gamepadEnabled) return;
     if (gamepadConnected && !gamepadToastedRef.current) {
@@ -754,11 +831,22 @@ export default function App() {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const toastTimerRef = useRef(null);
-  const showToast = useCallback((msg) => {
+  /** `action` = { label, run } adds a button, e.g. Undo (design §17.1). */
+  const showToast = useCallback((msg, action = null) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast(msg);
-    toastTimerRef.current = setTimeout(() => setToast(null), 2500);
+    setToast({ msg, action });
+    toastTimerRef.current = setTimeout(
+      () => setToast(null),
+      action ? 6000 : 2500,
+    );
   }, []);
+
+  // Pages without a showToast prop use utils/toast.
+  useEffect(() => {
+    const onToast = (e) => showToast(e.detail?.msg, e.detail?.action || null);
+    window.addEventListener(TOAST_EVENT, onToast);
+    return () => window.removeEventListener(TOAST_EVENT, onToast);
+  }, [showToast]);
 
   const getMediaType = useCallback(
     (item) => item.media_type || (item.first_air_date ? "tv" : "movie"),
@@ -786,14 +874,19 @@ export default function App() {
 
   const toggleSave = useCallback(
     (item) => {
-      const result = libraryStore.getState().toggleSave(item);
-      showToast(
-        i18n.t(
-          result === "removed"
-            ? "app.toast.removedFromWatchlist"
-            : "app.toast.addedToWatchlist",
-        ),
-      );
+      const lib = libraryStore.getState();
+      const before = lib.playlistKeys();
+      const result = lib.toggleSave(item);
+      if (result === "removed") {
+        // Every removal can be undone from the toast (§17.4).
+        showToast(i18n.t("app.toast.removedFromWatchlist"), {
+          label: i18n.t("actions.undo"),
+          run: () =>
+            libraryStore.getState().restoreToPlaylist(null, item, before),
+        });
+      } else {
+        showToast(i18n.t("app.toast.addedToWatchlist"));
+      }
     },
     [showToast],
   );
@@ -807,14 +900,8 @@ export default function App() {
   );
 
   // Store actions are stable references, safe to pass straight to pages.
-  const {
-    addHistory,
-    saveProgress,
-    markWatched,
-    markUnwatched,
-    removeHistory,
-    reorderSaved: handleReorderSaved,
-  } = libraryStore.getState();
+  const { addHistory, saveProgress, markWatched, markUnwatched } =
+    libraryStore.getState();
 
   // Memoized, avoids re-filtering on every download-progress event
   // Pre-compute progress keys for history items once; only re-runs when history changes.
@@ -841,11 +928,19 @@ export default function App() {
     () =>
       // Watched titles count again when a rewatch is under way (progress
       // shows the rewatch; a finished title reads as 100).
+      // "Remove from Continue Watching" hides a title until it's played
+      // again (dismissed_at vs last_played).
       historyWithKeys.filter((h) => {
         const pct = progress[h._pk];
+        const mk =
+          h.media_type === "movie"
+            ? `movie:${h.id}`
+            : `tv:${h.id}:s${h.season}e${h.episode}`;
+        const w = watchRows[mk];
+        if (w && w.dismissed_at > w.last_played) return false;
         return pct != null && pct > 2 && pct < 98;
       }),
-    [historyWithKeys, progress],
+    [historyWithKeys, progress, watchRows],
   );
 
   // Memoized, avoids re-mapping on every download-progress event
@@ -880,7 +975,30 @@ export default function App() {
 
   if (!apiKeyLoaded) return null; // wait for secure storage to resolve
   if (!apiKey && !skipped)
-    return <SetupScreen onSave={saveApiKey} onSkip={() => setSkipped(true)} />;
+    return (
+      <SetupScreen
+        onSave={saveApiKey}
+        onSkip={() => setSkipped(true)}
+        step={onboardingStep(2)}
+      />
+    );
+  if (downloadsGate === "checking") return null;
+  if (downloadsGate === "show")
+    return (
+      <DownloadsSetupScreen
+        onDone={() => setDownloadsGate("done")}
+        step={onboardingStep(3)}
+      />
+    );
+  if (subtitlesGate === "checking") return null;
+  if (subtitlesGate === "show")
+    return (
+      <SubtitlesSetupScreen
+        onDone={() => setSubtitlesGate("done")}
+        step={lastOnboardingStep()}
+      />
+    );
+  endOnboarding();
 
   const hasCustomTitlebar = platform === "win32" || platform === "linux";
 
@@ -890,18 +1008,21 @@ export default function App() {
       <div>
         <Sidebar
           page={page}
-          onNavigate={navigate}
-          onSearch={() => setShowSearch(true)}
-          savedList={savedList}
+          onNavigate={goTo}
           activeDownloads={activeDownloadCount}
-          onReorderSaved={handleReorderSaved}
-          onRemoveSaved={toggleSave}
           canGoBack={canGoBack}
           onBack={navigateBack}
-          onShowShortcuts={() => setShowShortcuts(true)}
+          onPower={(el) => setPowerMenu({ el })}
         />
 
         <div className="main">
+          <TopBar
+            onSearch={(seed) => {
+              setSearchSeed(seed);
+              setShowSearch(true);
+            }}
+            onProfileMenu={(el) => setProfileMenu({ el })}
+          />
           {/* ── API key status banner ── */}
           {/* Suspense boundary: lazy page chunks are fetched on first visit */}
           {apiKeyStatus === "invalid_token" && (
@@ -950,11 +1071,45 @@ export default function App() {
                 offline={offline}
                 onRetry={retryHome}
                 watched={watched}
-                onMarkWatched={markWatched}
-                onMarkUnwatched={markUnwatched}
                 history={history}
                 watchedTitles={watchedTitles}
                 apiKey={apiKey}
+                saved={savedList}
+                toggleSave={toggleSave}
+                isSaved={isSaved}
+                episodeCache={episodeCache}
+                onAddToken={changeApiKey}
+                onOpenRow={(id) => navigate("row", { id })}
+              />
+            )}
+            {page === "row" && selected?.id && (
+              <RowPage
+                key={selected.id}
+                id={selected.id}
+                apiKey={apiKey}
+                offline={offline}
+                trending={trending}
+                trendingTV={trendingTV}
+                history={history}
+                watchedTitles={watchedTitles}
+                inProgress={inProgress}
+                saved={savedList}
+                progress={progress}
+                episodeCache={episodeCache}
+                watched={watched}
+                onSelect={handleSelectResult}
+                onRetry={retryHome}
+              />
+            )}
+            {page === "search" && (
+              <SearchPage
+                initialQuery={selected?.q}
+                apiKey={apiKey}
+                offline={offline}
+                trending={trending}
+                trendingTV={trendingTV}
+                watched={watched}
+                onSelect={handleSelectResult}
               />
             )}
             {page === "movie" && selected && (
@@ -967,13 +1122,12 @@ export default function App() {
                 onHistory={addHistory}
                 progress={progress}
                 saveProgress={saveProgress}
-                onBack={() => navigate("home")}
                 onSettings={(section) =>
                   navigate("settings", { section: section || null })
                 }
                 onDownloadStarted={handleDownloadStarted}
                 watched={watched}
-                onMarkWatched={markWatched}
+                onMarkWatched={(key) => markWatched(key, selected)}
                 onMarkUnwatched={markUnwatched}
                 downloads={downloads}
                 onGoToDownloads={handleGoToDownloads}
@@ -990,13 +1144,12 @@ export default function App() {
                 onHistory={addHistory}
                 progress={progress}
                 saveProgress={saveProgress}
-                onBack={() => navigate("home")}
                 onSettings={(section) =>
                   navigate("settings", { section: section || null })
                 }
                 onDownloadStarted={handleDownloadStarted}
                 watched={watched}
-                onMarkWatched={markWatched}
+                onMarkWatched={(key) => markWatched(key, selected)}
                 onMarkUnwatched={markUnwatched}
                 downloads={downloads}
                 onGoToDownloads={handleGoToDownloads}
@@ -1011,10 +1164,10 @@ export default function App() {
                 progress={progress}
                 onSelect={handleSelectResult}
                 watched={watched}
-                onMarkWatched={markWatched}
-                onMarkUnwatched={markUnwatched}
-                onRemoveHistory={removeHistory}
                 onOpenPlaylist={(id) => navigate("playlist", { id })}
+                toggleSave={toggleSave}
+                downloads={downloads}
+                onGoToDownloads={handleGoToDownloads}
               />
             )}
             {page === "playlist" && selected?.id && (
@@ -1024,8 +1177,6 @@ export default function App() {
                 onBack={navigateBack}
                 progress={progress}
                 watched={watched}
-                onMarkWatched={markWatched}
-                onMarkUnwatched={markUnwatched}
               />
             )}
             {page === "settings" && (
@@ -1033,6 +1184,8 @@ export default function App() {
                 apiKey={apiKey}
                 onChangeApiKey={changeApiKey}
                 initialSection={selected?.section}
+                initialScope={selected?.scope}
+                initialCategory={selected?.category}
               />
             )}
             {page === "downloads" && (
@@ -1065,10 +1218,16 @@ export default function App() {
 
         {showSearch && (
           <SearchModal
+            initialQuery={searchSeed}
             apiKey={apiKey}
             onSelect={handleSelectResult}
-            onClose={() => setShowSearch(false)}
+            onClose={() => {
+              setShowSearch(false);
+              setSearchSeed("");
+            }}
             offline={offline}
+            onOpenRow={(id) => navigate("row", { id })}
+            onMoreResults={(q) => navigate("search", { q })}
           />
         )}
         {updateBanner && (
@@ -1137,198 +1296,30 @@ export default function App() {
             onClose={() => setShowUpdateModal(false)}
           />
         )}
-        {toast && <div className="toast">{toast}</div>}
-
-        {/* ── Episode check status pill / result card ── */}
-        {episodeCheckStatus && (
-          <div
-            style={{
-              position: "fixed",
-              bottom: 24,
-              left: "calc(var(--sidebar) + 24px)",
-              zIndex: 500,
-              background: "var(--surface2)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius)",
-              boxShadow: "0 8px 24px rgba(0,0,0,0.5)",
-              animation: "slideUp 0.3s ease",
-              minWidth: 260,
-              maxWidth: 400,
-            }}
-          >
-            {episodeCheckStatus === "checking" && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "12px 18px",
-                  fontSize: 14,
-                  color: "var(--text2)",
+        {toast && (
+          <div className="toast" role="status">
+            {toast.msg}
+            {toast.action && (
+              <button
+                type="button"
+                className="toast-action"
+                onClick={() => {
+                  toast.action.run();
+                  setToast(null);
                 }}
               >
-                <span
-                  style={{
-                    display: "inline-block",
-                    width: 14,
-                    height: 14,
-                    border: "2px solid var(--text3)",
-                    borderTopColor: "var(--red)",
-                    borderRadius: "50%",
-                    animation: "spin 0.7s linear infinite",
-                    flexShrink: 0,
-                  }}
-                />
-                {t("app.episodeCheck.checking")}
-              </div>
-            )}
-
-            {episodeCheckStatus === "none" && (
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "12px 18px",
-                  fontSize: 14,
-                  color: "var(--text3)",
-                }}
-              >
-                <span style={{ fontSize: 16 }}>✓</span>
-                {t("app.episodeCheck.none")}
-              </div>
-            )}
-
-            {episodeCheckStatus?.entries && (
-              <div style={{ padding: "14px 18px" }}>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: 10,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: "var(--text)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 7,
-                    }}
-                  >
-                    <span style={{ color: "var(--red)", fontSize: 15 }}>
-                      🎬
-                    </span>
-                    {t("app.episodeCheck.available", {
-                      count: episodeCheckStatus.entries.length,
-                    })}
-                  </div>
-                  <button
-                    onClick={() => {
-                      clearTimeout(episodeDismissTimerRef.current);
-                      setEpisodeCheckStatus(null);
-                    }}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "var(--text3)",
-                      cursor: "pointer",
-                      fontSize: 18,
-                      lineHeight: 1,
-                      padding: "0 2px",
-                    }}
-                    aria-label={t("app.dismiss")}
-                  >
-                    ×
-                  </button>
-                </div>
-                <ul
-                  style={{
-                    margin: 0,
-                    padding: 0,
-                    listStyle: "none",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                  }}
-                >
-                  {episodeCheckStatus.entries.slice(0, 5).map((entry) => (
-                    <li
-                      key={entry.id}
-                      className="episode-check-item"
-                      onClick={() => {
-                        clearTimeout(episodeDismissTimerRef.current);
-                        navigate("tv", {
-                          ...entry.seriesItem,
-                          season: entry.season ?? 1,
-                        });
-                        setEpisodeCheckStatus(null);
-                      }}
-                      style={{
-                        fontSize: 13,
-                        color: "var(--text2)",
-                        padding: "5px 0",
-                        paddingBottom: 7,
-                        borderBottom: "1px solid var(--border)",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 8,
-                        borderRadius: 4,
-                        transition: "color 0.15s",
-                      }}
-                    >
-                      <span
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {entry.title}
-                      </span>
-                      {entry.season != null && (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            color: "var(--text3)",
-                            background: "var(--surface3)",
-                            borderRadius: 4,
-                            padding: "1px 6px",
-                            flexShrink: 0,
-                          }}
-                        >
-                          {t("app.episodeCheck.season", {
-                            number: entry.season,
-                          })}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                  {episodeCheckStatus.entries.length > 5 && (
-                    <li
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text3)",
-                        paddingTop: 2,
-                      }}
-                    >
-                      {t("app.episodeCheck.more", {
-                        count: episodeCheckStatus.entries.length - 5,
-                      })}
-                    </li>
-                  )}
-                </ul>
-              </div>
+                {toast.action.label}
+              </button>
             )}
           </div>
         )}
+        <QuickActionsHost
+          apiKey={apiKey}
+          navigate={navigate}
+          toggleSave={toggleSave}
+          showToast={showToast}
+        />
+
         {closeConfirm && (
           <CloseConfirmModal
             count={closeConfirm.count}
@@ -1340,6 +1331,20 @@ export default function App() {
               setCloseConfirm(null);
               window.electron.respondClose(false);
             }}
+          />
+        )}
+        {profileMenu && (
+          <ProfileMenu
+            anchorEl={profileMenu.el}
+            onClose={() => setProfileMenu(null)}
+            onSettings={() => navigate("settings")}
+            onHelp={() => setShowShortcuts(true)}
+          />
+        )}
+        {powerMenu && (
+          <PowerMenu
+            returnFocus={powerMenu.el}
+            onClose={() => setPowerMenu(null)}
           />
         )}
         {showShortcuts && (

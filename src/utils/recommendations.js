@@ -1,39 +1,124 @@
-// Inputs for the home page's "Recommended" row (design §8.4 — the full
-// weighted taste vector comes later; keep the inputs in one place so it's a
-// local change).
+// Inputs for the home page's "Recommended" row (design §8.4).
 //
-// Seeds: what this profile played or finished recently. Titles marked
-// watched without playing them here (seen elsewhere) count too, as does a
-// show with any finished episode. Exclusions: everything played or watched.
+// Taste comes from the profile's whole watch record, weighted in ONE place
+// (`tasteWeight`) so explicit ratings (§16.2) can replace the inference
+// later as a local change:
+//   - completion: finished titles count fully, a show more the more of it
+//     you've watched, a half-watched movie about half;
+//   - recency: weight halves every HALF_LIFE (old favourites still count);
+//   - something you gave up on and removed from Continue Watching counts
+//     little;
+//   - ratings, once they exist: liked = full, neutral = 0.3, disliked = 0,
+//     and a disliked title is ignored entirely: never a seed, never
+//     suggested. It doesn't penalise similar titles (§16.2).
+// The heaviest titles seed the row; their suggestions are merged by score
+// (see pagedFeed `weightedMerge`), so a title several of your favourites
+// point at comes first.
 
 const DAY = 24 * 60 * 60 * 1000;
-export const SEED_WINDOW_MS = 30 * DAY;
+export const HALF_LIFE_MS = 45 * DAY;
+export const RATING_WEIGHT = { liked: 1, neutral: 0.3, disliked: 0 };
+const DISMISSED_FACTOR = 0.3;
 
-const keyOf = (x) => `${x.media_type || "movie"}_${x.id}`;
+/** Series-level title key: "movie_603", "tv_1396". */
+export const titleKey = (type, id) => `${type === "tv" ? "tv" : "movie"}_${id}`;
 
 /**
- * @param history        [{ id, media_type, watchedAt, ... }]  (store.history)
- * @param watchedTitles  [{ id, media_type, watchedAt }]       (store.watchedTitles)
- * @returns { seeds: [...up to `count`, newest first], exclude: Set<"type_id"> }
+ * Taste weight of one title from its watch_state rows (one per movie, one
+ * per episode). 0 means "not a taste signal".
+ * @param rows    watch rows for this title
+ * @param rating  "liked" | "neutral" | "disliked" | undefined
+ */
+export function tasteWeight(rows, { now = Date.now(), rating } = {}) {
+  if (rating === "disliked") return 0;
+  if (rating && RATING_WEIGHT[rating] != null) return RATING_WEIGHT[rating];
+  // History is what this is built on: a row counts only while it's in
+  // history *and* actually watched — finished, or part-way through. Removed
+  // from history, or marked unwatched (which leaves 0% progress), it stops
+  // counting at once.
+  const live = rows.filter(
+    (w) => w.in_history && (w.completed || (w.progress || 0) > 0),
+  );
+  if (!live.length) return 0;
+  const isTV = live[0].media_type === "tv";
+  const finished = live.filter((w) => w.completed).length;
+  const best = Math.max(
+    ...live.map((w) => (w.completed ? 100 : w.progress || 0)),
+  );
+  let completion;
+  if (isTV) {
+    // One finished episode is a taste; a dozen is a favourite.
+    completion = finished
+      ? Math.min(1, 0.5 + 0.05 * finished)
+      : (best / 100) * 0.5;
+  } else {
+    completion = finished ? 1 : best / 100;
+  }
+  const last = Math.max(
+    ...live.map((w) => Math.max(w.last_played || 0, w.completed_at || 0)),
+  );
+  const recency = Math.pow(0.5, Math.max(0, now - last) / HALF_LIFE_MS);
+  const rewatched = live.some((w) => (w.play_count || 0) > 1) ? 1.2 : 1;
+  const gaveUp =
+    !finished && live.every((w) => w.dismissed_at > w.last_played)
+      ? DISMISSED_FACTOR
+      : 1;
+  return completion * recency * rewatched * gaveUp;
+}
+
+/**
+ * @param watch    store.watch: { [media_key]: watch_state row }
+ * @param ratings  { "movie_603": "liked" | "neutral" | "disliked" } (§16.2;
+ *                 empty until ratings exist)
+ * @returns { seeds: [{ id, media_type, weight }...] heaviest first,
+ *            exclude: Set<"type_id"> never suggested }
  */
 export function recommendationInputs(
-  history = [],
-  watchedTitles = [],
-  { count = 5, now = Date.now() } = {},
+  watch = {},
+  { count = 5, now = Date.now(), ratings = {} } = {},
 ) {
-  const since = now - SEED_WINDOW_MS;
-  const candidates = [...history, ...watchedTitles]
-    .filter((h) => h && h.id != null && h.watchedAt > since)
-    .sort((a, b) => b.watchedAt - a.watchedAt);
-  const seen = new Set();
-  const seeds = [];
-  for (const item of candidates) {
-    const k = keyOf(item);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    seeds.push(item);
-    if (seeds.length >= count) break;
+  const byTitle = new Map();
+  for (const w of Object.values(watch)) {
+    if (!w || w.tmdb_id == null) continue;
+    const k = titleKey(w.media_type, w.tmdb_id);
+    if (!byTitle.has(k)) byTitle.set(k, []);
+    byTitle.get(k).push(w);
   }
-  const exclude = new Set([...history, ...watchedTitles].map(keyOf));
-  return { seeds, exclude };
+  const weighted = [];
+  // The row exists only while something in history is watched (user
+  // request 2026-12-26): ratings alone don't start it, so going back to
+  // nothing watched hides it until you watch something again.
+  let watchedAny = false;
+  for (const [k, rows] of byTitle) {
+    const base = tasteWeight(rows, { now });
+    if (base > 0) watchedAny = true;
+    const weight = ratings[k]
+      ? tasteWeight(rows, { now, rating: ratings[k] })
+      : base;
+    if (weight > 0)
+      weighted.push({
+        id: rows[0].tmdb_id,
+        media_type: rows[0].media_type === "tv" ? "tv" : "movie",
+        weight,
+      });
+  }
+  // Rated titles you never watched here seed alongside the watched ones.
+  for (const [k, rating] of Object.entries(ratings)) {
+    if (byTitle.has(k) || !(RATING_WEIGHT[rating] > 0)) continue;
+    const [type, id] = k.split("_");
+    weighted.push({
+      id: Number(id),
+      media_type: type,
+      weight: RATING_WEIGHT[rating],
+    });
+  }
+  weighted.sort((a, b) => b.weight - a.weight);
+
+  // Never suggest what's in your history or marked watched, nor anything
+  // rated (liked titles are known; disliked ones are unwanted). A title you
+  // removed from history and never finished can come back.
+  const exclude = new Set(Object.keys(ratings));
+  for (const [k, rows] of byTitle)
+    if (rows.some((w) => w.in_history || w.completed)) exclude.add(k);
+  return { seeds: watchedAny ? weighted.slice(0, count) : [], exclude };
 }

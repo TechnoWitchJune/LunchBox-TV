@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { TrashIcon, SubtitlesIcon, SettingsIcon } from "./Icons";
 import { storage, STORAGE_KEYS, secureStorage } from "../utils/storage";
 import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
+import { useTranslation } from "react-i18next";
+import { useConfirm } from "./ConfirmModal";
 
 // ── Subtitle Downloader Modal (for retroactive subtitle download) ──────────────
 export default function SubtitleDownloaderModal({
@@ -11,6 +14,9 @@ export default function SubtitleDownloaderModal({
   onSubtitleDeleted,
   onOpenSettings,
 }) {
+  useModalBehavior(onClose);
+  const { t } = useTranslation();
+  const [confirmEl, ask] = useConfirm();
   const defaultLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en";
   const [subdlApiKey, setSubdlApiKey] = useState(null); // null = not yet loaded
   const [wyzieApiKey, setWyzieApiKey] = useState(null); // null = not yet loaded
@@ -117,12 +123,15 @@ export default function SubtitleDownloaderModal({
   };
 
   const handleDeleteSub = async (sp) => {
-    if (
-      !confirm(
-        `Delete subtitle "${(sp.lang || "?").toUpperCase()}"${sp.release ? ` (${sp.release})` : ""}?`,
-      )
-    )
-      return;
+    const ok = await ask({
+      title: t("subtitles.deleteTitle"),
+      body: t("subtitles.deleteBody", {
+        lang: (sp.lang || "?").toUpperCase(),
+        release: sp.release ? ` (${sp.release})` : "",
+      }),
+      confirmLabel: t("subtitles.deleteAction"),
+    });
+    if (!ok) return;
     setDeletingPath(sp.path);
     try {
       await window.electron.deleteSubtitleFile({
@@ -139,6 +148,7 @@ export default function SubtitleDownloaderModal({
 
   return (
     <>
+      {confirmEl}
       <div
         style={{
           position: "fixed",

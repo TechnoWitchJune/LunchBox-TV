@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
+import { qaProps } from "./quickActions/triggers";
 import { imgUrl, isAnimeContent } from "../utils/api";
 import { StarIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 
@@ -46,6 +47,7 @@ const CarouselSlot = memo(function CarouselSlot({
   ageRating,
   restricted,
   isAnime,
+  qa,
 }) {
   // Hooks must run before the early return (rules-of-hooks): a slot whose
   // item becomes null would otherwise change the hook count and crash.
@@ -91,6 +93,7 @@ const CarouselSlot = memo(function CarouselSlot({
         pointerEvents: "auto",
       }}
       onClick={isCenter ? onSelect : onFocus}
+      data-qa={qa}
     >
       <div className="carousel-poster-wrap">
         {poster ? (
@@ -132,17 +135,31 @@ const CarouselSlot = memo(function CarouselSlot({
         )}
       </div>
 
+      {item._progress > 0 && (
+        <div className="card-progress carousel-progress">
+          <div
+            className="card-progress-fill"
+            style={{ width: `${Math.min(item._progress, 100)}%` }}
+          />
+        </div>
+      )}
       {isCenter && (
         <div className="carousel-info">
           <div className="carousel-info__title">{title}</div>
-          <div className="carousel-info__meta">
-            {year && <span>{year}</span>}
-            {item.media_type && (
-              <span className="carousel-info__type">
-                {item.media_type === "tv" ? "Series" : "Movie"}
-              </span>
-            )}
-          </div>
+          {item._caption ? (
+            <div className="carousel-info__meta">
+              <span>{item._caption}</span>
+            </div>
+          ) : (
+            <div className="carousel-info__meta">
+              {year && <span>{year}</span>}
+              {item.media_type && (
+                <span className="carousel-info__type">
+                  {item.media_type === "tv" ? "Series" : "Movie"}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -150,6 +167,10 @@ const CarouselSlot = memo(function CarouselSlot({
 });
 
 // ── Main component ────────────────────────────────────────────────────────────
+
+// Rows don't move on their own (user request 2026-12-26): the carousel only
+// advances when you page it. Set a period in ms to bring the idle cycle back.
+const AUTO_CYCLE_MS = 0;
 
 export default function TrendingCarousel({
   items,
@@ -160,6 +181,9 @@ export default function TrendingCarousel({
   // Endless rows: more pages exist; called when the user nears the end.
   hasMore = false,
   onNearEnd,
+  surface = "home",
+  // Extra header content, e.g. a "See all" link.
+  headerExtra,
 }) {
   const count = items.length;
   const hasMoreRef = useRef(hasMore);
@@ -210,9 +234,10 @@ export default function TrendingCarousel({
 
   const startCycle = useCallback(() => {
     clearInterval(intervalRef.current);
+    if (!AUTO_CYCLE_MS) return;
     intervalRef.current = setInterval(
       () => go(activeRef.current + 1, { auto: true }),
-      4500,
+      AUTO_CYCLE_MS,
     );
   }, [go]);
 
@@ -238,7 +263,7 @@ export default function TrendingCarousel({
   // Only the carousel that is MOST visible in .main cycles automatically.
 
   useEffect(() => {
-    if (count <= 1) return;
+    if (!AUTO_CYCLE_MS || count <= 1) return;
     const sectionEl = sectionRef.current;
     if (!sectionEl) return;
     const scrollRoot = document.querySelector(".main");
@@ -426,6 +451,7 @@ export default function TrendingCarousel({
         ) : (
           title
         )}
+        {headerExtra}
       </div>
 
       <div
@@ -461,6 +487,16 @@ export default function TrendingCarousel({
                 restricted={isCenter ? ratingData.restricted : false}
                 isAnime={
                   isCenter && idx >= 0 ? isAnimeContent(items[idx]) : false
+                }
+                qa={
+                  idx < 0
+                    ? undefined
+                    : qaProps(items[idx], surface, {
+                        restricted:
+                          !!ratingsMap[
+                            `${items[idx].media_type === "tv" ? "tv" : "movie"}_${items[idx].id}`
+                          ]?.restricted,
+                      })["data-qa"]
                 }
               />
             );

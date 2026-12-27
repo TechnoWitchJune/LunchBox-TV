@@ -17,14 +17,13 @@ import {
   PlayIcon,
   BookmarkIcon,
   BookmarkFillIcon,
-  BackIcon,
   StarIcon,
   FilmIcon,
   WatchedIcon,
   TrailerIcon,
   RatingShieldIcon,
   RatingLockIcon,
-  CastIcon,
+  DownloadIcon,
 } from "../components/Icons";
 import DownloadModal from "../components/DownloadModal";
 import TrailerModal from "../components/TrailerModal";
@@ -43,8 +42,15 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { libraryStore, useLibrary } from "../store/library";
-import AddToListButton from "../components/playlists/AddToListButton";
+import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
+import PlaylistPicker from "../components/quickActions/PlaylistPicker";
+import { takeIntent } from "../utils/intent";
+import { movieAction, actionLabel } from "../utils/primaryAction";
+import { isElectron } from "../utils/storage";
 import { usePlayerStream } from "../components/player/usePlayerStream";
+import DetailsError from "../components/DetailsError";
+import LikeButton from "../components/LikeButton";
+import ExpandableText from "../components/ExpandableText";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 
@@ -57,7 +63,6 @@ export default function MoviePage({
   onHistory,
   progress,
   saveProgress,
-  onBack,
   onSettings,
   onDownloadStarted,
   watched,
@@ -69,11 +74,17 @@ export default function MoviePage({
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(null);
+  const [detailsError, setDetailsError] = useState(false);
+  const [detailsAttempt, setDetailsAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [showDownload, setShowDownload] = useState(false);
   const [trailerKey, setTrailerKey] = useState(null);
   const [showTrailer, setShowTrailer] = useState(false);
   const [showCast, setShowCast] = useState(false);
+  const [moreMenu, setMoreMenu] = useState(null); // { x, y, el }
+  // Download asked for before the stream was captured: open the dialog
+  // as soon as it is (§17.5 WP2 — Download without starting it by hand).
+  const [pendingDownload, setPendingDownload] = useState(false);
   const credits = useCredits("movie", item.id, apiKey);
 
   // Accent colour + subtitle lang come from App-level state (via props),
@@ -226,17 +237,20 @@ export default function MoviePage({
 
   useEffect(() => {
     let mounted = true;
+    setDetailsError(false);
     tmdbFetch(`/movie/${item.id}`, apiKey)
       .then((d) => {
         if (mounted) setDetails(d);
       })
       .catch(() => {
-        if (mounted) setDetails(item);
+        if (!mounted) return;
+        setDetails(item);
+        setDetailsError(true);
       });
     return () => {
       mounted = false;
     };
-  }, [item.id, apiKey]);
+  }, [item.id, apiKey, detailsAttempt]);
 
   useEffect(() => {
     let mounted = true;
@@ -331,6 +345,41 @@ export default function MoviePage({
     onHistory({ ...d, media_type: "movie" });
   }, [d, onHistory, clearCaptured]);
 
+  // Smart primary action (§17.5 WP2).
+  const watchRow = useLibrary((s) => s.watch[`movie:${item.id}`]);
+  const primary = useMemo(() => {
+    const a = movieAction(
+      watchRow ? { [`movie:${item.id}`]: watchRow } : {},
+      item.id,
+    );
+    if (a.kind === "resume" && a.minutesLeft == null && d.runtime > 0) {
+      a.minutesLeft = Math.max(1, Math.ceil(d.runtime - a.seconds / 60));
+    }
+    return a;
+  }, [watchRow, item.id, d.runtime]);
+
+  const startDownload = useCallback(() => {
+    if (playing && m3u8Url) return setShowDownload(true);
+    setPendingDownload(true);
+    if (!playing) handlePlay();
+  }, [playing, m3u8Url, handlePlay]);
+
+  useEffect(() => {
+    if (pendingDownload && m3u8Url) {
+      setPendingDownload(false);
+      setShowDownload(true);
+    }
+  }, [pendingDownload, m3u8Url]);
+
+  // "Open this title and play / download" from elsewhere (quick actions,
+  // Continue Watching, the hero). Taken once per navigation.
+  useEffect(() => {
+    const intent = takeIntent(item);
+    if (intent?.action === "play") handlePlay();
+    else if (intent?.action === "download") startDownload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item]);
+
   const handleSetDownloaderFolder = useCallback((folder) => {
     setDownloaderFolder(folder);
     storage.set("downloaderFolder", folder);
@@ -372,6 +421,14 @@ export default function MoviePage({
 
   return (
     <div className="fade-in">
+      {!details && (
+        <div className="details-loading" role="status">
+          <div className="spinner" />
+        </div>
+      )}
+      {detailsError && (
+        <DetailsError onRetry={() => setDetailsAttempt((n) => n + 1)} />
+      )}
       <div className="detail-hero">
         <div
           className="detail-bg"
@@ -447,7 +504,10 @@ export default function MoviePage({
                 )}
               </div>
             )}
-            <p className="detail-overview">{displayOverview}</p>
+            <ExpandableText
+              className="detail-overview"
+              text={displayOverview}
+            />
             {(!isWatched || rewatching) && displayPct > 0 && (
               <div className="progress-bar-row" style={{ marginBottom: 12 }}>
                 <div className="progress-bar-outer">
@@ -481,32 +541,24 @@ export default function MoviePage({
                   {t("movie.restricted")}
                 </button>
               ) : (
-                <>
-                  <button className="btn btn-primary" onClick={handlePlay}>
-                    <PlayIcon />{" "}
-                    {playing
-                      ? t("movie.restart")
-                      : resumeSecs > 0
-                        ? rewatching
-                          ? t("movie.resumeRewatch")
-                          : t("movie.resume")
-                        : t("movie.play")}
-                  </button>
-                  {!playing && resumeSecs > 0 && (
-                    <button
-                      className="btn btn-secondary"
-                      onClick={() => {
-                        // From the top; a watched title stays watched.
-                        saveProgress(progressKey, 0, { seconds: 0 });
-                        storage.set("dlTime_" + progressKey, null);
-                        handlePlay();
-                      }}
-                    >
-                      {t("movie.startOver")}
-                    </button>
-                  )}
-                </>
+                <button
+                  className="btn btn-primary"
+                  data-primary-action
+                  onClick={handlePlay}
+                >
+                  <PlayIcon />{" "}
+                  {playing ? t("movie.restart") : actionLabel(primary, t)}
+                </button>
               )}
+              <LikeButton item={item} mediaType="movie" />
+              <button
+                className="btn btn-secondary"
+                onClick={onSave}
+                aria-pressed={isSaved}
+              >
+                {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
+                {t("actions.watchLater")}
+              </button>
               {trailerKey &&
                 (restricted ? (
                   <button
@@ -524,60 +576,59 @@ export default function MoviePage({
                     <TrailerIcon /> {t("movie.trailer")}
                   </button>
                 ))}
-              <button
-                className="btn btn-secondary"
-                onClick={() => setShowCast(true)}
-              >
-                <CastIcon /> {t("movie.cast")}
-              </button>
-              <button className="btn btn-secondary" onClick={onSave}>
-                {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
-                {isSaved ? t("movie.saved") : t("movie.save")}
-              </button>
-              <AddToListButton item={{ ...d, media_type: "movie" }} />
-              {!isUnreleased &&
-                (isWatched ? (
+              {isElectron &&
+                !isUnreleased &&
+                !restricted &&
+                (movieDownload ? (
                   <button
-                    className="btn btn-ghost watched-btn"
-                    onClick={() => onMarkUnwatched?.(progressKey)}
+                    className="btn btn-secondary"
+                    onClick={() => onGoToDownloads?.(movieDownload.id)}
                   >
-                    <WatchedIcon size={16} />{" "}
-                    {playCount > 1
-                      ? t("movie.watchedTimes", { count: playCount })
-                      : t("movie.watched")}
+                    <DownloadIcon /> {t("actions.inDownloads")}
                   </button>
                 ) : (
-                  <>
-                    <button
-                      className="btn btn-ghost"
-                      onClick={() => onMarkWatched?.(progressKey)}
-                    >
-                      {t("movie.markWatched")}
-                    </button>
-                    {hasProgress && (
-                      <button
-                        className="btn btn-ghost"
-                        style={{ fontSize: 13 }}
-                        onClick={() => {
-                          saveProgress(progressKey, 0);
-                          storage.set("dlTime_" + progressKey, null);
-                        }}
-                      >
-                        {t("movie.notStarted")}
-                      </button>
-                    )}
-                  </>
+                  <button
+                    className="btn btn-secondary"
+                    onClick={startDownload}
+                    disabled={pendingDownload}
+                  >
+                    <DownloadIcon /> {t("actions.download")}
+                  </button>
                 ))}
-              <button className="btn btn-ghost" onClick={onBack}>
-                <BackIcon /> {t("movie.back")}
+              <button
+                className="btn btn-ghost"
+                aria-haspopup="menu"
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setMoreMenu({
+                    x: r.left,
+                    y: r.bottom + 4,
+                    el: e.currentTarget,
+                  });
+                }}
+              >
+                {t("actions.more")} ▾
               </button>
             </div>
+            {isWatched && (
+              <div className="detail-watched-line">
+                <WatchedIcon size={14} />{" "}
+                {playCount > 1
+                  ? t("movie.watchedTimes", { count: playCount })
+                  : t("movie.watched")}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {playing && !restricted && !isUnreleased && (
         <div className="section">
+          <div className="player-close-row">
+            <button className="btn btn-ghost" onClick={() => setPlaying(false)}>
+              ✕ {t("actions.closePlayer")}
+            </button>
+          </div>
           <Player
             stream={stream}
             directUrl={playerDirectUrl}
@@ -616,23 +667,6 @@ export default function MoviePage({
               </span>
             </div>
           )}
-          <div className="progress-mark-row">
-            <span
-              style={{ fontSize: 12, color: "var(--text3)", marginRight: 4 }}
-            >
-              {t("movie.markProgress")}
-            </span>
-            {[25, 50, 75, 100].map((p) => (
-              <button
-                key={p}
-                className="btn btn-ghost"
-                style={{ padding: "5px 14px", fontSize: 12 }}
-                onClick={() => saveProgress(progressKey, p)}
-              >
-                {p}%
-              </button>
-            ))}
-          </div>
         </div>
       )}
 
@@ -659,6 +693,60 @@ export default function MoviePage({
             })}
           </div>
         </div>
+      )}
+
+      {moreMenu && (
+        <QuickActionsMenu
+          anchor={moreMenu}
+          title={title}
+          returnFocus={moreMenu.el}
+          onClose={() => setMoreMenu(null)}
+          groups={[
+            [{ id: "cast", label: t("actions.cast") }],
+            [
+              {
+                id: "addToPlaylist",
+                label: t("actions.addToPlaylist"),
+                submenu: () => (
+                  <PlaylistPicker item={{ ...d, media_type: "movie" }} />
+                ),
+              },
+            ],
+            [
+              ...(isUnreleased
+                ? []
+                : [
+                    isWatched
+                      ? {
+                          id: "markUnwatched",
+                          label: t("actions.markUnwatched"),
+                        }
+                      : { id: "markWatched", label: t("actions.markWatched") },
+                  ]),
+              ...(resumeSecs > 0 && !restricted && !isUnreleased
+                ? [{ id: "startOver", label: t("actions.startOver") }]
+                : []),
+              ...(hasProgress && !isWatched
+                ? [{ id: "clearProgress", label: t("actions.clearProgress") }]
+                : []),
+            ],
+          ].filter((g) => g.length)}
+          onSelect={(id) => {
+            setMoreMenu(null);
+            if (id === "cast") setShowCast(true);
+            else if (id === "markWatched") onMarkWatched?.(progressKey);
+            else if (id === "markUnwatched") onMarkUnwatched?.(progressKey);
+            else if (id === "startOver") {
+              // From the top; a watched title stays watched.
+              saveProgress(progressKey, 0, { seconds: 0 });
+              storage.set("dlTime_" + progressKey, null);
+              handlePlay();
+            } else if (id === "clearProgress") {
+              saveProgress(progressKey, 0);
+              storage.set("dlTime_" + progressKey, null);
+            }
+          }}
+        />
       )}
 
       {showTrailer && trailerKey && (

@@ -34,4 +34,18 @@ describe("router", () => {
     const keys = r.getState().stack.map((e) => e.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
+
+  it("goTo pops back to a top-level route already in the stack", () => {
+    const r = createRouter("home");
+    r.getState().navigate("movie", { id: 1 });
+    r.getState().navigate("tv", { id: 2 });
+    r.getState().goTo("home");
+    expect(r.getState().stack.map((e) => e.name)).toEqual(["home"]);
+    r.getState().goTo("history");
+    r.getState().navigate("movie", { id: 3 });
+    r.getState().goTo("history");
+    expect(r.getState().stack.map((e) => e.name)).toEqual(["home", "history"]);
+    r.getState().goTo("history");
+    expect(r.getState().stack).toHaveLength(2);
+  });
 });

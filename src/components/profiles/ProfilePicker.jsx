@@ -14,7 +14,9 @@ export default function ProfilePicker() {
   const profiles = useSession((s) => s.profiles);
   const adultVerified = useSession((s) => s.adultVerified);
   // pick | manage | edit | pin (entering) | unlock (editing a guarded profile)
-  const [mode, setMode] = useState({ kind: "pick" });
+  const [mode, setMode] = useState(() => ({
+    kind: sessionStore.getState().pickerMode === "manage" ? "manage" : "pick",
+  }));
   const [error, setError] = useState(null);
 
   const enter = async (p) => {
@@ -44,6 +46,7 @@ export default function ProfilePicker() {
 
   const leaveManage = () => {
     sessionStore.getState().lockSettings();
+    sessionStore.setState({ pickerMode: "pick" });
     setMode({ kind: "pick" });
   };
 

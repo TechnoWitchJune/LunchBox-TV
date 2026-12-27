@@ -36,6 +36,8 @@ const ENTITIES = {
       "pin_hash",
       "is_kid",
       "created",
+      "avatar_seed",
+      "avatar_style",
       "updated_at",
     ],
   },
@@ -58,8 +60,17 @@ const ENTITIES = {
       "in_history",
       "position_at",
       "positions",
+      "dismissed_at",
       "updated_at",
     ],
+    // NOT NULL columns added by migrations: records from devices on an
+    // older version don't carry them.
+    defaults: {
+      completed_at: 0,
+      position_at: 0,
+      positions: "{}",
+      dismissed_at: 0,
+    },
   },
   playlists: {
     pk: ["id"],
@@ -86,6 +97,11 @@ const ENTITIES = {
 const plain = (row) => (row ? { ...row } : null);
 const newId = (prefix) => `${prefix}_${crypto.randomBytes(6).toString("hex")}`;
 const watchlistIdFor = (profileId) => `wl_${profileId}`;
+// "Liked" (user request 2026-12-26): a built-in playlist like Watch Later,
+// with a deterministic id so devices merge it. Membership IS the profile's
+// "liked" rating (§16.2); see src/utils/ratings.js.
+const likedIdFor = (profileId) => `liked_${profileId}`;
+const SYSTEM_KINDS = new Set(["watchlist", "liked"]);
 
 function createRepo(db, { now = Date.now } = {}) {
   const stmtCache = new Map();
@@ -194,7 +210,19 @@ function createRepo(db, { now = Date.now } = {}) {
     return { ...rest, has_pin: !!pin_hash };
   }
 
-  function createProfile({ name, is_kid = 0, avatar = null, id } = {}) {
+  const cleanSeed = (s) =>
+    s == null || !String(s).trim() ? null : String(s).trim().slice(0, 40);
+  const cleanStyle = (s) =>
+    typeof s === "string" && /^[a-z0-9-]{1,40}$/.test(s) ? s : null;
+
+  function createProfile({
+    name,
+    is_kid = 0,
+    avatar = null,
+    avatar_seed = null,
+    avatar_style = null,
+    id,
+  } = {}) {
     const clean = String(name ?? "").trim();
     if (!clean) throw new Error("Profile name is required");
     return tx(() => {
@@ -207,8 +235,11 @@ function createRepo(db, { now = Date.now } = {}) {
         pin_hash: null,
         is_kid: is_kid ? 1 : 0,
         created: now(),
+        avatar_seed: cleanSeed(avatar_seed),
+        avatar_style: cleanStyle(avatar_style),
       });
       ensureWatchlist(p.id);
+      ensureLiked(p.id);
       return publicProfile(p);
     });
   }
@@ -224,6 +255,10 @@ function createRepo(db, { now = Date.now } = {}) {
     }
     if (patch.is_kid !== undefined) next.is_kid = patch.is_kid ? 1 : 0;
     if (patch.avatar !== undefined) next.avatar = patch.avatar;
+    if (patch.avatar_seed !== undefined)
+      next.avatar_seed = cleanSeed(patch.avatar_seed);
+    if (patch.avatar_style !== undefined)
+      next.avatar_style = cleanStyle(patch.avatar_style);
     if (patch.pin_hash !== undefined) next.pin_hash = patch.pin_hash;
     return publicProfile(put("profiles", next));
   }
@@ -278,6 +313,7 @@ function createRepo(db, { now = Date.now } = {}) {
       in_history: 0,
       position_at: 0,
       positions: "{}",
+      dismissed_at: 0,
     };
   }
 
@@ -356,15 +392,23 @@ function createRepo(db, { now = Date.now } = {}) {
    * seen elsewhere) or not. Finishing resets the resume position and counts a
    * play; finishing a rewatch counts another. Unmarking keeps the position.
    */
-  function setCompleted(profileId, info, completed) {
+  /** @param opts.history  also put it in the history (marking watched) */
+  function setCompleted(profileId, info, completed, { history = false } = {}) {
     return updateWatch(profileId, info, (row, existed) => {
       const t = now();
       if (completed) {
-        if (existed && isFinished(row)) return false;
-        row.play_count += 1;
-        row.completed = 1;
-        row.completed_at = t;
-        setPosition(row, { pos: 0, pct: 0, fin: 1, at: t });
+        const finished = existed && isFinished(row);
+        if (finished && (!history || row.in_history)) return false;
+        if (!finished) {
+          row.play_count += 1;
+          row.completed = 1;
+          row.completed_at = t;
+          setPosition(row, { pos: 0, pct: 0, fin: 1, at: t });
+        }
+        if (history) {
+          row.in_history = 1;
+          row.last_played = t;
+        }
       } else {
         if (!existed || !row.completed) return false;
         row.completed = 0;
@@ -374,9 +418,24 @@ function createRepo(db, { now = Date.now } = {}) {
   }
 
   /** setCompleted for many items at once (a season, a whole show). */
-  function setCompletedMany(profileId, infos, completed) {
+  function setCompletedMany(profileId, infos, completed, opts = {}) {
     return tx(() =>
-      infos.map((info) => setCompleted(profileId, info, completed)),
+      infos.map((info) => setCompleted(profileId, info, completed, opts)),
+    );
+  }
+
+  /**
+   * "Remove from Continue Watching": hide these rows from the row until
+   * they're played again. Progress and watched state are untouched.
+   * `undo` clears the mark again (the undo toast).
+   */
+  function dismissFromContinue(profileId, mediaKeys, undo = false) {
+    const t = undo ? 0 : now();
+    return tx(() =>
+      mediaKeys
+        .map((k) => getWatch(profileId, k))
+        .filter(Boolean)
+        .map((cur) => put("watch_state", { ...cur, dismissed_at: t })),
     );
   }
 
@@ -384,6 +443,13 @@ function createRepo(db, { now = Date.now } = {}) {
     const cur = getWatch(profileId, mediaKey);
     if (!cur || !cur.in_history) return cur;
     return put("watch_state", { ...cur, in_history: 0 });
+  }
+
+  /** Undo for removeFromHistory. */
+  function restoreToHistory(profileId, mediaKey) {
+    const cur = getWatch(profileId, mediaKey);
+    if (!cur || cur.in_history) return cur;
+    return put("watch_state", { ...cur, in_history: 1 });
   }
 
   /** Settings → "Clear watch data": all progress, watched and history. */
@@ -417,8 +483,21 @@ function createRepo(db, { now = Date.now } = {}) {
     return put("playlists", {
       id,
       profile_id: profileId,
-      name: "Watchlist",
+      name: "Watch Later",
       kind: "watchlist",
+      created: now(),
+    });
+  }
+
+  function ensureLiked(profileId) {
+    const id = likedIdFor(profileId);
+    const existing = get("SELECT * FROM playlists WHERE id=?", id);
+    if (existing) return existing;
+    return put("playlists", {
+      id,
+      profile_id: profileId,
+      name: "Liked",
+      kind: "liked",
       created: now(),
     });
   }
@@ -427,7 +506,7 @@ function createRepo(db, { now = Date.now } = {}) {
     all(
       `SELECT p.*, (SELECT count(*) FROM playlist_items i WHERE i.playlist_id=p.id) AS item_count
        FROM playlists p WHERE profile_id=?
-       ORDER BY (kind='watchlist') DESC, created, id`,
+       ORDER BY (kind='watchlist') DESC, (kind='liked') DESC, created, id`,
       profileId,
     );
 
@@ -446,6 +525,8 @@ function createRepo(db, { now = Date.now } = {}) {
   function renamePlaylist(id, name) {
     const cur = get("SELECT * FROM playlists WHERE id=?", id);
     if (!cur) throw new Error("No such playlist");
+    if (SYSTEM_KINDS.has(cur.kind))
+      throw new Error(`The ${cur.kind} list can't be renamed`);
     const clean = String(name ?? "").trim();
     if (!clean) throw new Error("Playlist name is required");
     return put("playlists", { ...cur, name: clean.slice(0, 80) });
@@ -454,8 +535,8 @@ function createRepo(db, { now = Date.now } = {}) {
   function deletePlaylist(id) {
     const cur = get("SELECT * FROM playlists WHERE id=?", id);
     if (!cur) return;
-    if (cur.kind === "watchlist") {
-      throw new Error("The watchlist can't be deleted");
+    if (SYSTEM_KINDS.has(cur.kind)) {
+      throw new Error(`The ${cur.kind} list can't be deleted`);
     }
     dropPlaylist(id);
   }
@@ -848,7 +929,9 @@ function createRepo(db, { now = Date.now } = {}) {
       }
       const cols = def.cols;
       const values = cols.map((c) =>
-        c === "updated_at" ? result.row.ts : (data[c] ?? null),
+        c === "updated_at"
+          ? result.row.ts
+          : (data[c] ?? def.defaults?.[c] ?? null),
       );
       const nonPk = cols.filter((c) => !def.pk.includes(c));
       run(
@@ -1023,6 +1106,7 @@ function createRepo(db, { now = Date.now } = {}) {
     const profile = publicProfile(getProfileRow(profileId));
     if (!profile) return null;
     ensureWatchlist(profileId);
+    ensureLiked(profileId);
     const playlists = listPlaylists(profileId);
     const items = {};
     for (const pl of playlists) items[pl.id] = listItems(pl.id);
@@ -1052,13 +1136,17 @@ function createRepo(db, { now = Date.now } = {}) {
     saveProgress,
     setCompleted,
     setCompletedMany,
+    dismissFromContinue,
     removeFromHistory,
+    restoreToHistory,
     clearWatchData,
     listWatch,
     listHistory,
     // playlists
     watchlistIdFor,
     ensureWatchlist,
+    likedIdFor,
+    ensureLiked,
     listPlaylists,
     createPlaylist,
     renamePlaylist,
@@ -1117,4 +1205,5 @@ module.exports = {
   HOUSEHOLD_ID,
   HISTORY_LIMIT,
   watchlistIdFor,
+  likedIdFor,
 };

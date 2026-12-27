@@ -6,7 +6,7 @@ import { PagedFeed } from "./pagedFeed";
  * changes; the previous items stay on screen until its first batch lands so
  * rows don't flash empty.
  *
- * @returns { items, hasMore, loading, error, loadMore }
+ * @returns { items, hasMore, loading, error, loadMore, retry }
  */
 export function usePagedFeed({
   feedKey,
@@ -16,6 +16,8 @@ export function usePagedFeed({
   exclude,
   initial,
   pageSize,
+  merge,
+  filter,
 }) {
   const [state, setState] = useState({
     items: [],
@@ -24,9 +26,18 @@ export function usePagedFeed({
     error: false,
   });
   const feedRef = useRef(null);
+  const [attempt, setAttempt] = useState(0);
   // Only feedKey restarts the feed; the rest is read at creation time.
   const argsRef = useRef(null);
-  argsRef.current = { sources, fetchJson, exclude, initial, pageSize };
+  argsRef.current = {
+    sources,
+    fetchJson,
+    exclude,
+    initial,
+    pageSize,
+    merge,
+    filter,
+  };
 
   const run = useCallback(async (feed) => {
     setState((s) => ({ ...s, loading: true }));
@@ -46,7 +57,10 @@ export function usePagedFeed({
 
   useEffect(() => {
     if (!enabled) {
+      // Switched off (e.g. Recommended lost its last seed): drop what it
+      // showed, so the row goes away instead of keeping stale items.
       feedRef.current = null;
+      setState({ items: [], hasMore: false, loading: false, error: false });
       return;
     }
     const feed = new PagedFeed(argsRef.current);
@@ -55,12 +69,15 @@ export function usePagedFeed({
     return () => {
       if (feedRef.current === feed) feedRef.current = null;
     };
-  }, [feedKey, enabled, run]);
+  }, [feedKey, enabled, run, attempt]);
 
   const loadMore = useCallback(() => {
     const feed = feedRef.current;
     if (feed?.canLoad()) run(feed);
   }, [run]);
 
-  return { ...state, loadMore };
+  // Start over after a failure (row error card's Retry).
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return { ...state, loadMore, retry };
 }

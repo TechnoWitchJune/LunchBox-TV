@@ -30,8 +30,15 @@ export const PROFILE_KEYS = new Set([
   "homeRowVisible",
   "homeViewMode",
   "librarySort",
+  "libraryTab",
+  "libraryView",
   "historyEnabled",
   "searchHistory",
+  "searchLastQuery",
+  // Top-bar clock (§17.5 WP3)
+  "clockShow",
+  "clockTimeZone",
+  "clockFormat",
   // Notifications about the profile's own titles
   "notifyNewEpisode",
 ]);

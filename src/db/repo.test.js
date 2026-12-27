@@ -62,6 +62,26 @@ describe("schema", () => {
 });
 
 describe("profiles", () => {
+  it("keeps a generated picture's seed (trimmed; blank = follow the name)", () => {
+    const p = repo.createProfile({ name: "Ana", avatar_seed: "  Ana  " });
+    expect(p.avatar_seed).toBe("Ana");
+    expect(repo.updateProfile(p.id, { name: "Anabel" }).avatar_seed).toBe(
+      "Ana",
+    );
+    expect(repo.updateProfile(p.id, { avatar_seed: " " }).avatar_seed).toBe(
+      null,
+    );
+    expect(repo.createProfile({ name: "Bo" }).avatar_seed).toBe(null);
+  });
+
+  it("stores the generated picture's style (null = default)", () => {
+    const p = repo.createProfile({ name: "Ana", avatar_style: "bottts" });
+    expect(p.avatar_style).toBe("bottts");
+    expect(
+      repo.updateProfile(p.id, { avatar_style: "Bad Style!" }).avatar_style,
+    ).toBe(null);
+  });
+
   it("creates a profile in the implicit household with a watchlist", () => {
     const p = repo.createProfile({ name: "  Me  " });
     expect(p).toMatchObject({
@@ -74,6 +94,12 @@ describe("profiles", () => {
       expect.objectContaining({
         id: `wl_${p.id}`,
         kind: "watchlist",
+        item_count: 0,
+      }),
+      expect.objectContaining({
+        id: `liked_${p.id}`,
+        kind: "liked",
+        name: "Liked",
         item_count: 0,
       }),
     ]);
@@ -112,13 +138,14 @@ describe("profiles", () => {
         "playlist_items",
         "playlists",
         "playlists", // watchlist
+        "playlists", // liked
         "profile_settings",
         "profiles",
         "watch_state",
       ].sort(),
     );
     const tombs = db.prepare("SELECT entity FROM tombstones").all();
-    expect(tombs).toHaveLength(6);
+    expect(tombs).toHaveLength(7);
   });
 });
 
@@ -246,11 +273,16 @@ describe("playlists", () => {
     expect(order()).toEqual([1, 2]);
   });
 
-  it("the watchlist can't be deleted; user playlists can", () => {
+  it("system lists can't be deleted or renamed; user playlists can", () => {
     expect(() => repo.deletePlaylist(repo.watchlistIdFor(pid))).toThrow();
+    expect(() => repo.deletePlaylist(repo.likedIdFor(pid))).toThrow();
+    expect(() => repo.renamePlaylist(repo.likedIdFor(pid), "X")).toThrow();
     repo.addItem(plId, movie(1));
     repo.deletePlaylist(plId);
-    expect(repo.listPlaylists(pid).map((p) => p.kind)).toEqual(["watchlist"]);
+    expect(repo.listPlaylists(pid).map((p) => p.kind)).toEqual([
+      "watchlist",
+      "liked",
+    ]);
   });
 
   it.each([

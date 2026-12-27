@@ -1,4 +1,5 @@
-import { Fragment, useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import ColorPicker, { HexInput } from "../components/settings/ColorPicker";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
@@ -13,10 +14,29 @@ import { clearTmdbCache } from "../utils/api";
 import {
   ACCENT_PRESETS,
   applyAccentColor,
+  normalizeHex,
   THEME_PRESETS,
   applyTheme,
   DEFAULT_CUSTOM_VARS,
 } from "../utils/appearance";
+import {
+  readClockSettings,
+  timeZoneList,
+  CLOCK_KEYS,
+  CLOCK_CHANGED_EVENT,
+} from "../utils/clock";
+import {
+  useAutosave,
+  notifySaved,
+  SETTINGS_SAVED_EVENT,
+} from "../utils/useAutosave";
+import {
+  CATEGORIES,
+  catsFor,
+  firstCat,
+  resolveView,
+} from "../utils/settingsView";
+import { TAB_STEP_EVENT } from "../utils/tabStep";
 import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
 import { DEFAULT_INVIDIOUS_BASE } from "../components/TrailerModal";
 import { RATING_COUNTRIES } from "../utils/ageRating";
@@ -43,6 +63,8 @@ import { formatBytes } from "../utils/storage";
 import Avatar from "../components/profiles/Avatar";
 import GuardPad from "../components/profiles/GuardPad";
 import ProfileEditor from "../components/profiles/ProfileEditor";
+import DownloadsSetup from "../components/downloads/DownloadsSetup";
+import ReorderButtons, { moveItem } from "../components/ReorderButtons";
 import brand from "../brand.json";
 
 // ── Custom Select ─────────────────────────────────────────────────────────────
@@ -137,13 +159,22 @@ function SettingsSelect({ value, onChange, options, style }) {
           {options.map((o) => {
             const active = String(o.value) === String(value);
             return (
-              <div
+              <button
+                type="button"
                 key={o.value}
-                onMouseDown={() => {
+                role="option"
+                aria-selected={active}
+                className="settings-select-option"
+                onClick={() => {
                   onChange(o.value);
                   setOpen(false);
                 }}
                 style={{
+                  display: "block",
+                  width: "100%",
+                  textAlign: "left",
+                  border: "none",
+                  font: "inherit",
                   padding: "8px 12px",
                   fontSize: 14,
                   borderRadius: 7,
@@ -163,7 +194,7 @@ function SettingsSelect({ value, onChange, options, style }) {
                 }}
               >
                 {o.label}
-              </div>
+              </button>
             );
           })}
         </div>
@@ -790,7 +821,6 @@ function HomeLayoutSection() {
     return v;
   });
   const [viewMode, setViewMode] = useState(() => loadHomeViewMode());
-  const [saved, setSaved] = useState(false);
   const dragItem = useRef(null);
   const dragOver = useRef(null);
 
@@ -817,9 +847,9 @@ function HomeLayoutSection() {
     storage.set(STORAGE_KEYS.HOME_ROW_ORDER, order);
     storage.set(STORAGE_KEYS.HOME_ROW_VISIBLE, visible);
     saveHomeViewMode(viewMode);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [order, visible, viewMode]);
 
   const rowLabels = Object.fromEntries(
     HOME_ROWS.map((r) => [r.id, r.labelKey ? t(r.labelKey) : r.label]),
@@ -952,6 +982,12 @@ function HomeLayoutSection() {
               {rowLabels[id] || id}
             </span>
 
+            <ReorderButtons
+              index={idx}
+              count={order.length}
+              label={rowLabels[id] || id}
+              onMove={(from, to) => setOrder((o) => moveItem(o, from, to))}
+            />
             {/* Toggle */}
             <Toggle
               value={visible[id]}
@@ -973,16 +1009,7 @@ function HomeLayoutSection() {
           alignItems: "center",
           gap: 12,
         }}
-      >
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.homeLayout.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
+      ></div>
     </div>
   );
 }
@@ -1001,7 +1028,6 @@ function ScheduledBackupSection() {
   const [backupPath, setBackupPath] = useState("");
   const [keepCount, setKeepCount] = useState(5);
   const [frequency, setFrequency] = useState("startup");
-  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -1039,9 +1065,12 @@ function ScheduledBackupSection() {
     const existing = await window.electron.getScheduledBackupSettings();
     if (existing?.lastRun) settings.lastRun = existing.lastRun;
     await window.electron.setScheduledBackupSettings(settings);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [enabled, backupPath, keepCount, frequency], {
+    delay: 600,
+    skip: loading,
+  });
 
   if (!isElectron || loading) return null;
 
@@ -1161,16 +1190,7 @@ function ScheduledBackupSection() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button className="btn btn-primary" onClick={handleSave}>
-              {t("settings.common.save")}
-            </button>
-            {saved && (
-              <span style={{ fontSize: 13, color: "#48c774" }}>
-                {t("settings.common.savedCheck")}
-              </span>
-            )}
-          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
         </>
       )}
 
@@ -1300,11 +1320,20 @@ function BackupRestoreSection({ onRestored }) {
 
 // ── Start Page Section ────────────────────────────────────────────────────────
 // ── Appearance Section ────────────────────────────────────────────────────────
+const CUSTOM_ACCENT_KEY = "accentCustomHex";
 function AppearanceSection() {
   const { t } = useTranslation();
   const [accent, setAccent] = useState(
     () => storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red",
   );
+  // A hex accent is a custom colour; remember the last one for the swatch.
+  const isCustomAccent = !!normalizeHex(accent) && accent.startsWith("#");
+  const [customAccent, setCustomAccent] = useState(
+    () => storage.get(CUSTOM_ACCENT_KEY) || (isCustomAccent ? accent : null),
+  );
+  useEffect(() => {
+    if (customAccent) storage.set(CUSTOM_ACCENT_KEY, customAccent);
+  }, [customAccent]);
   const [fontSize, setFontSize] = useState(
     () => storage.get(STORAGE_KEYS.FONT_SIZE) || "normal",
   );
@@ -1313,9 +1342,6 @@ function AppearanceSection() {
   );
   const [noAnim, setNoAnim] = useState(
     () => !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),
-  );
-  const [gamepadEnabled, setGamepadEnabled] = useState(
-    () => storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false,
   );
   const [accentInPlayer, setAccentInPlayer] = useState(
     () => storage.get(STORAGE_KEYS.ACCENT_IN_PLAYER) !== false,
@@ -1328,7 +1354,6 @@ function AppearanceSection() {
       storage.get(STORAGE_KEYS.CUSTOM_THEME_VARS) || { ...DEFAULT_CUSTOM_VARS },
   );
   const [showCustomEditor, setShowCustomEditor] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   // Remember the committed (saved) values to revert on unmount if unsaved
   const committedRef = useRef({
@@ -1373,10 +1398,6 @@ function AppearanceSection() {
     storage.set(STORAGE_KEYS.FONT_SIZE, fontSize);
     storage.set(STORAGE_KEYS.COMPACT_MODE, compact ? 1 : 0);
     storage.set(STORAGE_KEYS.REDUCE_ANIMATIONS, noAnim ? 1 : 0);
-    storage.set(STORAGE_KEYS.GAMEPAD_ENABLED, gamepadEnabled);
-    window.dispatchEvent(
-      new CustomEvent("streambert:gamepad-settings-changed"),
-    );
     storage.set(STORAGE_KEYS.THEME, theme);
     if (theme === "custom") {
       storage.set(STORAGE_KEYS.CUSTOM_THEME_VARS, customVars);
@@ -1394,9 +1415,17 @@ function AppearanceSection() {
     committedRef.current = { accent, theme, customVars };
     // Notify App.jsx so playerSettings prop (accent + lang) is refreshed
     window.dispatchEvent(new CustomEvent("streambert:player-settings-changed"));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [
+    accent,
+    accentInPlayer,
+    fontSize,
+    compact,
+    noAnim,
+    theme,
+    customVars,
+  ]);
 
   const CUSTOM_VAR_LABELS = {
     "--bg": t("settings.appearance.varBg"),
@@ -1543,15 +1572,11 @@ function AppearanceSection() {
                     >
                       {label}
                     </div>
-                    <div
-                      style={{
-                        fontSize: 11,
-                        color: "var(--text3)",
-                        fontFamily: "monospace",
-                      }}
-                    >
-                      {customVars[prop]}
-                    </div>
+                    <HexInput
+                      value={customVars[prop] || ""}
+                      label={label}
+                      onChange={(hex) => handleCustomVarChange(prop, hex)}
+                    />
                   </div>
                 </div>
               ))}
@@ -1618,12 +1643,42 @@ function AppearanceSection() {
               }}
             />
           ))}
+          <button
+            type="button"
+            className={`accent-custom-swatch${isCustomAccent ? " active" : ""}`}
+            data-accent-custom
+            onClick={() => {
+              const hex = customAccent || "#3fa9f5";
+              setAccent(hex);
+              applyAccentColor(hex);
+            }}
+            title={t("settings.appearance.accents.custom")}
+            aria-label={t("settings.appearance.accents.custom")}
+            aria-pressed={isCustomAccent}
+            style={
+              isCustomAccent
+                ? { outline: `2px solid ${accent}`, outlineOffset: 2 }
+                : undefined
+            }
+          />
         </div>
         <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 8 }}>
           {t("settings.appearance.accentApplied", {
-            colour: t(`settings.appearance.accents.${accent}`),
+            colour: isCustomAccent
+              ? `${t("settings.appearance.accents.custom")} (${accent})`
+              : t(`settings.appearance.accents.${accent}`),
           })}
         </div>
+        {isCustomAccent && (
+          <ColorPicker
+            value={accent}
+            onChange={(hex) => {
+              setAccent(hex);
+              setCustomAccent(hex);
+              applyAccentColor(hex);
+            }}
+          />
+        )}
         {/* Accent in streaming player */}
         <div
           style={{
@@ -1717,30 +1772,42 @@ function AppearanceSection() {
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <Toggle value={gamepadEnabled} onChange={setGamepadEnabled} />
-          <div>
-            <div
-              style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}
-            >
-              {t("settings.appearance.controller")}
-            </div>
-            <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
-              {t("settings.appearance.controllerDesc")}
-            </div>
-          </div>
-        </div>
       </div>
 
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+    </div>
+  );
+}
+
+// ── Controller & input (device) ──────────────────────────────────────────────
+function ControllerSection() {
+  const { t } = useTranslation();
+  const [gamepadEnabled, setGamepadEnabled] = useState(
+    () => storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false,
+  );
+  const change = (v) => {
+    setGamepadEnabled(v);
+    storage.set(STORAGE_KEYS.GAMEPAD_ENABLED, v);
+    window.dispatchEvent(
+      new CustomEvent("streambert:gamepad-settings-changed"),
+    );
+    notifySaved();
+  };
+  return (
+    <div style={{ marginBottom: 40 }}>
+      <div className="settings-section-title">
+        {t("settings.appearance.controllerTitle")}
+      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
+        <Toggle value={gamepadEnabled} onChange={change} />
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+            {t("settings.appearance.controller")}
+          </div>
+          <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+            {t("settings.appearance.controllerDesc")}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1756,7 +1823,6 @@ function LibraryPrivacySection() {
     const v = storage.get(STORAGE_KEYS.HISTORY_ENABLED);
     return v === 0 || v === false ? false : true;
   });
-  const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
     storage.set(STORAGE_KEYS.LIBRARY_SORT, sort);
@@ -1764,9 +1830,9 @@ function LibraryPrivacySection() {
     window.dispatchEvent(
       new CustomEvent("streambert:library-sort-changed", { detail: sort }),
     );
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [sort, historyEnabled]);
 
   const SORT_OPTIONS = [
     { value: "manual", label: t("settings.library.sortManual") },
@@ -1823,6 +1889,13 @@ function LibraryPrivacySection() {
             <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
               {t("settings.library.recordHistoryDesc")}
             </div>
+            <div
+              className="settings-note"
+              data-history-recommended-note
+              style={{ fontSize: 12, color: "var(--text2)", marginTop: 4 }}
+            >
+              ⓘ {t("settings.library.historyFeedsRecommended")}
+            </div>
           </div>
         </div>
         {!historyEnabled && (
@@ -1842,16 +1915,7 @@ function LibraryPrivacySection() {
         )}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
     </div>
   );
 }
@@ -1861,13 +1925,12 @@ function StartPageSection() {
   const [startPage, setStartPage] = useState(
     () => storage.get(STORAGE_KEYS.START_PAGE) || "home",
   );
-  const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
     storage.set(STORAGE_KEYS.START_PAGE, startPage);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [startPage]);
 
   return (
     <div style={{ marginBottom: 40 }}>
@@ -1901,14 +1964,92 @@ function StartPageSection() {
             { value: "downloads", label: t("settings.startPage.downloads") },
           ]}
         />
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Clock (top bar, per profile; §17.5 WP3) ──────────────────────────────────
+// Applies immediately — no Save button.
+function ClockSection() {
+  const { t, i18n } = useTranslation();
+  const [s, setS] = useState(() => readClockSettings(undefined, i18n.language));
+  const zones = useMemo(() => timeZoneList(), []);
+  const localZone = useMemo(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    [],
+  );
+
+  const update = (key, field, value) => {
+    storage.set(key, value);
+    setS((prev) => ({ ...prev, [field]: value }));
+    window.dispatchEvent(new CustomEvent(CLOCK_CHANGED_EVENT));
+  };
+
+  return (
+    <div style={{ marginBottom: 40 }} data-settings="clock">
+      <div className="settings-section-title">{t("settings.clock.title")}</div>
+      <div
+        style={{
+          fontSize: 13,
+          color: "var(--text3)",
+          marginBottom: 16,
+          lineHeight: 1.6,
+        }}
+      >
+        {t("settings.clock.description")}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
+        <Toggle
+          value={s.show}
+          onChange={(v) => update(CLOCK_KEYS.SHOW, "show", v)}
+          title={t("settings.clock.show")}
+        />
+        <span style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+          {t("settings.clock.show")}
+        </span>
+      </div>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "max-content minmax(220px, 360px)",
+          alignItems: "center",
+          gap: "12px 16px",
+          opacity: s.show ? 1 : 0.5,
+        }}
+      >
+        <span style={{ fontSize: 13, color: "var(--text2)" }}>
+          {t("settings.clock.timeZone")}
+        </span>
+        <SettingsSelect
+          value={s.timeZone}
+          onChange={(v) => update(CLOCK_KEYS.TIME_ZONE, "timeZone", v)}
+          options={[
+            {
+              value: "auto",
+              label: t("settings.clock.automatic", { zone: localZone }),
+            },
+            ...zones.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
+          ]}
+        />
+        <span style={{ fontSize: 13, color: "var(--text2)" }}>
+          {t("settings.clock.format")}
+        </span>
+        <SettingsSelect
+          value={s.format}
+          onChange={(v) => update(CLOCK_KEYS.FORMAT, "format", v)}
+          options={[
+            { value: "12", label: t("settings.clock.format12") },
+            { value: "24", label: t("settings.clock.format24") },
+          ]}
+        />
       </div>
     </div>
   );
@@ -1981,7 +2122,6 @@ function TmdbLanguageSection() {
   const [lang, setLang] = useState(
     () => storage.get(STORAGE_KEYS.TMDB_LANG) || "en-US",
   );
-  const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
     storage.set(STORAGE_KEYS.TMDB_LANG, lang);
@@ -1989,9 +2129,9 @@ function TmdbLanguageSection() {
     clearTmdbCache();
     // Notify App.jsx to re-fetch trending data immediately.
     window.dispatchEvent(new CustomEvent("streambert:tmdb-lang-changed"));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(handleSave, [lang]);
 
   return (
     <div style={{ marginBottom: 40 }}>
@@ -2021,14 +2161,6 @@ function TmdbLanguageSection() {
           onChange={(v) => setLang(v)}
           options={TMDB_LANGUAGES}
         />
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.tmdbLanguage.savedCleared")}
-          </span>
-        )}
       </div>
     </div>
   );
@@ -2053,17 +2185,21 @@ function SubtitleSettingsSection({ scope }) {
   const [showWyzieKey, setShowWyzieKey] = useState(false);
   const [wyzieCopied, setWyzieCopied] = useState(false);
   const [wyzieClearConfirm, setWyzieClearConfirm] = useState(false);
-  const [saved, setSaved] = useState(false);
 
   // Load keys from secure storage
+  // Provider keys load asynchronously; autosave waits for them.
+  const [keysLoaded, setKeysLoaded] = useState(isProfile);
   useEffect(() => {
-    secureStorage.get(STORAGE_KEYS.SUBDL_API_KEY).then((val) => {
-      if (val) setSubdlApiKey(val);
-    });
-    secureStorage.get(STORAGE_KEYS.WYZIE_API_KEY).then((val) => {
-      if (val) setWyzieApiKey(val);
-    });
-  }, []);
+    if (isProfile) return;
+    Promise.all([
+      secureStorage.get(STORAGE_KEYS.SUBDL_API_KEY).then((val) => {
+        if (val) setSubdlApiKey(val);
+      }),
+      secureStorage.get(STORAGE_KEYS.WYZIE_API_KEY).then((val) => {
+        if (val) setWyzieApiKey(val);
+      }),
+    ]).finally(() => setKeysLoaded(true));
+  }, [isProfile]);
 
   const hasSubdlKey = subdlApiKey.trim().length > 0;
   const hasWyzieKey = wyzieApiKey.trim().length > 0;
@@ -2085,9 +2221,13 @@ function SubtitleSettingsSection({ scope }) {
     }
     // refresh playerSettings prop (subtitle lang)
     window.dispatchEvent(new CustomEvent("streambert:player-settings-changed"));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(
+    handleSave,
+    isProfile ? [enabled, lang] : [subdlApiKey, wyzieApiKey],
+    { delay: 800, skip: !keysLoaded },
+  );
 
   return (
     <div style={{ marginBottom: 40 }}>
@@ -2382,16 +2522,7 @@ function SubtitleSettingsSection({ scope }) {
 
       <div
         style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}
-      >
-        <button className="btn btn-primary" onClick={handleSave}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#4caf50" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
+      ></div>
     </div>
   );
 }
@@ -2408,14 +2539,13 @@ function NotificationsSection({ scope }) {
     const stored = storage.get(STORAGE_KEYS.NOTIFY_NEW_EPISODE);
     return stored === null || stored === undefined ? true : !!stored;
   });
-  const [saved, setSaved] = useState(false);
 
   const saveSettings = () => {
     if (isProfile) storage.set(STORAGE_KEYS.NOTIFY_NEW_EPISODE, notifyEpisode);
     else storage.set(STORAGE_KEYS.NOTIFY_DOWNLOAD_COMPLETE, notifyDownload);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(saveSettings, [notifyEpisode, notifyDownload]);
 
   const ToggleRow = ({ label, description, value, onChange }) => (
     <div
@@ -2491,21 +2621,12 @@ function NotificationsSection({ scope }) {
         )}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button className="btn btn-primary" onClick={saveSettings}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
     </div>
   );
 }
 
-// ── Section Group Header ──────────────────────────────────────────────────────
+// ── Discord Rich Presence ─────────────────────────────────────────────────────
 function DiscordRpcSection() {
   const { t } = useTranslation();
   const [enabled, setEnabledState] = useState(
@@ -2520,7 +2641,6 @@ function DiscordRpcSection() {
   const [showButton, setShowButton] = useState(
     () => storage.get(STORAGE_KEYS.DISCORD_RPC_SHOW_BUTTON) !== false,
   );
-  const [saved, setSaved] = useState(false);
 
   const saveSettings = () => {
     storage.set(STORAGE_KEYS.DISCORD_RPC_ENABLED, enabled);
@@ -2530,9 +2650,9 @@ function DiscordRpcSection() {
     window.dispatchEvent(
       new CustomEvent("streambert:discord-rpc-settings-changed"),
     );
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    notifySaved();
   };
+  useAutosave(saveSettings, [enabled, showCover, showTimestamp, showButton]);
 
   const ToggleRow = ({ label, description, value, onChange, disabled }) => (
     <div
@@ -2619,38 +2739,17 @@ function DiscordRpcSection() {
         />
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button className="btn btn-primary" onClick={saveSettings}>
-          {t("settings.common.save")}
-        </button>
-        {saved && (
-          <span style={{ fontSize: 13, color: "#48c774" }}>
-            {t("settings.common.savedCheck")}
-          </span>
-        )}
-      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
     </div>
   );
 }
 
 // ── Scope headers: Profile settings vs General settings ──────────────────────
-function ScopeHeader({ title, subtitle, children }) {
-  return (
-    <div className="settings-scope-header">
-      {children}
-      <div>
-        <h2 className="settings-scope-title">{title}</h2>
-        {subtitle && <div className="settings-scope-subtitle">{subtitle}</div>}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Everything that belongs to the active profile. Guarded by the profile's PIN
  * (or an adult's PIN for a kid profile), asked for once per session.
  */
-function ProfileSettingsGroup({ children }) {
+function ProfileSettingsGroup({ children, hidden }) {
   const { t } = useTranslation();
   const profile = useSession((s) => s.profile);
   const profiles = useSession((s) => s.profiles);
@@ -2664,13 +2763,11 @@ function ProfileSettingsGroup({ children }) {
   const open = guard === null || unlocked.includes(profile.id);
 
   return (
-    <section className="settings-scope settings-scope-profile">
-      <ScopeHeader
-        title={t("settings.scope.profileTitleFor", { name: profile.name })}
-        subtitle={t("settings.scope.profileSubtitle", { name: profile.name })}
-      >
-        <Avatar profile={profile} size={48} />
-      </ScopeHeader>
+    <section className="settings-scope settings-scope-profile" hidden={hidden}>
+      <div className="settings-scope-note" role="note">
+        <Avatar profile={profile} size={24} />
+        {t("settings.scope.profileSubtitle", { name: profile.name })}
+      </div>
       {open ? (
         children
       ) : asking ? (
@@ -2707,18 +2804,21 @@ function ProfileSettingsGroup({ children }) {
  * (once per session) — otherwise a kid could reset the app or restore an
  * old backup to undo their limits.
  */
-function GeneralSettingsGroup({ sectionRef, children }) {
+function GeneralSettingsGroup({ children, hidden, active }) {
   const { t } = useTranslation();
   const profiles = useSession((s) => s.profiles);
   const adultVerified = useSession((s) => s.adultVerified);
   const [asking, setAsking] = useState(false);
   const open = generalGuardOf(profiles) === null || adultVerified;
+  // Switching to All profiles while kids exist asks for an adult PIN at once.
+  useEffect(() => {
+    if (active && !open) setAsking(true);
+  }, [active, open]);
   return (
-    <section ref={sectionRef} className="settings-scope settings-scope-general">
-      <ScopeHeader
-        title={t("settings.scope.generalTitle")}
-        subtitle={t("settings.scope.generalSubtitle")}
-      />
+    <section className="settings-scope settings-scope-general" hidden={hidden}>
+      <div className="settings-scope-banner" role="note">
+        {t("settings.scope.allBanner")}
+      </div>
       {open ? (
         children
       ) : asking ? (
@@ -2750,10 +2850,8 @@ function GeneralSettingsGroup({ sectionRef, children }) {
 
 /** The active profile's name, picture, kid flag, PIN — and delete. */
 function ProfileSection() {
-  const { t } = useTranslation();
   const profile = useSession((s) => s.profile);
   const [version, setVersion] = useState(0);
-  const [saved, setSaved] = useState(false);
   if (!profile) return null;
   return (
     <div style={{ marginBottom: 40 }}>
@@ -2764,54 +2862,10 @@ function ProfileSection() {
         onDone={(result) => {
           setVersion((v) => v + 1); // reload from the stored profile
           if (result?.saved) {
-            setSaved(true);
-            setTimeout(() => setSaved(false), 2000);
+            notifySaved();
           }
         }}
       />
-      {saved && (
-        <div style={{ fontSize: 13, color: "#48c774", marginTop: 8 }}>
-          {t("settings.common.savedCheck")}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ── Section Group Header ─────────────────────────────────────────────────────
-function SectionGroupHeader({ title, subtitle }) {
-  return (
-    <div style={{ marginBottom: 32, marginTop: 4 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 14,
-          marginBottom: subtitle ? 6 : 0,
-        }}
-      >
-        <div
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: 16,
-            letterSpacing: 2,
-            color: "var(--red)",
-            textTransform: "uppercase",
-            fontWeight: 700,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {title}
-        </div>
-        <div
-          style={{ flex: 1, height: 1, background: "rgba(229,9,20,0.18)" }}
-        />
-      </div>
-      {subtitle && (
-        <div style={{ fontSize: 12, color: "var(--text3)", lineHeight: 1.5 }}>
-          {subtitle}
-        </div>
-      )}
     </div>
   );
 }
@@ -2823,861 +2877,292 @@ function Divider() {
   );
 }
 
-// ── Search & Nav Bar ──────────────────────────────────────────────────────────
-const SUPPORTS_HIGHLIGHT =
-  typeof CSS !== "undefined" && typeof CSS.highlights !== "undefined";
-const SECTION_NAV = [
-  // ── Profile settings (this profile only) ──
-  {
-    id: "profile",
-    group: "profile",
-    labelKey: "settings.nav.profile",
-    icon: "👤",
-    keywords: ["profile", "name", "avatar", "picture", "kid", "pin", "delete"],
-  },
-  {
-    id: "content",
-    group: "profile",
-    labelKey: "settings.nav.content",
-    icon: "🔞",
-    keywords: [
-      "age",
-      "rating",
-      "parental",
-      "content",
-      "country",
-      "restriction",
-      "pg",
-      "fsk",
-      "adults",
-      "language",
-      "metadata",
-      "locale",
-      "german",
-      "french",
-      "spanish",
-    ],
-  },
-  {
-    id: "playback",
-    group: "profile",
-    labelKey: "settings.nav.playback",
-    icon: "▶",
-    keywords: [
-      "threshold",
-      "watched",
-      "playback",
-      "seconds",
-      "mark",
-      "auto-watched",
-      "autoplay",
-      "next episode",
-      "intro",
-      "skip",
-      "aniskip",
-      "anime",
-      "outro",
-    ],
-  },
-  {
-    id: "subtitles",
-    group: "profile",
-    labelKey: "settings.nav.subtitles",
-    icon: "CC",
-    keywords: ["subtitle", "language", "caption", "srt", "download", "cc"],
-  },
-  {
-    id: "interface",
-    group: "profile",
-    labelKey: "settings.nav.home",
-    icon: "⌂",
-    keywords: ["home", "layout", "start page", "rows", "hero"],
-  },
-  {
-    id: "library",
-    group: "profile",
-    labelKey: "settings.nav.library",
-    icon: "📚",
-    keywords: [
-      "library",
-      "watchlist",
-      "sort",
-      "history",
-      "privacy",
-      "watch history",
-      "continue",
-      "progress",
-      "clear",
-    ],
-  },
-  {
-    id: "notifications",
-    group: "profile",
-    labelKey: "settings.nav.notifications",
-    icon: "🔔",
-    keywords: [
-      "notification",
-      "notify",
-      "alert",
-      "episode",
-      "watchlist",
-      "new episode",
-      "release",
-    ],
-  },
-  // ── General settings (every profile on this device) ──
-  {
-    id: "updates",
-    group: "general",
-    labelKey: "settings.nav.updates",
-    icon: "↑",
-    keywords: [
-      "update",
-      "version",
-      "tmdb",
-      "api",
-      "token",
-      "key",
-      "check",
-      "startup",
-      "auto",
-      "app",
-      "interface language",
-      "ui",
-    ],
-  },
-  {
-    id: "appearance",
-    group: "general",
-    labelKey: "settings.nav.appearance",
-    icon: "✦",
-    keywords: [
-      "appearance",
-      "accent",
-      "colour",
-      "color",
-      "font",
-      "compact",
-      "animation",
-      "theme",
-      "gamepad",
-      "controller",
-    ],
-  },
-  {
-    id: "player",
-    group: "general",
-    labelKey: "settings.nav.player",
-    icon: "▷",
-    keywords: ["invidious", "trailer", "youtube"],
-  },
-  {
-    id: "subtitleProviders",
-    group: "general",
-    labelKey: "settings.nav.subtitleProviders",
-    icon: "🔑",
-    keywords: ["subtitle", "subdl", "wyzie", "api", "key"],
-  },
-  {
-    id: "downloads",
-    group: "general",
-    labelKey: "settings.nav.downloads",
-    icon: "⬇",
-    keywords: [
-      "download",
-      "folder",
-      "path",
-      "save",
-      "video",
-      "movies",
-      "files",
-      "notification",
-      "complete",
-    ],
-  },
-  {
-    id: "discordRpc",
-    group: "general",
-    labelKey: "settings.nav.discordRpc",
-    icon: "🎮",
-    keywords: [
-      "discord",
-      "rich presence",
-      "rpc",
-      "status",
-      "activity",
-      "watching",
-      "idling",
-      "presence",
-    ],
-  },
-  {
-    id: "backup",
-    group: "general",
-    labelKey: "settings.nav.backup",
-    icon: "💾",
-    keywords: [
-      "backup",
-      "restore",
-      "export",
-      "import",
-      "scheduled",
-      "json",
-      "backup file",
-    ],
-  },
-  {
-    id: "storage",
-    group: "general",
-    labelKey: "settings.nav.storage",
-    icon: "🗄",
-    keywords: [
-      "storage",
-      "cache",
-      "clear",
-      "reset",
-      "delete",
-      "data",
-      "wipe",
-      "factory",
-    ],
-  },
-];
+// ── Settings layout pieces (§17.5 WP4) ───────────────────────────────────────
 
-function SettingsTopBar({ sectionRefs, contentRef }) {
+/** One category's settings in one view. Hidden panes stay mounted so search
+ *  can look inside them. */
+function Pane({ scope, cat, view, children }) {
   const { t } = useTranslation();
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [matchCount, setMatchCount] = useState(0);
-  const [currentMatch, setCurrentMatch] = useState(0);
-  const matchRanges = useRef([]);
-  const currentMatchRef = useRef(0);
-  const matchCountRef = useRef(0);
-  const inputRef = useRef(null);
-  const navRef = useRef(null);
-  const searchBarRef = useRef(null);
-  const debounceTimer = useRef(null);
-  const rafHandle = useRef(null);
-
-  const clearHighlights = () => {
-    if (SUPPORTS_HIGHLIGHT) {
-      CSS.highlights.delete("settings-search");
-      CSS.highlights.delete("settings-search-active");
-    }
-    matchRanges.current = [];
-    matchCountRef.current = 0;
-    currentMatchRef.current = 0;
-    setMatchCount(0);
-    setCurrentMatch(0);
-  };
-
-  const scrollToRange = (range) => {
-    if (!range) return;
-    if (rafHandle.current) cancelAnimationFrame(rafHandle.current);
-    rafHandle.current = requestAnimationFrame(() => {
-      rafHandle.current = null;
-      try {
-        const el = range.startContainer.parentElement;
-        if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-      } catch (_) {}
-    });
-  };
-
-  const setActiveMatch = (idx) => {
-    const range = matchRanges.current[idx];
-    if (!range) return;
-    if (SUPPORTS_HIGHLIGHT) {
-      CSS.highlights.set("settings-search-active", new Highlight(range));
-    }
-    scrollToRange(range);
-    currentMatchRef.current = idx + 1;
-    setCurrentMatch(idx + 1);
-  };
-
-  const runSearch = (searchQuery) => {
-    clearHighlights();
-    if (!contentRef?.current || !searchQuery.trim()) return;
-
-    const str = searchQuery.toLowerCase();
-    const ranges = [];
-    const walker = document.createTreeWalker(
-      contentRef.current,
-      NodeFilter.SHOW_TEXT,
-    );
-
-    let node;
-    while ((node = walker.nextNode())) {
-      const text = node.textContent.toLowerCase();
-      let idx = 0;
-      while ((idx = text.indexOf(str, idx)) !== -1) {
-        const range = new Range();
-        range.setStart(node, idx);
-        range.setEnd(node, idx + searchQuery.length);
-        ranges.push(range);
-        idx += str.length;
-      }
-    }
-
-    matchRanges.current = ranges;
-    matchCountRef.current = ranges.length;
-    setMatchCount(ranges.length);
-
-    if (ranges.length > 0) {
-      if (SUPPORTS_HIGHLIGHT) {
-        const hl = new Highlight();
-        for (const r of ranges) hl.add(r);
-        CSS.highlights.set("settings-search", hl);
-      }
-      setActiveMatch(0);
-    }
-  };
-
-  const findMatches = (searchQuery) => {
-    if (debounceTimer.current) clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(() => {
-      debounceTimer.current = null;
-      runSearch(searchQuery);
-    }, 80);
-  };
-
-  const goNext = () => {
-    const total = matchCountRef.current;
-    if (total === 0) return;
-    const next = currentMatchRef.current < total ? currentMatchRef.current : 0;
-    setActiveMatch(next);
-  };
-
-  const goPrev = () => {
-    const total = matchCountRef.current;
-    if (total === 0) return;
-    const prev =
-      currentMatchRef.current > 1 ? currentMatchRef.current - 2 : total - 1;
-    setActiveMatch(prev);
-  };
-
-  const closeSearch = () => {
-    setSearchOpen(false);
-    setQuery("");
-    clearHighlights();
-  };
-
-  // Focus on open
-  useEffect(() => {
-    if (searchOpen) {
-      setTimeout(() => {
-        inputRef.current?.focus();
-        inputRef.current?.select();
-      }, 30);
-    }
-  }, [searchOpen]);
-
-  // Clean up on unmount
-  useEffect(
-    () => () => {
-      clearHighlights();
-      if (debounceTimer.current) clearTimeout(debounceTimer.current);
-      if (rafHandle.current) cancelAnimationFrame(rafHandle.current);
-    },
-    [],
+  const active = view.scope === scope && view.cat === cat;
+  return (
+    <section
+      className="settings-pane"
+      data-pane={`${scope}/${cat}`}
+      hidden={!active}
+      aria-label={t(`settings.categories.${cat}`)}
+    >
+      <h2 className="settings-pane-title">{t(`settings.categories.${cat}`)}</h2>
+      {children}
+    </section>
   );
+}
 
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handler = (e) => {
-      if (e.key === "Escape") {
-        closeSearch();
-        setNavOpen(false);
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "f")) {
-        e.preventDefault();
-        setSearchOpen(true);
-        return;
-      }
-      if (e.key === "F3") {
-        e.preventDefault();
-        if (e.shiftKey) goPrev();
-        else goNext();
-        return;
-      }
-      if (searchOpen && e.key === "Enter") {
-        e.preventDefault();
-        if (e.shiftKey) goPrev();
-        else goNext();
-      }
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [searchOpen]);
-
-  // Close nav on outside click
-  useEffect(() => {
-    if (!navOpen) return;
-    const handler = (e) => {
-      if (navRef.current && !navRef.current.contains(e.target))
-        setNavOpen(false);
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [navOpen]);
-
-  // Clear highlights + close search when clicking outside the search bar
-  useEffect(() => {
-    if (!searchOpen) return;
-    const handler = (e) => {
-      if (searchBarRef.current && !searchBarRef.current.contains(e.target)) {
-        clearHighlights();
-        setSearchOpen(false);
-        setQuery("");
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [searchOpen]);
-
-  const scrollTo = (id) => {
-    // Sections aren't mounted while their half of the page is locked.
-    const group = SECTION_NAV.find((s) => s.id === id)?.group;
-    const el =
-      sectionRefs[id]?.current ??
-      sectionRefs[group === "general" ? "general" : "profile"]?.current;
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    setNavOpen(false);
-  };
-
-  const handleQueryChange = (e) => {
-    const val = e.target.value;
-    setQuery(val);
-    findMatches(val);
-  };
-
-  const noMatch = query.trim().length > 0 && matchCount === 0;
-  const hasQuery = query.trim().length > 0;
-
-  const navBtnStyle = {
-    background: "none",
-    border: "none",
-    cursor: "pointer",
-    color: "var(--text2)",
-    display: "flex",
-    alignItems: "center",
-    padding: "4px 5px",
-    borderRadius: 5,
-    transition: "background 0.1s",
-    flexShrink: 0,
-  };
-
+/** "Settings for: This profile | All profiles" — a labelled two-way choice. */
+function ScopeSwitch({ scope, onChange }) {
+  const { t } = useTranslation();
+  const profile = useSession((s) => s.profile);
   return (
     <div
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 100,
-        background: "var(--bg, #141414)",
-        borderBottom: "1px solid var(--border)",
-        padding: "0 48px",
-        backdropFilter: "blur(12px)",
-      }}
+      className="settings-scope-switch"
+      role="radiogroup"
+      aria-label={t("settings.scope.switchLabel")}
     >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          padding: "10px 0",
-        }}
-      >
-        {/* ── Search area ── */}
-        <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
-          {searchOpen ? (
-            <div
-              ref={searchBarRef}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                flex: 1,
-                maxWidth: 540,
-                background: "var(--surface2)",
-                border: `1px solid ${noMatch ? "#ff3860" : "var(--red)"}`,
-                borderRadius: 8,
-                padding: "5px 8px 5px 12px",
-                boxShadow: `0 0 0 3px ${noMatch ? "rgba(255,56,96,0.1)" : "rgba(229,9,20,0.1)"}`,
-                transition: "border-color 0.15s, box-shadow 0.15s",
-              }}
-            >
-              {/* Search icon */}
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="var(--text3)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ flexShrink: 0 }}
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-
-              {/* Input */}
-              <input
-                ref={inputRef}
-                value={query}
-                onChange={handleQueryChange}
-                placeholder={t("settings.topBar.searchPlaceholder")}
-                style={{
-                  flex: 1,
-                  background: "transparent",
-                  border: "none",
-                  outline: "none",
-                  fontSize: 14,
-                  color: noMatch ? "#ff3860" : "var(--text)",
-                  fontFamily: "var(--font-body)",
-                  minWidth: 0,
-                }}
-              />
-
-              {/* Match counter */}
-              {hasQuery && (
-                <span
-                  style={{
-                    fontSize: 12,
-                    color: noMatch ? "#ff3860" : "var(--text3)",
-                    fontVariantNumeric: "tabular-nums",
-                    whiteSpace: "nowrap",
-                    padding: "0 8px",
-                    borderLeft: "1px solid var(--border)",
-                    borderRight: "1px solid var(--border)",
-                    margin: "0 2px",
-                    flexShrink: 0,
-                  }}
-                >
-                  {noMatch
-                    ? t("settings.topBar.noResults")
-                    : `${currentMatch} / ${matchCount}`}
-                </span>
-              )}
-
-              {/* Prev button */}
-              {matchCount > 0 && (
-                <button
-                  onClick={goPrev}
-                  title={t("settings.topBar.previousMatch")}
-                  style={navBtnStyle}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(255,255,255,0.08)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "none")
-                  }
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="18 15 12 9 6 15" />
-                  </svg>
-                </button>
-              )}
-
-              {/* Next button */}
-              {matchCount > 0 && (
-                <button
-                  onClick={goNext}
-                  title={t("settings.topBar.nextMatch")}
-                  style={navBtnStyle}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(255,255,255,0.08)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "none")
-                  }
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </button>
-              )}
-
-              {/* Divider + Clear */}
-              {query && (
-                <button
-                  onClick={() => {
-                    setQuery("");
-                    clearHighlights();
-                    inputRef.current?.focus();
-                  }}
-                  title={t("settings.topBar.clearSearch")}
-                  style={{ ...navBtnStyle, color: "var(--text3)" }}
-                  onMouseEnter={(e) =>
-                    (e.currentTarget.style.background =
-                      "rgba(255,255,255,0.08)")
-                  }
-                  onMouseLeave={(e) =>
-                    (e.currentTarget.style.background = "none")
-                  }
-                >
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  >
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                </button>
-              )}
-
-              {/* Esc button */}
-              <button
-                onClick={closeSearch}
-                title={t("settings.topBar.close")}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  color: "var(--text3)",
-                  fontSize: 11,
-                  padding: "3px 7px",
-                  borderRadius: 4,
-                  fontFamily: "var(--font-body)",
-                  flexShrink: 0,
-                  letterSpacing: 0.3,
-                }}
-              >
-                Esc
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setSearchOpen(true)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                background: "var(--surface2)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                padding: "6px 14px",
-                fontSize: 13,
-                color: "var(--text3)",
-                cursor: "pointer",
-                transition: "all 0.15s",
-                fontFamily: "var(--font-body)",
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.background = "var(--surface3)")
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.background = "var(--surface2)")
-              }
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-              {t("settings.topBar.searchSettings")}
-              <span
-                style={{
-                  fontSize: 10,
-                  color: "var(--text3)",
-                  background: "var(--surface)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 4,
-                  padding: "1px 6px",
-                  fontFamily: "monospace",
-                  letterSpacing: 0.5,
-                }}
-              >
-                ⌘K
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* ── Jump to section dropdown ── */}
-        <div ref={navRef} style={{ position: "relative", flexShrink: 0 }}>
-          <button
-            onClick={() => setNavOpen((o) => !o)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              background: navOpen ? "var(--surface3)" : "var(--surface2)",
-              border: `1px solid ${navOpen ? "var(--red)" : "var(--border)"}`,
-              boxShadow: navOpen ? "0 0 0 3px rgba(229,9,20,0.1)" : "none",
-              borderRadius: 8,
-              padding: "6px 14px",
-              fontSize: 13,
-              color: "var(--text)",
-              cursor: "pointer",
-              transition: "all 0.15s",
-              fontFamily: "var(--font-body)",
-            }}
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <line x1="8" y1="6" x2="21" y2="6" />
-              <line x1="8" y1="12" x2="21" y2="12" />
-              <line x1="8" y1="18" x2="21" y2="18" />
-              <circle cx="3" cy="6" r="1" fill="currentColor" />
-              <circle cx="3" cy="12" r="1" fill="currentColor" />
-              <circle cx="3" cy="18" r="1" fill="currentColor" />
-            </svg>
-            {t("settings.topBar.jumpToSection")}
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="var(--text3)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              style={{
-                transform: navOpen ? "rotate(180deg)" : "rotate(0deg)",
-                transition: "transform 0.2s",
-                flexShrink: 0,
-              }}
-            >
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
-
-          {navOpen && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 6px)",
-                right: 0,
-                zIndex: 200,
-                background: "var(--surface3)",
-                border: "1px solid var(--border)",
-                borderRadius: 12,
-                boxShadow: "0 20px 60px rgba(0,0,0,0.55)",
-                minWidth: 230,
-                padding: 6,
-              }}
-            >
-              {SECTION_NAV.map((s, i) => (
-                <Fragment key={s.id}>
-                  {SECTION_NAV[i - 1]?.group !== s.group && (
-                    <div className="settings-nav-group">
-                      {s.group === "profile"
-                        ? t("settings.scope.profileTitle")
-                        : t("settings.scope.generalTitle")}
-                    </div>
-                  )}
-                  <button
-                    onMouseDown={() => scrollTo(s.id)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      width: "100%",
-                      textAlign: "left",
-                      background: "transparent",
-                      border: "none",
-                      borderRadius: 8,
-                      padding: "9px 12px",
-                      fontSize: 13,
-                      color: "var(--text)",
-                      cursor: "pointer",
-                      transition: "background 0.1s",
-                      fontFamily: "var(--font-body)",
-                    }}
-                    onMouseEnter={(e) =>
-                      (e.currentTarget.style.background =
-                        "rgba(255,255,255,0.07)")
-                    }
-                    onMouseLeave={(e) =>
-                      (e.currentTarget.style.background = "transparent")
-                    }
-                  >
-                    <span
-                      style={{
-                        width: 22,
-                        textAlign: "center",
-                        fontSize: 13,
-                        flexShrink: 0,
-                      }}
-                    >
-                      {s.icon}
-                    </span>
-                    <span style={{ flex: 1 }}>{t(s.labelKey)}</span>
-                    <svg
-                      width="12"
-                      height="12"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="var(--text3)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                    >
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </button>
-                </Fragment>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+      <span className="settings-scope-switch-label">
+        {t("settings.scope.switchLabel")}
+      </span>
+      {[
+        {
+          id: "profile",
+          label: t("settings.scope.thisProfile"),
+          icon: profile && <Avatar profile={profile} size={20} />,
+        },
+        { id: "all", label: t("settings.scope.allProfiles") },
+      ].map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={scope === o.id}
+          data-scope={o.id}
+          className={`settings-scope-option${scope === o.id ? " active" : ""}`}
+          onClick={() => scope !== o.id && onChange(o.id)}
+        >
+          {o.icon}
+          {o.label}
+        </button>
+      ))}
     </div>
   );
 }
 
-// ── Main ──────────────────────────────────────────────────────────────────────
+function CategoryRail({ view, onPick }) {
+  const { t } = useTranslation();
+  return (
+    <nav className="settings-rail" aria-label={t("settings.categoriesLabel")}>
+      {catsFor(view.scope).map((cat) => (
+        <button
+          key={cat}
+          type="button"
+          data-cat={cat}
+          aria-current={view.cat === cat ? "page" : undefined}
+          className={`settings-rail-item${view.cat === cat ? " active" : ""}`}
+          onClick={() => onPick(cat)}
+        >
+          {t(`settings.categories.${cat}`)}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/** Text matches inside panes (hidden ones too), one per setting section. */
+function searchPanes(root, query, t) {
+  const q = query.trim().toLowerCase();
+  if (!root || q.length < 2) return [];
+  const out = [];
+  const seen = new Set();
+  // Category names themselves (they're findable even when a view is locked).
+  for (const c of CATEGORIES) {
+    const label = t(`settings.categories.${c.id}`);
+    if (!label.toLowerCase().includes(q)) continue;
+    for (const scope of c.scopes) {
+      out.push({ key: `${scope}/${c.id}`, scope, cat: c.id, title: label });
+      seen.add(`${scope}/${c.id}/`);
+    }
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode()) && out.length < 40) {
+    const text = node.nodeValue;
+    if (!text || !text.toLowerCase().includes(q)) continue;
+    const el = node.parentElement;
+    if (!el || el.closest("button, select, option, .settings-pane-title"))
+      continue;
+    const pane = el.closest("[data-pane]");
+    if (!pane) continue;
+    const [scope, cat] = pane.dataset.pane.split("/");
+    // The setting it belongs to: the nearest section title at or before it.
+    const titles = [...pane.querySelectorAll(".settings-section-title")];
+    let title = null;
+    for (const h of titles) {
+      if (h === el || h.contains(el)) {
+        title = h;
+        break;
+      }
+      if (h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+        title = h;
+    }
+    const titleText = (title?.textContent || "").trim();
+    const key = `${scope}/${cat}/${titleText}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      key,
+      scope,
+      cat,
+      title: titleText || t(`settings.categories.${cat}`),
+      focus: titleText || text.trim(),
+    });
+  }
+  return out.slice(0, 12);
+}
+
+/** Scroll a pane to the text and flash the block it's in. */
+function revealInPane(root, view, text) {
+  const pane = root?.querySelector(`[data-pane="${view.scope}/${view.cat}"]`);
+  if (!pane) return;
+  const walker = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (!node.nodeValue?.includes(text)) continue;
+    const el = node.parentElement;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    const block = el.closest(".settings-section-title")?.parentElement || el;
+    block.classList.add("settings-flash");
+    setTimeout(() => block.classList.remove("settings-flash"), 1600);
+    return;
+  }
+}
+
+/** Search across both views; results from the other view are tagged. */
+function SettingsSearch({ panesRef, scope, onPick }) {
+  const { t } = useTranslation();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef(null);
+
+  useEffect(() => {
+    const tid = setTimeout(
+      () => setResults(searchPanes(panesRef.current, query, t)),
+      120,
+    );
+    return () => clearTimeout(tid);
+  }, [query, panesRef, t]);
+
+  useEffect(() => {
+    const close = (e) => {
+      if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+
+  const pick = (r) => {
+    setOpen(false);
+    onPick(r.scope, r.cat, r.focus);
+  };
+
+  return (
+    <div className="settings-search" ref={boxRef}>
+      <input
+        className="apikey-input settings-search-input"
+        type="search"
+        value={query}
+        placeholder={t("settings.search.placeholder")}
+        aria-label={t("settings.search.placeholder")}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && results[0]) pick(results[0]);
+          if (e.key === "Escape" && query) {
+            e.stopPropagation();
+            setQuery("");
+          }
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            boxRef.current?.querySelector(".settings-search-result")?.focus();
+          }
+        }}
+      />
+      {open && query.trim().length >= 2 && (
+        <div className="settings-search-results" role="listbox">
+          {results.length === 0 ? (
+            <div className="settings-search-empty">
+              {t("settings.search.none", { query: query.trim() })}
+            </div>
+          ) : (
+            results.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                role="option"
+                className="settings-search-result"
+                onClick={() => pick(r)}
+                onKeyDown={(e) => {
+                  const list = [
+                    ...boxRef.current.querySelectorAll(
+                      ".settings-search-result",
+                    ),
+                  ];
+                  const i = list.indexOf(e.currentTarget);
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    list[i + 1]?.focus();
+                  } else if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    (
+                      list[i - 1] || boxRef.current.querySelector("input")
+                    )?.focus();
+                  }
+                }}
+              >
+                <span className="settings-search-result-title">{r.title}</span>
+                <span className="settings-search-result-where">
+                  {t(`settings.categories.${r.cat}`)}
+                </span>
+                {r.scope !== scope && (
+                  <span className="settings-search-tag">
+                    {r.scope === "all"
+                      ? t("settings.scope.allProfiles")
+                      : t("settings.scope.thisProfile")}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Quiet "Saved" toast for autosave. */
+function SavedToast() {
+  const { t } = useTranslation();
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let tid;
+    const on = () => {
+      setN((x) => x + 1);
+      clearTimeout(tid);
+      tid = setTimeout(() => setN(0), 1600);
+    };
+    window.addEventListener(SETTINGS_SAVED_EVENT, on);
+    return () => {
+      window.removeEventListener(SETTINGS_SAVED_EVENT, on);
+      clearTimeout(tid);
+    };
+  }, []);
+  if (!n) return null;
+  return (
+    <div className="settings-saved-toast" role="status" key={n}>
+      ✓ {t("settings.common.saved")}
+    </div>
+  );
+}
+
 export default function SettingsPage({
   apiKey,
   onChangeApiKey,
   initialSection,
+  initialScope,
+  initialCategory,
 }) {
   const { t } = useTranslation();
-  const [downloadPath, setDownloadPath] = useState(
-    () => storage.get(STORAGE_KEYS.DOWNLOAD_PATH) || "",
-  );
   const [watchedThreshold, setWatchedThreshold] = useState(
     () => storage.get(STORAGE_KEYS.WATCHED_THRESHOLD) ?? 20,
   );
@@ -3693,62 +3178,53 @@ export default function SettingsPage({
   const [autoplayNextLayout, setAutoplayNextLayout] = useState(
     () => storage.get(STORAGE_KEYS.AUTOPLAY_NEXT_LAYOUT) || "right",
   );
-  const [saved, setSaved] = useState(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetHovered, setResetHovered] = useState(false);
   const [showProgressConfirm, setShowProgressConfirm] = useState(false);
   const [showDeleteDlConfirm, setShowDeleteDlConfirm] = useState(false);
 
-  // ── Section refs for navigation ────────────────────────────────────────────
-  const secUpdates = useRef(null);
-  const secContent = useRef(null);
-  const secPlayback = useRef(null);
-  const secSubtitles = useRef(null);
-  const secDownloads = useRef(null);
-  const secNotifications = useRef(null);
-  const secDiscordRpc = useRef(null);
-  const secInterface = useRef(null);
-  const secLibrary = useRef(null);
-  const secBackup = useRef(null);
-  const secStorage = useRef(null);
-  const secProfile = useRef(null);
-  const secGeneral = useRef(null);
-  const secAppearance = useRef(null);
-  const secPlayer = useRef(null);
-  const secSubtitleProviders = useRef(null);
-
-  const sectionRefs = {
-    updates: secUpdates,
-    content: secContent,
-    playback: secPlayback,
-    subtitles: secSubtitles,
-    downloads: secDownloads,
-    notifications: secNotifications,
-    discordRpc: secDiscordRpc,
-    interface: secInterface,
-    library: secLibrary,
-    backup: secBackup,
-    storage: secStorage,
-    profile: secProfile,
-    general: secGeneral,
-    appearance: secAppearance,
-    player: secPlayer,
-    subtitleProviders: secSubtitleProviders,
-  };
-
-  // Ref for find-in-page search scope
+  // ── View: scope (This profile | All profiles) + category (§17.5 WP4) ──
+  // Always opens on This profile unless a deep link asks otherwise.
+  const [view, setView] = useState(() =>
+    resolveView(initialScope, initialCategory, initialSection),
+  );
+  const panesRef = useRef(null);
   const contentRef = useRef(null);
+  const openView = useCallback((scope, cat, focusText) => {
+    const next = { scope, cat: firstCat(scope, cat) };
+    setView(next);
+    if (focusText) {
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() =>
+          revealInPane(panesRef.current, next, focusText),
+        ),
+      );
+    } else {
+      contentRef.current?.closest(".main")?.scrollTo?.({ top: 0 });
+    }
+  }, []);
 
-  // Scroll to initial section if provided (e.g. when navigating from a modal)
+  // LB / RB and Ctrl+Tab / Ctrl+Shift+Tab step through categories.
   useEffect(() => {
-    if (!initialSection) return;
-    const el = sectionRefs[initialSection]?.current;
-    if (!el) return;
-    // Small delay so layout is complete before scrolling
-    const timer = setTimeout(() => {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 120);
-    return () => clearTimeout(timer);
+    const step = (dir) =>
+      setView((v) => {
+        const cats = catsFor(v.scope);
+        const i = cats.indexOf(v.cat);
+        return { ...v, cat: cats[(i + dir + cats.length) % cats.length] };
+      });
+    const onTab = (e) => step(e.detail?.dir === -1 ? -1 : 1);
+    const onKey = (e) => {
+      if (e.ctrlKey && e.key === "Tab") {
+        e.preventDefault();
+        step(e.shiftKey ? -1 : 1);
+      }
+    };
+    window.addEventListener(TAB_STEP_EVENT, onTab);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener(TAB_STEP_EVENT, onTab);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   // Age Rating
@@ -3759,7 +3235,6 @@ export default function SettingsPage({
     const v = storage.get(STORAGE_KEYS.AGE_LIMIT);
     return v === null || v === undefined ? "" : String(v);
   });
-  const [ageSaved, setAgeSaved] = useState(false);
 
   const saveAgeSettings = () => {
     storage.set(STORAGE_KEYS.RATING_COUNTRY, ratingCountry);
@@ -3768,8 +3243,7 @@ export default function SettingsPage({
     } else {
       storage.set(STORAGE_KEYS.AGE_LIMIT, Number(ageLimit));
     }
-    setAgeSaved(true);
-    setTimeout(() => setAgeSaved(false), 2000);
+    notifySaved();
   };
 
   // Invidious
@@ -3778,7 +3252,6 @@ export default function SettingsPage({
   );
   const [invidiousStatus, setInvidiousStatus] = useState(null); // null | { ok: bool, msg: string }
   const [invidiousChecking, setInvidiousChecking] = useState(false);
-  const [invidiousSaved, setInvidiousSaved] = useState(false);
 
   const checkInvidious = async (baseUrl) => {
     const clean = (baseUrl || "").trim().replace(/\/$/, "");
@@ -3819,8 +3292,7 @@ export default function SettingsPage({
     const clean = (invidiousBase || "").trim().replace(/\/$/, "");
     storage.set(STORAGE_KEYS.INVIDIOUS_BASE, clean || DEFAULT_INVIDIOUS_BASE);
     setInvidiousBase(clean || DEFAULT_INVIDIOUS_BASE);
-    setInvidiousSaved(true);
-    setTimeout(() => setInvidiousSaved(false), 2000);
+    notifySaved();
   };
 
   // Storage sizes - null = loading, -1 = unavailable, ≥0 = real value
@@ -3847,21 +3319,6 @@ export default function SettingsPage({
     })();
   }, []);
 
-  const pickFolder = async () => {
-    if (!isElectron) return;
-    const folder = await window.electron.pickFolder();
-    if (folder) {
-      setDownloadPath(folder);
-      storage.set(STORAGE_KEYS.DOWNLOAD_PATH, folder);
-      flash();
-    }
-  };
-
-  const handleSavePath = () => {
-    storage.set(STORAGE_KEYS.DOWNLOAD_PATH, downloadPath);
-    flash();
-  };
-
   const handleSaveThreshold = () => {
     const val = Math.max(1, Math.min(300, Number(watchedThreshold) || 20));
     setWatchedThreshold(val);
@@ -3869,10 +3326,12 @@ export default function SettingsPage({
     flash();
   };
 
-  const flash = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+  const flash = () => notifySaved();
+
+  // Autosave (§17.5 WP4): text fields save a moment after typing stops.
+  useAutosave(saveAgeSettings, [ratingCountry, ageLimit]);
+  useAutosave(handleSaveThreshold, [watchedThreshold], { delay: 900 });
+  useAutosave(saveInvidiousBase, [invidiousBase], { delay: 1200 });
 
   // ── Clean handlers ─────────────────────────────────────────────────────────
 
@@ -3969,319 +3428,60 @@ export default function SettingsPage({
         />
       )}
 
-      {/* ── Sticky search & navigation bar ── */}
-      <SettingsTopBar sectionRefs={sectionRefs} contentRef={contentRef} />
-
-      <div
-        ref={contentRef}
-        className="fade-in"
-        style={{ padding: "40px 48px 80px" }}
-      >
-        {/* Page title */}
-        <div
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: 48,
-            letterSpacing: 1,
-            marginBottom: 6,
-          }}
-        >
-          {t("settings.page.title")}
+      <SavedToast />
+      <div ref={contentRef} className="fade-in settings-page">
+        <div className="settings-head">
+          <h1 className="settings-page-title">{t("settings.page.title")}</h1>
+          <ScopeSwitch
+            scope={view.scope}
+            onChange={(sc) => openView(sc, view.cat)}
+          />
+          <SettingsSearch
+            panesRef={panesRef}
+            scope={view.scope}
+            onPick={openView}
+          />
         </div>
-        <div style={{ color: "var(--text3)", fontSize: 14, marginBottom: 48 }}>
-          {t("settings.page.subtitle")}
-        </div>
-
-        <ProfileSettingsGroup>
-          <div ref={secProfile} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.profile.title")}
-              subtitle={t("settings.groups.profile.subtitle")}
-            />
-            <ProfileSection />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: CONTENT                                                     */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secContent} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.contentLang.title")}
-              subtitle={t("settings.groups.contentLang.subtitle")}
-            />
-
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.content.ageTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 20,
-                  lineHeight: 1.6,
-                }}
-              >
-                <Trans
-                  i18nKey="settings.content.ageDescription"
-                  components={{
-                    strong: <strong style={{ color: "var(--text)" }} />,
-                    em: <em />,
-                  }}
-                />
-              </div>
-
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 16 }}
-              >
-                <div>
+        <div className="settings-body">
+          <CategoryRail
+            view={view}
+            onPick={(cat) => openView(view.scope, cat)}
+          />
+          <div className="settings-panes" ref={panesRef}>
+            <ProfileSettingsGroup hidden={view.scope !== "profile"}>
+              <Pane scope="profile" cat="profile" view={view}>
+                <ProfileSection />
+              </Pane>
+              <Pane scope="profile" cat="kids" view={view}>
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.content.ageTitle")}
+                  </div>
                   <div
                     style={{
                       fontSize: 13,
-                      fontWeight: 600,
-                      color: "var(--text2)",
-                      marginBottom: 8,
+                      color: "var(--text3)",
+                      marginBottom: 20,
+                      lineHeight: 1.6,
                     }}
                   >
-                    {t("settings.content.ratingCountry")}
+                    <Trans
+                      i18nKey="settings.content.ageDescription"
+                      components={{
+                        strong: <strong style={{ color: "var(--text)" }} />,
+                        em: <em />,
+                      }}
+                    />
                   </div>
-                  <SettingsSelect
-                    value={ratingCountry}
-                    onChange={(v) => setRatingCountry(v)}
-                    options={RATING_COUNTRIES.map((c) => ({
-                      value: c.code,
-                      label: c.label,
-                    }))}
-                  />
-                </div>
 
-                <div>
                   <div
                     style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: "var(--text2)",
-                      marginBottom: 8,
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 16,
                     }}
                   >
-                    {t("settings.content.maxAge")}
-                  </div>
-                  <SettingsSelect
-                    value={ageLimit}
-                    onChange={(v) => setAgeLimit(v)}
-                    options={AGE_LIMIT_OPTIONS.map((o) => ({
-                      value: o.value,
-                      label: t(o.labelKey),
-                    }))}
-                  />
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <button className="btn btn-primary" onClick={saveAgeSettings}>
-                    {t("settings.common.save")}
-                  </button>
-                  {ageSaved && (
-                    <span style={{ fontSize: 13, color: "#48c774" }}>
-                      {t("settings.common.savedCheck")}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <Divider />
-
-            <TmdbLanguageSection />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: PLAYBACK                                                    */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secPlayback} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.playback.title")}
-              subtitle={t("settings.groups.playback.profileSubtitle")}
-            />
-
-            {/* Auto-Watched Threshold */}
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.playback.thresholdTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                <Trans
-                  i18nKey="settings.playback.thresholdDesc"
-                  components={{
-                    ok: <span style={{ color: "#48c774", fontWeight: 600 }} />,
-                  }}
-                />
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <input
-                    type="number"
-                    min={1}
-                    max={300}
-                    className="apikey-input"
-                    style={{ width: 90, marginBottom: 0 }}
-                    value={watchedThreshold}
-                    onChange={(e) => setWatchedThreshold(e.target.value)}
-                  />
-                  <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                    {t("settings.playback.seconds")}
-                  </span>
-                </div>
-                <button
-                  className="btn btn-primary"
-                  onClick={handleSaveThreshold}
-                >
-                  {t("settings.common.save")}
-                </button>
-              </div>
-              {saved && (
-                <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
-                  {t("settings.common.savedCheck")}
-                </div>
-              )}
-            </div>
-
-            <Divider />
-
-            {/* Autoplay Next Episode */}
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.playback.autoplayTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                {t("settings.playback.autoplayDesc")}
-              </div>
-
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 16 }}
-              >
-                {/* Enable/Disable Toggle */}
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <Toggle
-                    value={autoplayNextEnabled}
-                    onChange={(val) => {
-                      setAutoplayNextEnabled(val);
-                      storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_ENABLED, val);
-                      flash();
-                    }}
-                  />
-                  <div>
-                    <div
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 500,
-                        color: "var(--text)",
-                      }}
-                    >
-                      {t("settings.playback.enableAutoplay")}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: 12,
-                        color: "var(--text3)",
-                        marginTop: 2,
-                      }}
-                    >
-                      {t("settings.playback.enableAutoplayDesc")}
-                    </div>
-                  </div>
-                </div>
-
-                {autoplayNextEnabled && (
-                  <>
-                    {/* Duration input */}
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                        marginTop: 8,
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 600,
-                          color: "var(--text2)",
-                        }}
-                      >
-                        {t("settings.playback.countdown")}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text3)",
-                          marginBottom: 4,
-                        }}
-                      >
-                        {t("settings.playback.countdownDesc")}
-                      </div>
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 12,
-                        }}
-                      >
-                        <input
-                          type="number"
-                          min={0}
-                          max={60}
-                          className="apikey-input"
-                          style={{ width: 90, marginBottom: 0 }}
-                          value={autoplayNextDuration}
-                          onChange={(e) =>
-                            setAutoplayNextDuration(e.target.value)
-                          }
-                          onBlur={() => {
-                            const num = Math.max(
-                              0,
-                              Math.min(
-                                60,
-                                parseInt(autoplayNextDuration, 10) || 0,
-                              ),
-                            );
-                            setAutoplayNextDuration(num);
-                            storage.set(
-                              STORAGE_KEYS.AUTOPLAY_NEXT_DURATION,
-                              num,
-                            );
-                            flash();
-                          }}
-                        />
-                        <span style={{ fontSize: 14, color: "var(--text2)" }}>
-                          {t("settings.playback.seconds")}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Overlay Layout selection */}
-                    <div style={{ marginTop: 16 }}>
+                    <div>
                       <div
                         style={{
                           fontSize: 13,
@@ -4290,641 +3490,732 @@ export default function SettingsPage({
                           marginBottom: 8,
                         }}
                       >
-                        {t("settings.playback.overlayPosition")}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text3)",
-                          marginBottom: 12,
-                        }}
-                      >
-                        {t("settings.playback.overlayDesc")}
+                        {t("settings.content.ratingCountry")}
                       </div>
                       <SettingsSelect
-                        value={autoplayNextLayout}
-                        onChange={(val) => {
-                          setAutoplayNextLayout(val);
-                          storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_LAYOUT, val);
-                          flash();
-                        }}
-                        options={[
-                          { value: "left", label: t("settings.playback.left") },
-                          {
-                            value: "right",
-                            label: t("settings.playback.right"),
-                          },
-                        ]}
+                        value={ratingCountry}
+                        onChange={(v) => setRatingCountry(v)}
+                        options={RATING_COUNTRIES.map((c) => ({
+                          value: c.code,
+                          label: c.label,
+                        }))}
                       />
                     </div>
-                  </>
-                )}
-              </div>
-            </div>
 
-            <Divider />
+                    <div>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: "var(--text2)",
+                          marginBottom: 8,
+                        }}
+                      >
+                        {t("settings.content.maxAge")}
+                      </div>
+                      <SettingsSelect
+                        value={ageLimit}
+                        onChange={(v) => setAgeLimit(v)}
+                        options={AGE_LIMIT_OPTIONS.map((o) => ({
+                          value: o.value,
+                          label: t(o.labelKey),
+                        }))}
+                      />
+                    </div>
 
-            {/* Intro Skip */}
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.playback.introTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                <Trans
-                  i18nKey="settings.playback.introDesc"
-                  components={{
-                    hl: (
-                      <span style={{ color: "var(--text)", fontWeight: 600 }} />
-                    ),
-                  }}
-                />
-              </div>
-              <div
-                style={{
-                  background: "var(--surface)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 10,
-                  padding: "0 16px",
-                }}
-              >
-                {[
-                  {
-                    value: "off",
-                    label: t("settings.playback.introOff"),
-                    desc: t("settings.playback.introOffDesc"),
-                  },
-                  {
-                    value: "auto",
-                    label: t("settings.playback.introAuto"),
-                    desc: t("settings.playback.introAutoDesc"),
-                  },
-                  {
-                    value: "manual",
-                    label: t("settings.playback.introManual"),
-                    desc: t("settings.playback.introManualDesc"),
-                  },
-                ].map(({ value, label, desc }, i, arr) => (
-                  <div
-                    key={value}
-                    onClick={() => {
-                      setIntroSkipMode(value);
-                      storage.set(STORAGE_KEYS.INTRO_SKIP_MODE, value);
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 14,
-                      padding: "16px 0",
-                      borderBottom:
-                        i < arr.length - 1 ? "1px solid var(--border)" : "none",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {/* Radio dot */}
                     <div
-                      style={{
-                        width: 18,
-                        height: 18,
-                        borderRadius: "50%",
-                        border: `2px solid ${introSkipMode === value ? "var(--red)" : "var(--border)"}`,
-                        background:
-                          introSkipMode === value
-                            ? "var(--red)"
-                            : "transparent",
-                        flexShrink: 0,
-                        marginTop: 1,
-                        boxShadow:
-                          introSkipMode === value
-                            ? "0 0 0 3px rgba(229,9,20,0.18)"
-                            : "none",
-                        transition: "all 0.15s",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      {introSkipMode === value && (
-                        <div
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: "50%",
-                            background: "#fff",
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <div
-                        style={{
-                          fontSize: 14,
-                          fontWeight: 500,
-                          color: "var(--text)",
-                        }}
-                      >
-                        {label}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: 12,
-                          color: "var(--text3)",
-                          marginTop: 3,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        {desc}
-                      </div>
-                    </div>
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    ></div>
                   </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: SUBTITLES                                                   */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secSubtitles} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.subtitles.title")}
-              subtitle={t("settings.groups.subtitles.profileSubtitle")}
-            />
-            <SubtitleSettingsSection scope="profile" />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: INTERFACE                                                   */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secInterface} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.home.title")}
-              subtitle={t("settings.groups.home.subtitle")}
-            />
-            <HomeLayoutSection />
-            <Divider />
-            <StartPageSection />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: LIBRARY                                                     */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secLibrary} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.library.title")}
-              subtitle={t("settings.groups.library.subtitle")}
-            />
-            <LibraryPrivacySection />
-            <div className="settings-card">
-              {/* Watch Progress */}
-              <div style={{ padding: "22px 24px" }}>
-                <CleanRow
-                  title={t("settings.storage.progressTitle")}
-                  description={t("settings.storage.progressDesc")}
-                  buttonLabel={t("settings.storage.clearProgress")}
-                  onAction={() =>
-                    new Promise((resolve) => {
-                      setShowProgressConfirm(true);
-                      window.__progressConfirmResolve = resolve;
-                    })
-                  }
-                  danger
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: NOTIFICATIONS                                               */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secNotifications} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.notifications.title")}
-              subtitle={t("settings.groups.notifications.profileSubtitle")}
-            />
-            <NotificationsSection scope="profile" />
-          </div>
-        </ProfileSettingsGroup>
-
-        <GeneralSettingsGroup sectionRef={secGeneral}>
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: GENERAL                                                     */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secUpdates} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.general.title")}
-              subtitle={t("settings.groups.general.subtitle")}
-            />
-
-            {/* Version & Updates */}
-            <VersionSection />
-
-            <Divider />
-
-            {/* TMDB API Token */}
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.general.tmdbTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                {t("settings.general.tmdbDesc")}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <code
-                  style={{
-                    fontSize: 13,
-                    color: "var(--text2)",
-                    background: "var(--surface2)",
-                    padding: "6px 14px",
-                    borderRadius: 6,
-                    border: "1px solid var(--border)",
-                  }}
-                >
-                  {apiKey
-                    ? apiKey.slice(0, 8) + "••••••••••••••••"
-                    : t("settings.general.notSet")}
-                </code>
-                <button className="btn btn-ghost" onClick={onChangeApiKey}>
-                  {t("settings.general.changeToken")}
-                </button>
-              </div>
-            </div>
-
-            <Divider />
-
-            <UiLanguageSection />
-          </div>
-
-          <div ref={secAppearance} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.appearance.title")}
-              subtitle={t("settings.groups.appearance.subtitle")}
-            />
-            <AppearanceSection />
-          </div>
-
-          <div ref={secPlayer} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.player.title")}
-              subtitle={t("settings.groups.player.subtitle")}
-            />
-            {/* Invidious */}
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.playback.invidiousTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                <Trans
-                  i18nKey="settings.playback.invidiousDesc"
-                  values={{ defaultBase: DEFAULT_INVIDIOUS_BASE }}
-                  components={{
-                    hl: (
-                      <span style={{ color: "var(--text)", fontWeight: 600 }} />
-                    ),
-                    code: <code style={{ fontSize: 12 }} />,
-                  }}
-                />
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <input
-                  className="apikey-input"
-                  style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
-                  placeholder={DEFAULT_INVIDIOUS_BASE}
-                  value={invidiousBase}
-                  onChange={(e) => {
-                    setInvidiousBase(e.target.value);
-                    setInvidiousStatus(null);
-                  }}
-                />
-                <button
-                  className="btn btn-ghost"
-                  disabled={invidiousChecking}
-                  onClick={() => checkInvidious(invidiousBase)}
-                  style={{ opacity: invidiousChecking ? 0.5 : 1 }}
-                >
-                  {invidiousChecking
-                    ? t("settings.playback.checking")
-                    : t("settings.playback.check")}
-                </button>
-                <button className="btn btn-primary" onClick={saveInvidiousBase}>
-                  {t("settings.common.save")}
-                </button>
-              </div>
-
-              {invidiousStatus && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginTop: 12,
-                  }}
-                >
+                </div>
+              </Pane>
+              <Pane scope="profile" cat="playback" view={view}>
+                {/* Auto-Watched Threshold */}
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.playback.thresholdTitle")}
+                  </div>
                   <div
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: "50%",
-                      flexShrink: 0,
-                      background: invidiousStatus.ok ? "#48c774" : "#ff3860",
-                      boxShadow: invidiousStatus.ok
-                        ? "0 0 6px rgba(72,199,116,0.6)"
-                        : "0 0 6px rgba(255,56,96,0.6)",
-                    }}
-                  />
-                  <span
                     style={{
                       fontSize: 13,
-                      fontWeight: 500,
-                      color: invidiousStatus.ok ? "#48c774" : "#ff3860",
+                      color: "var(--text3)",
+                      marginBottom: 16,
+                      lineHeight: 1.6,
                     }}
                   >
-                    {invidiousStatus.msg}
-                  </span>
+                    <Trans
+                      i18nKey="settings.playback.thresholdDesc"
+                      components={{
+                        ok: (
+                          <span style={{ color: "#48c774", fontWeight: 600 }} />
+                        ),
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 12,
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 8 }}
+                    >
+                      <input
+                        type="number"
+                        min={1}
+                        max={300}
+                        className="apikey-input"
+                        style={{ width: 90, marginBottom: 0 }}
+                        value={watchedThreshold}
+                        onChange={(e) => setWatchedThreshold(e.target.value)}
+                      />
+                      <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                        {t("settings.playback.seconds")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              {invidiousSaved && (
-                <div style={{ marginTop: 10, fontSize: 13, color: "#48c774" }}>
-                  {t("settings.common.savedCheck")}
+                <Divider />
+
+                {/* Autoplay Next Episode */}
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.playback.autoplayTitle")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text3)",
+                      marginBottom: 16,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {t("settings.playback.autoplayDesc")}
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 16,
+                    }}
+                  >
+                    {/* Enable/Disable Toggle */}
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                    >
+                      <Toggle
+                        value={autoplayNextEnabled}
+                        onChange={(val) => {
+                          setAutoplayNextEnabled(val);
+                          storage.set(STORAGE_KEYS.AUTOPLAY_NEXT_ENABLED, val);
+                          flash();
+                        }}
+                      />
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 500,
+                            color: "var(--text)",
+                          }}
+                        >
+                          {t("settings.playback.enableAutoplay")}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: "var(--text3)",
+                            marginTop: 2,
+                          }}
+                        >
+                          {t("settings.playback.enableAutoplayDesc")}
+                        </div>
+                      </div>
+                    </div>
+
+                    {autoplayNextEnabled && (
+                      <>
+                        {/* Duration input */}
+                        <div
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 8,
+                            marginTop: 8,
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 600,
+                              color: "var(--text2)",
+                            }}
+                          >
+                            {t("settings.playback.countdown")}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text3)",
+                              marginBottom: 4,
+                            }}
+                          >
+                            {t("settings.playback.countdownDesc")}
+                          </div>
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 12,
+                            }}
+                          >
+                            <input
+                              type="number"
+                              min={0}
+                              max={60}
+                              className="apikey-input"
+                              style={{ width: 90, marginBottom: 0 }}
+                              value={autoplayNextDuration}
+                              onChange={(e) =>
+                                setAutoplayNextDuration(e.target.value)
+                              }
+                              onBlur={() => {
+                                const num = Math.max(
+                                  0,
+                                  Math.min(
+                                    60,
+                                    parseInt(autoplayNextDuration, 10) || 0,
+                                  ),
+                                );
+                                setAutoplayNextDuration(num);
+                                storage.set(
+                                  STORAGE_KEYS.AUTOPLAY_NEXT_DURATION,
+                                  num,
+                                );
+                                flash();
+                              }}
+                            />
+                            <span
+                              style={{ fontSize: 14, color: "var(--text2)" }}
+                            >
+                              {t("settings.playback.seconds")}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Overlay Layout selection */}
+                        <div style={{ marginTop: 16 }}>
+                          <div
+                            style={{
+                              fontSize: 13,
+                              fontWeight: 600,
+                              color: "var(--text2)",
+                              marginBottom: 8,
+                            }}
+                          >
+                            {t("settings.playback.overlayPosition")}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text3)",
+                              marginBottom: 12,
+                            }}
+                          >
+                            {t("settings.playback.overlayDesc")}
+                          </div>
+                          <SettingsSelect
+                            value={autoplayNextLayout}
+                            onChange={(val) => {
+                              setAutoplayNextLayout(val);
+                              storage.set(
+                                STORAGE_KEYS.AUTOPLAY_NEXT_LAYOUT,
+                                val,
+                              );
+                              flash();
+                            }}
+                            options={[
+                              {
+                                value: "left",
+                                label: t("settings.playback.left"),
+                              },
+                              {
+                                value: "right",
+                                label: t("settings.playback.right"),
+                              },
+                            ]}
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
 
-          <div ref={secSubtitleProviders} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.subtitleProviders.title")}
-              subtitle={t("settings.groups.subtitleProviders.subtitle")}
-            />
-            <SubtitleSettingsSection scope="device" />
-          </div>
+                <Divider />
 
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: DOWNLOADS                                                   */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secDownloads} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.downloads.title")}
-              subtitle={t("settings.groups.downloads.subtitle")}
-            />
-
-            <div style={{ marginBottom: 40 }}>
-              <div className="settings-section-title">
-                {t("settings.downloads.folderTitle")}
-              </div>
-              <div
-                style={{
-                  fontSize: 13,
-                  color: "var(--text3)",
-                  marginBottom: 16,
-                  lineHeight: 1.6,
-                }}
-              >
-                {t("settings.downloads.folderDesc")}
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <input
-                  className="apikey-input"
-                  style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
-                  placeholder="/home/you/Movies"
-                  value={downloadPath}
-                  onChange={(e) => setDownloadPath(e.target.value)}
-                />
-                {isElectron && (
-                  <button className="btn btn-secondary" onClick={pickFolder}>
-                    {t("settings.downloads.browse")}
-                  </button>
-                )}
-                <button className="btn btn-primary" onClick={handleSavePath}>
-                  {t("settings.common.save")}
-                </button>
-              </div>
-              {saved && (
-                <div style={{ marginTop: 10, fontSize: 13, color: "#4caf50" }}>
-                  {t("settings.common.savedCheck")}
+                {/* Intro Skip */}
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.playback.introTitle")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text3)",
+                      marginBottom: 16,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <Trans
+                      i18nKey="settings.playback.introDesc"
+                      components={{
+                        hl: (
+                          <span
+                            style={{ color: "var(--text)", fontWeight: 600 }}
+                          />
+                        ),
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 10,
+                      padding: "0 16px",
+                    }}
+                  >
+                    {[
+                      {
+                        value: "off",
+                        label: t("settings.playback.introOff"),
+                        desc: t("settings.playback.introOffDesc"),
+                      },
+                      {
+                        value: "auto",
+                        label: t("settings.playback.introAuto"),
+                        desc: t("settings.playback.introAutoDesc"),
+                      },
+                      {
+                        value: "manual",
+                        label: t("settings.playback.introManual"),
+                        desc: t("settings.playback.introManualDesc"),
+                      },
+                    ].map(({ value, label, desc }, i, arr) => (
+                      <div
+                        key={value}
+                        onClick={() => {
+                          setIntroSkipMode(value);
+                          storage.set(STORAGE_KEYS.INTRO_SKIP_MODE, value);
+                        }}
+                        style={{
+                          display: "flex",
+                          alignItems: "flex-start",
+                          gap: 14,
+                          padding: "16px 0",
+                          borderBottom:
+                            i < arr.length - 1
+                              ? "1px solid var(--border)"
+                              : "none",
+                          cursor: "pointer",
+                        }}
+                      >
+                        {/* Radio dot */}
+                        <div
+                          style={{
+                            width: 18,
+                            height: 18,
+                            borderRadius: "50%",
+                            border: `2px solid ${introSkipMode === value ? "var(--red)" : "var(--border)"}`,
+                            background:
+                              introSkipMode === value
+                                ? "var(--red)"
+                                : "transparent",
+                            flexShrink: 0,
+                            marginTop: 1,
+                            boxShadow:
+                              introSkipMode === value
+                                ? "0 0 0 3px rgba(229,9,20,0.18)"
+                                : "none",
+                            transition: "all 0.15s",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          {introSkipMode === value && (
+                            <div
+                              style={{
+                                width: 6,
+                                height: 6,
+                                borderRadius: "50%",
+                                background: "#fff",
+                              }}
+                            />
+                          )}
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 500,
+                              color: "var(--text)",
+                            }}
+                          >
+                            {label}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 12,
+                              color: "var(--text3)",
+                              marginTop: 3,
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {desc}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              )}
-              {!downloadPath && (
-                <div
-                  style={{ marginTop: 10, fontSize: 13, color: "var(--red)" }}
-                >
-                  {t("settings.downloads.noFolder")}
+              </Pane>
+              <Pane scope="profile" cat="subtitles" view={view}>
+                <SubtitleSettingsSection scope="profile" />
+              </Pane>
+              <Pane scope="profile" cat="home" view={view}>
+                <HomeLayoutSection />
+                <Divider />
+                <StartPageSection />
+                <Divider />
+                <LibraryPrivacySection />
+                <div className="settings-card">
+                  {/* Watch Progress */}
+                  <div style={{ padding: "22px 24px" }}>
+                    <CleanRow
+                      title={t("settings.storage.progressTitle")}
+                      description={t("settings.storage.progressDesc")}
+                      buttonLabel={t("settings.storage.clearProgress")}
+                      onAction={() =>
+                        new Promise((resolve) => {
+                          setShowProgressConfirm(true);
+                          window.__progressConfirmResolve = resolve;
+                        })
+                      }
+                      danger
+                    />
+                  </div>
                 </div>
-              )}
-            </div>
+              </Pane>
+              <Pane scope="profile" cat="appearance" view={view}>
+                <ClockSection />
+              </Pane>
+              <Pane scope="profile" cat="language" view={view}>
+                <TmdbLanguageSection />
+              </Pane>
+              <Pane scope="profile" cat="notifications" view={view}>
+                <NotificationsSection scope="profile" />
+              </Pane>
+            </ProfileSettingsGroup>
 
-            <Divider />
-
-            <NotificationsSection scope="device" />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: DISCORD RICH PRESENCE                                       */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secDiscordRpc} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.discordRpc.title")}
-              subtitle={t("settings.groups.discordRpc.subtitle")}
-            />
-            <DiscordRpcSection />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: BACKUP                                                      */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secBackup} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.backup.title")}
-              subtitle={t("settings.groups.backup.subtitle")}
-            />
-            <BackupRestoreSection />
-          </div>
-
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          {/* GROUP: STORAGE & DATA                                              */}
-          {/* ══════════════════════════════════════════════════════════════════ */}
-          <div ref={secStorage} style={{ scrollMarginTop: 80 }}>
-            <SectionGroupHeader
-              title={t("settings.groups.storage.title")}
-              subtitle={t("settings.groups.storage.subtitle")}
-            />
-
-            <div
-              style={{
-                background: "var(--surface)",
-                border: "1px solid var(--border)",
-                borderRadius: 10,
-                overflow: "hidden",
-              }}
+            <GeneralSettingsGroup
+              hidden={view.scope !== "all"}
+              active={view.scope === "all"}
             >
-              {/* Install location */}
-              <div style={{ padding: "22px 24px" }}>
-                <CleanRow
-                  title={t("settings.storage.installTitle")}
-                  description={t("settings.storage.installDesc")}
-                  buttonLabel={t("settings.storage.openFolder")}
-                  onAction={async () => {
-                    const p = await window.electron?.getInstallPath?.();
-                    if (p) window.electron.openPath(p);
-                  }}
-                />
-              </div>
+              <Pane scope="all" cat="playback" view={view}>
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.playback.invidiousTitle")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text3)",
+                      marginBottom: 16,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <Trans
+                      i18nKey="settings.playback.invidiousDesc"
+                      values={{ defaultBase: DEFAULT_INVIDIOUS_BASE }}
+                      components={{
+                        hl: (
+                          <span
+                            style={{ color: "var(--text)", fontWeight: 600 }}
+                          />
+                        ),
+                        code: <code style={{ fontSize: 12 }} />,
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 12,
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <input
+                      className="apikey-input"
+                      style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
+                      placeholder={DEFAULT_INVIDIOUS_BASE}
+                      value={invidiousBase}
+                      onChange={(e) => {
+                        setInvidiousBase(e.target.value);
+                        setInvidiousStatus(null);
+                      }}
+                    />
+                    <button
+                      className="btn btn-ghost"
+                      disabled={invidiousChecking}
+                      onClick={() => checkInvidious(invidiousBase)}
+                      style={{ opacity: invidiousChecking ? 0.5 : 1 }}
+                    >
+                      {invidiousChecking
+                        ? t("settings.playback.checking")
+                        : t("settings.playback.check")}
+                    </button>
+                  </div>
 
-              <div style={{ height: 1, background: "var(--border)" }} />
-
-              {/* Cache */}
-              <div style={{ padding: "22px 24px" }}>
-                <CleanRow
-                  title={t("settings.storage.clearCacheTitle")}
-                  description={t("settings.storage.clearCacheDesc")}
-                  buttonLabel={t("settings.storage.clearCacheBtn")}
-                  onAction={handleClearCache}
-                  sizeLabel={formatBytes(sizes.cache)}
-                />
-              </div>
-
-              <div style={{ height: 1, background: "var(--border)" }} />
-
-              {/* Delete Downloads */}
-              <div style={{ padding: "22px 24px" }}>
-                <CleanRow
-                  title={t("settings.storage.deleteTitle")}
-                  description={t("settings.storage.deleteDesc")}
-                  buttonLabel={t("settings.storage.deleteAll")}
-                  onAction={() =>
-                    new Promise((resolve) => {
-                      setShowDeleteDlConfirm(true);
-                      window.__deleteDlConfirmResolve = resolve;
-                    })
-                  }
-                  sizeLabel={formatBytes(sizes.downloads)}
-                  danger
-                />
-              </div>
-
-              <div style={{ height: 1, background: "var(--border)" }} />
-
-              {/* Full Reset */}
-              <div
-                style={{
-                  padding: "22px 24px",
-                  background: "rgba(229,9,20,0.03)",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "flex-start",
-                    justifyContent: "space-between",
-                    gap: 24,
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
+                  {invidiousStatus && (
                     <div
                       style={{
-                        fontSize: 15,
-                        fontWeight: 600,
-                        color: "var(--text)",
-                        marginBottom: 4,
                         display: "flex",
                         alignItems: "center",
                         gap: 8,
+                        marginTop: 12,
                       }}
                     >
-                      {t("settings.storage.resetApp")}
+                      <div
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: "50%",
+                          flexShrink: 0,
+                          background: invidiousStatus.ok
+                            ? "#48c774"
+                            : "#ff3860",
+                          boxShadow: invidiousStatus.ok
+                            ? "0 0 6px rgba(72,199,116,0.6)"
+                            : "0 0 6px rgba(255,56,96,0.6)",
+                        }}
+                      />
                       <span
                         style={{
-                          fontSize: 10,
-                          fontWeight: 700,
-                          letterSpacing: 1,
-                          color: "var(--red)",
-                          background: "rgba(229,9,20,0.12)",
-                          border: "1px solid rgba(229,9,20,0.25)",
-                          padding: "2px 7px",
-                          borderRadius: 4,
-                          textTransform: "uppercase",
+                          fontSize: 13,
+                          fontWeight: 500,
+                          color: invidiousStatus.ok ? "#48c774" : "#ff3860",
                         }}
                       >
-                        {t("settings.storage.irreversible")}
+                        {invidiousStatus.msg}
                       </span>
                     </div>
-                    <div
+                  )}
+                </div>
+              </Pane>
+              <Pane scope="all" cat="subtitles" view={view}>
+                <SubtitleSettingsSection scope="device" />
+              </Pane>
+              <Pane scope="all" cat="appearance" view={view}>
+                <AppearanceSection />
+              </Pane>
+              <Pane scope="all" cat="controller" view={view}>
+                <ControllerSection />
+              </Pane>
+              <Pane scope="all" cat="language" view={view}>
+                <UiLanguageSection />
+              </Pane>
+              <Pane scope="all" cat="notifications" view={view}>
+                <NotificationsSection scope="device" />
+              </Pane>
+              <Pane scope="all" cat="downloads" view={view}>
+                {isElectron && (
+                  <div style={{ marginBottom: 40 }}>
+                    <div className="settings-section-title">
+                      {t("settings.downloads.setupTitle")}
+                    </div>
+                    <DownloadsSetup autosave />
+                  </div>
+                )}
+                <Divider />
+                <div className="settings-card settings-card--rows">
+                  <div style={{ padding: "22px 24px" }}>
+                    <CleanRow
+                      title={t("settings.storage.installTitle")}
+                      description={t("settings.storage.installDesc")}
+                      buttonLabel={t("settings.storage.openFolder")}
+                      onAction={async () => {
+                        const p = await window.electron?.getInstallPath?.();
+                        if (p) window.electron.openPath(p);
+                      }}
+                    />
+                  </div>
+                  <div style={{ height: 1, background: "var(--border)" }} />
+                  <div style={{ padding: "22px 24px" }}>
+                    <CleanRow
+                      title={t("settings.storage.clearCacheTitle")}
+                      description={t("settings.storage.clearCacheDesc")}
+                      buttonLabel={t("settings.storage.clearCacheBtn")}
+                      onAction={handleClearCache}
+                      sizeLabel={formatBytes(sizes.cache)}
+                    />
+                  </div>
+                  <div style={{ height: 1, background: "var(--border)" }} />
+                  <div style={{ padding: "22px 24px" }}>
+                    <CleanRow
+                      title={t("settings.storage.deleteTitle")}
+                      description={t("settings.storage.deleteDesc")}
+                      buttonLabel={t("settings.storage.deleteAll")}
+                      onAction={() =>
+                        new Promise((resolve) => {
+                          setShowDeleteDlConfirm(true);
+                          window.__deleteDlConfirmResolve = resolve;
+                        })
+                      }
+                      sizeLabel={formatBytes(sizes.downloads)}
+                      danger
+                    />
+                  </div>
+                </div>
+              </Pane>
+              <Pane scope="all" cat="sources" view={view}>
+                <div style={{ marginBottom: 40 }}>
+                  <div className="settings-section-title">
+                    {t("settings.general.tmdbTitle")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: "var(--text3)",
+                      marginBottom: 16,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {t("settings.general.tmdbDesc")}
+                  </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: 12,
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <code
                       style={{
                         fontSize: 13,
-                        color: "var(--text3)",
-                        lineHeight: 1.6,
+                        color: "var(--text2)",
+                        background: "var(--surface2)",
+                        padding: "6px 14px",
+                        borderRadius: 6,
+                        border: "1px solid var(--border)",
                       }}
                     >
-                      {t("settings.storage.resetDesc")}
-                    </div>
-                  </div>
-                  <div style={{ flexShrink: 0, paddingTop: 2 }}>
-                    <button
-                      className="btn"
-                      onClick={() => setShowResetConfirm(true)}
-                      onMouseEnter={() => setResetHovered(true)}
-                      onMouseLeave={() => setResetHovered(false)}
-                      style={{
-                        color: resetHovered ? "#fff" : "var(--red)",
-                        background: resetHovered
-                          ? "rgba(229,9,20,0.85)"
-                          : "rgba(229,9,20,0.08)",
-                        border: resetHovered
-                          ? "1px solid transparent"
-                          : "1px solid rgba(229,9,20,0.3)",
-                        transition: "all 0.2s",
-                      }}
-                    >
-                      {t("settings.storage.resetApp")}
+                      {apiKey
+                        ? apiKey.slice(0, 8) + "••••••••••••••••"
+                        : t("settings.general.notSet")}
+                    </code>
+                    <button className="btn btn-ghost" onClick={onChangeApiKey}>
+                      {t("settings.general.changeToken")}
                     </button>
                   </div>
                 </div>
-              </div>
-            </div>
+                <Divider />
+                <DiscordRpcSection />
+              </Pane>
+              <Pane scope="all" cat="backup" view={view}>
+                <BackupRestoreSection />
+              </Pane>
+              <Pane scope="all" cat="about" view={view}>
+                <VersionSection />
+                <Divider />
+                <div className="settings-card settings-card--rows">
+                  <div
+                    style={{
+                      padding: "22px 24px",
+                      background: "rgba(229,9,20,0.03)",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        justifyContent: "space-between",
+                        gap: 24,
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 600,
+                            color: "var(--text)",
+                            marginBottom: 4,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
+                          {t("settings.storage.resetApp")}
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              letterSpacing: 1,
+                              color: "var(--red)",
+                              background: "rgba(229,9,20,0.12)",
+                              border: "1px solid rgba(229,9,20,0.25)",
+                              padding: "2px 7px",
+                              borderRadius: 4,
+                              textTransform: "uppercase",
+                            }}
+                          >
+                            {t("settings.storage.irreversible")}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 13,
+                            color: "var(--text3)",
+                            lineHeight: 1.6,
+                          }}
+                        >
+                          {t("settings.storage.resetDesc")}
+                        </div>
+                      </div>
+                      <div style={{ flexShrink: 0, paddingTop: 2 }}>
+                        <button
+                          className="btn"
+                          onClick={() => setShowResetConfirm(true)}
+                          onMouseEnter={() => setResetHovered(true)}
+                          onMouseLeave={() => setResetHovered(false)}
+                          style={{
+                            color: resetHovered ? "#fff" : "var(--red)",
+                            background: resetHovered
+                              ? "rgba(229,9,20,0.85)"
+                              : "rgba(229,9,20,0.08)",
+                            border: resetHovered
+                              ? "1px solid transparent"
+                              : "1px solid rgba(229,9,20,0.3)",
+                            transition: "all 0.2s",
+                          }}
+                        >
+                          {t("settings.storage.resetApp")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Pane>
+            </GeneralSettingsGroup>
           </div>
-        </GeneralSettingsGroup>
+        </div>
       </div>
     </>
   );

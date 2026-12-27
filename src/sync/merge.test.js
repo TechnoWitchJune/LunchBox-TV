@@ -159,6 +159,15 @@ const E = (pos, at, b = 0, extra = {}) => ({
 const FIN = (at, b = 0) => ({ pos: 0, pct: 0, at, b, fin: 1 });
 const merged = (...rows) => rows.reduce((m, r) => mergeWatchState(m, r));
 
+describe("mergeWatchState — dismissed_at", () => {
+  it("merges as max, whichever record is newer", () => {
+    const a = wp(1000, "A", { dismissed_at: 900, last_played: 500 });
+    const b = wp(2000, "B", { dismissed_at: 0, last_played: 600 });
+    expect(mergeWatchState(a, b).data.dismissed_at).toBe(900);
+    expect(mergeWatchState(b, a).data.dismissed_at).toBe(900);
+  });
+});
+
 describe("mergeWatchState — resume position", () => {
   // §16.1.3's own headline example, which the original rule got wrong.
   it("headline: 40 min offline on the HTPC, then 2 min on a laptop that never saw it → 40:00", () => {

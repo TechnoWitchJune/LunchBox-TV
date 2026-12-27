@@ -5,7 +5,11 @@ import { imgUrl } from "../../utils/api";
 import { FilmIcon } from "../Icons";
 
 /** Library page: the profile's own playlists, plus "New playlist". */
-export default function PlaylistsSection({ onOpen }) {
+export default function PlaylistsSection({
+  onOpen,
+  sort = "manual",
+  showTitle = true,
+}) {
   const { t } = useTranslation();
   const playlists = useLibrary((s) => s.playlists);
   const items = useLibrary((s) => s.items);
@@ -13,7 +17,15 @@ export default function PlaylistsSection({ onOpen }) {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
 
-  const userLists = playlists.filter((p) => p.kind !== "watchlist");
+  // Liked stays first; the rest sort.
+  const liked = playlists.filter((p) => p.kind === "liked");
+  const userLists = playlists.filter((p) => p.kind === "user");
+  if (sort === "name")
+    userLists.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  else if (sort === "size")
+    userLists.sort(
+      (a, b) => (items[b.id] || []).length - (items[a.id] || []).length,
+    );
 
   const create = async () => {
     const clean = name.trim();
@@ -26,9 +38,11 @@ export default function PlaylistsSection({ onOpen }) {
 
   return (
     <div className="library-section">
-      <div className="library-section-title">{t("playlists.title")}</div>
+      {showTitle && (
+        <div className="library-section-title">{t("playlists.title")}</div>
+      )}
       <div className="playlist-tiles">
-        {userLists.map((pl) => {
+        {[...liked, ...userLists].map((pl) => {
           const list = items[pl.id] || [];
           const posters = list
             .map((i) => meta[i.media_key]?.poster_path)
@@ -39,6 +53,7 @@ export default function PlaylistsSection({ onOpen }) {
               key={pl.id}
               type="button"
               className="playlist-tile"
+              data-playlist-kind={pl.kind}
               onClick={() => onOpen(pl.id)}
             >
               <span
@@ -54,7 +69,9 @@ export default function PlaylistsSection({ onOpen }) {
                   </span>
                 )}
               </span>
-              <span className="playlist-tile-name">{pl.name}</span>
+              <span className="playlist-tile-name">
+                {pl.kind === "liked" ? t("playlists.liked") : pl.name}
+              </span>
               <span className="playlist-tile-count">
                 {t("playlists.itemCount", { count: list.length })}
               </span>

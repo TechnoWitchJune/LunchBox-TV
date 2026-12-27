@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 
 // ── Image component that proxies through Electron main process ────────────────
 // Fixes Codeberg (and other external) images being blocked by Electron's CSP.
@@ -439,6 +440,7 @@ export default function UpdateModal({
   activeDownloads = 0,
   onClose,
 }) {
+  useModalBehavior(onClose);
   const { latest, current, url, changelog, assets, sourceLabel } = updateInfo;
 
   const [phase, setPhase] = useState("idle"); // idle | downloading | installing | done | error

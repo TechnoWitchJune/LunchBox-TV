@@ -1,8 +1,10 @@
 // Keyboard Shortcuts reference modal
 import { useTranslation, Trans } from "react-i18next";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import brand from "../brand.json";
 
 export default function KeyboardShortcutsModal({ onClose }) {
+  useModalBehavior(onClose);
   const { t } = useTranslation();
   const shortcuts = [
     { keys: ["Ctrl", "F"], desc: t("shortcuts.openSearch") },
@@ -10,11 +12,15 @@ export default function KeyboardShortcutsModal({ onClose }) {
     { keys: ["Esc"], desc: t("shortcuts.closeSearch") },
     { keys: ["Ctrl", "Z"], desc: t("shortcuts.navigateBack") },
     { keys: ["Ctrl", "R"], desc: t("shortcuts.reloadApp") },
+    { keys: ["Shift", "F10"], desc: t("shortcuts.quickActions") },
     { keys: ["?"], desc: t("shortcuts.showOverview") },
   ];
 
   return (
     <div
+      className="shortcuts-modal"
+      role="dialog"
+      aria-label={t("shortcuts.title")}
       onClick={onClose}
       style={{
         position: "fixed",
@@ -67,6 +73,8 @@ export default function KeyboardShortcutsModal({ onClose }) {
           </div>
           <button
             onClick={onClose}
+            data-gamepad-close
+            aria-label={t("actions.close")}
             style={{
               background: "transparent",
               border: "1px solid var(--border)",

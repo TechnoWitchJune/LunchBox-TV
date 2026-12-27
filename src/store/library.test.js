@@ -5,6 +5,8 @@ import { createLibraryStore, HISTORY_LIMIT } from "./library.js";
 import {
   bindProfileSettings,
   unbindProfileSettings,
+  storage,
+  STORAGE_KEYS,
 } from "../utils/storage.js";
 
 // The store runs against a real repo on an in-memory database, so these tests
@@ -137,6 +139,21 @@ describe("progress and watched", () => {
     expect(s().resumePositionOf("movie_1")).toBe(0);
   });
 
+  it("dismissFromContinue stamps dismissed_at, persists, and undoes", async () => {
+    s().saveProgress("movie_1", 40, { seconds: 2000, duration: 5000 });
+    await flush();
+    clock += 1000;
+    s().dismissFromContinue(["movie:1", "movie:404"]);
+    expect(s().watch["movie:1"].dismissed_at).toBe(clock);
+    expect(s().watch["movie:404"]).toBeUndefined();
+    expect((await reloaded()).watch["movie:1"].dismissed_at).toBe(clock);
+    // progress is untouched
+    expect(s().resumePositionOf("movie_1")).toBe(2000);
+    s().dismissFromContinue(["movie:1"], true);
+    expect(s().watch["movie:1"].dismissed_at).toBe(0);
+    expect((await reloaded()).watch["movie:1"].dismissed_at).toBe(0);
+  });
+
   it("ignores unparseable keys", () => {
     s().saveProgress("anime_5", 10);
     s().markWatched("tv_2"); // whole series can't be marked
@@ -208,6 +225,35 @@ describe("history", () => {
     expect(r.history.map((h) => h.episode)).toEqual([2]);
     expect(r.progress.tv_2_s1e1).toBe(30);
   });
+
+  it("restoreHistory undoes removeHistory", async () => {
+    const ep = { ...show(2), media_type: "tv", season: 1, episode: 1 };
+    s().addHistory(ep);
+    await flush();
+    s().removeHistory(ep);
+    expect(s().history).toEqual([]);
+    s().restoreHistory(ep);
+    expect(s().history.map((h) => h.episode)).toEqual([1]);
+    expect((await reloaded()).history.map((h) => h.episode)).toEqual([1]);
+  });
+});
+
+describe("undo a Watch Later removal", () => {
+  it("restoreToPlaylist puts it back where it was", async () => {
+    for (const id of [1, 2, 3]) s().toggleSave(movie(id));
+    await flush();
+    const keys = s().playlistKeys();
+    expect(keys).toEqual(["movie:1", "movie:2", "movie:3"]);
+    s().toggleSave(movie(2));
+    await flush();
+    await s().restoreToPlaylist(null, movie(2), keys);
+    expect(s().savedOrder).toEqual(["movie_1", "movie_2", "movie_3"]);
+    expect((await reloaded()).savedOrder).toEqual([
+      "movie_1",
+      "movie_2",
+      "movie_3",
+    ]);
+  });
 });
 
 describe("profiles are independent", () => {
@@ -270,12 +316,29 @@ describe("playlists", () => {
 
     await s().deletePlaylist(pl.id);
     r = await reloaded();
-    expect(r.playlists.map((p) => p.kind)).toEqual(["watchlist"]);
+    expect(r.playlists.map((p) => p.kind)).toEqual(["watchlist", "liked"]);
   });
 
-  it("the watchlist can't be deleted from the store", async () => {
+  it("system lists can't be deleted from the store", async () => {
     await s().deletePlaylist(`wl_${pid}`);
-    expect(s().playlists.map((p) => p.kind)).toEqual(["watchlist"]);
+    await s().deletePlaylist(`liked_${pid}`);
+    expect(s().playlists.map((p) => p.kind)).toEqual(["watchlist", "liked"]);
+  });
+
+  it("toggleLike adds to and removes from Liked, persisted", async () => {
+    const m = { id: 7, media_type: "movie", title: "Seven" };
+    expect(s().isLiked(m)).toBe(false);
+    expect(s().toggleLike(m)).toBe("liked");
+    expect(s().isLiked(m)).toBe(true);
+    await flush();
+    let r = await reloaded();
+    expect(r.items[`liked_${pid}`].map((i) => i.media_key)).toEqual([
+      "movie:7",
+    ]);
+    expect(s().toggleLike(m)).toBe("unliked");
+    await flush();
+    r = await reloaded();
+    expect(r.items[`liked_${pid}`] || []).toEqual([]);
   });
 });
 
@@ -331,5 +394,55 @@ describe("rewatching and marking watched", () => {
     await flush();
     expect(keys.some((k) => s().watched[k])).toBe(false);
     expect(s().watchedTitles).toEqual([]);
+  });
+});
+
+describe("marking watched adds to history", () => {
+  it("a movie marked watched shows in history with its title", async () => {
+    clock = 2_000_000;
+    s().markWatched("movie_7", movie(7));
+    expect(s().history).toMatchObject([
+      { id: 7, media_type: "movie", title: "Movie 7", watchedAt: 2_000_000 },
+    ]);
+    const r = await reloaded();
+    expect(r.history.map((h) => h.title)).toEqual(["Movie 7"]);
+    expect(r.watched.movie_7).toBe(true);
+  });
+
+  it("marking a season adds its episodes, newest marking first", async () => {
+    s().markManyWatched(["tv_9_s1e1", "tv_9_s1e2"], {
+      ...show(9),
+      media_type: "tv",
+    });
+    expect(
+      s()
+        .history.map((h) => [h.title, h.episode])
+        .sort(),
+    ).toEqual([
+      ["Show 9", 1],
+      ["Show 9", 2],
+    ]);
+    expect((await reloaded()).history).toHaveLength(2);
+  });
+
+  it("an already-watched title missing from history is added", async () => {
+    s().addHistory(movie(3));
+    s().markWatched("movie_3", movie(3));
+    await flush();
+    s().removeHistory(movie(3));
+    expect(s().history).toEqual([]);
+    clock += 1000;
+    s().markWatched("movie_3", movie(3));
+    expect(s().history.map((h) => h.id)).toEqual([3]);
+    expect((await reloaded()).history.map((h) => h.id)).toEqual([3]);
+  });
+
+  it("not when watch history is turned off", async () => {
+    storage.set(STORAGE_KEYS.HISTORY_ENABLED, 0);
+    s().markWatched("movie_8", movie(8));
+    expect(s().watched.movie_8).toBe(true);
+    expect(s().history).toEqual([]);
+    expect((await reloaded()).history).toEqual([]);
+    storage.set(STORAGE_KEYS.HISTORY_ENABLED, 1);
   });
 });

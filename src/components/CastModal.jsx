@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import { useModalBehavior } from "../utils/useModalBehavior";
 import { useTranslation } from "react-i18next";
 import { imgUrl } from "../utils/api";
 
@@ -103,6 +104,7 @@ export default function CastModal({
   creators = [],
   title,
 }) {
+  useModalBehavior(onClose);
   const { t } = useTranslation();
   useEffect(() => {
     const handler = (e) => {

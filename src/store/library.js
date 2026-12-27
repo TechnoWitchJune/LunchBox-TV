@@ -211,6 +211,7 @@ export function createLibraryStore(
 
     const watchlistId = () =>
       get().profileId ? `wl_${get().profileId}` : null;
+    const likedId = () => (get().profileId ? `liked_${get().profileId}` : null);
 
     function setWatchRow(row) {
       setWatch({ ...get().watch, [row.media_key]: row });
@@ -267,17 +268,34 @@ export function createLibraryStore(
     }
 
     /** Optimistically set/clear `completed` on many rows, persist in one call. */
-    function markMany(keys, completed) {
+    /**
+     * @param item  optional title ({ id, media_type, title|name, poster_path })
+     *              so the history row has a name and poster.
+     */
+    function markMany(keys, completed, item = null) {
       const { profileId, watch } = get();
       if (!profileId) return Promise.resolve([]);
       const t = now();
+      // Marking something watched puts it in your history (unless history
+      // is turned off), as playing it would.
+      const enabled = storage.get(STORAGE_KEYS.HISTORY_ENABLED);
+      const history = completed && !(enabled === 0 || enabled === false);
       const infos = [];
       const next = { ...watch };
       for (const key of keys) {
         const info = watchInfo(key);
         if (!info) continue;
         const cur = watch[info.media_key];
-        if (completed ? cur && isFinished(cur) : !cur?.completed) continue;
+        const finished = !!cur && isFinished(cur);
+        if (completed) {
+          if (finished && (!history || cur.in_history)) continue;
+        } else if (!cur?.completed) continue;
+        if (completed && finished) {
+          // Already watched, just missing from history.
+          next[info.media_key] = { ...cur, in_history: 1, last_played: t };
+          infos.push(info);
+          continue;
+        }
         const row = cur
           ? { ...cur }
           : {
@@ -304,23 +322,31 @@ export function createLibraryStore(
           row.position_s = 0;
           row.progress = 0;
           row.position_at = t;
+          if (history) {
+            row.in_history = 1;
+            row.last_played = t;
+          }
         }
         next[info.media_key] = row;
         infos.push(info);
       }
       if (!infos.length) return Promise.resolve([]);
+      if (history && item?.id != null) {
+        const type = mediaTypeOf(item);
+        rememberMeta([metaFromItem(item, `${type}:${item.id}`)]);
+      }
       setWatch(next);
-      return persist("setCompletedMany", profileId, infos, completed).then(
-        (stored) => {
-          if (get().profileId !== profileId || !Array.isArray(stored)) {
-            return stored;
-          }
-          const adopt = { ...get().watch };
-          for (const r of stored) if (r?.media_key) adopt[r.media_key] = r;
-          setWatch(adopt);
+      return persist("setCompletedMany", profileId, infos, completed, {
+        history,
+      }).then((stored) => {
+        if (get().profileId !== profileId || !Array.isArray(stored)) {
           return stored;
-        },
-      );
+        }
+        const adopt = { ...get().watch };
+        for (const r of stored) if (r?.media_key) adopt[r.media_key] = r;
+        setWatch(adopt);
+        return stored;
+      });
     }
 
     function setItems(playlistId, items) {
@@ -402,6 +428,34 @@ export function createLibraryStore(
         return "added";
       },
 
+      // ── Liked (the "liked" rating; see utils/ratings.js) ───────────────
+
+      /** The profile's Liked playlist id, or null before hydrate. */
+      likedId,
+
+      /** Whether `item` (a title; TV is series-level) is in Liked. */
+      isLiked(item) {
+        const info = parseLegacyKey(savedKeyOf(item));
+        const id = likedId();
+        if (!info || !id) return false;
+        return (get().items[id] || []).some(
+          (i) => i.media_key === info.media_key,
+        );
+      },
+
+      /** Adds or removes `item` from Liked. Returns "liked" | "unliked". */
+      toggleLike(item) {
+        const info = parseLegacyKey(savedKeyOf(item));
+        const id = likedId();
+        if (!info || !id) return "unliked";
+        if (get().isLiked(item)) {
+          get().removeFromPlaylist(id, info.media_key);
+          return "unliked";
+        }
+        get().addToPlaylist(id, item);
+        return "liked";
+      },
+
       /** New order as legacy keys (drag-and-drop on the Library page). */
       reorderSaved(newOrder) {
         const wl = watchlistId();
@@ -467,6 +521,26 @@ export function createLibraryStore(
         );
       },
 
+      /** Undo for removeHistory. */
+      restoreHistory(item) {
+        const type = item.media_type === "tv" ? "tv" : "movie";
+        const key =
+          type === "tv"
+            ? `tv_${item.id}_s${item.season}e${item.episode}`
+            : `movie_${item.id}`;
+        const info = watchInfo(key);
+        const cur = info && get().watch[info.media_key];
+        if (!cur || cur.in_history) return;
+        return updateWatch(
+          info,
+          (row) => {
+            row.in_history = 1;
+          },
+          "restoreToHistory",
+          info.media_key,
+        );
+      },
+
       /**
        * @param key     legacy progress key
        * @param pct     0-100
@@ -505,8 +579,29 @@ export function createLibraryStore(
         );
       },
 
-      markWatched(key) {
-        return get().markManyWatched([key]);
+      markWatched(key, item = null) {
+        return get().markManyWatched([key], item);
+      },
+
+      /**
+       * "Remove from Continue Watching" for these media keys (all of a
+       * show's episode rows, or one movie). Playing it again brings it
+       * back; `undo` clears the mark immediately (the undo toast).
+       */
+      dismissFromContinue(mediaKeys, undo = false) {
+        const { profileId, watch } = get();
+        if (!profileId) return Promise.resolve([]);
+        const t = undo ? 0 : now();
+        const next = { ...watch };
+        const keys = [];
+        for (const k of mediaKeys) {
+          if (!watch[k]) continue;
+          next[k] = { ...watch[k], dismissed_at: t };
+          keys.push(k);
+        }
+        if (!keys.length) return Promise.resolve([]);
+        setWatch(next);
+        return persist("dismissFromContinue", profileId, keys, undo);
       },
 
       markUnwatched(key) {
@@ -514,8 +609,8 @@ export function createLibraryStore(
       },
 
       /** Mark several movies/episodes finished (a season, a whole show). */
-      markManyWatched(keys) {
-        return markMany(keys, true);
+      markManyWatched(keys, item = null) {
+        return markMany(keys, true, item);
       },
 
       markManyUnwatched(keys) {
@@ -559,7 +654,7 @@ export function createLibraryStore(
 
       deletePlaylist(id) {
         const pl = get().playlists.find((p) => p.id === id);
-        if (!pl || pl.kind === "watchlist") return;
+        if (!pl || pl.kind === "watchlist" || pl.kind === "liked") return;
         const items = { ...get().items };
         delete items[id];
         set({ playlists: get().playlists.filter((p) => p.id !== id), items });
@@ -604,6 +699,24 @@ export function createLibraryStore(
           items.filter((i) => i.media_key !== mediaKey),
         );
         return persist("removeItem", playlistId, mediaKey);
+      },
+
+      /** media_keys of a playlist in order (Watch Later when id is null). */
+      playlistKeys(playlistId = null) {
+        const id = playlistId || watchlistId();
+        return (get().items[id] || []).map((i) => i.media_key);
+      },
+
+      /**
+       * Undo for a removal: put `item` back at its old place.
+       * @param keys  the playlist's media_keys before the removal
+       */
+      restoreToPlaylist(playlistId, item, keys) {
+        const id = playlistId || watchlistId();
+        if (!id) return Promise.resolve(null);
+        return Promise.resolve(get().addToPlaylist(id, item)).then(() =>
+          get().reorderPlaylist(id, keys),
+        );
       },
 
       /** New order as media_keys. */

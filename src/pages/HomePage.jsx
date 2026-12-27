@@ -1,25 +1,22 @@
-import { recommendationInputs } from "../utils/recommendations";
-import { useState, useMemo, useCallback } from "react";
+// Home (§17.6): spotlight, then rows in the profile's order and style.
+import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import TrendingCarousel from "../components/TrendingCarousel";
 import PagedGrid from "../components/PagedGrid";
-import { PlayIcon, StarIcon } from "../components/Icons";
+import {
+  PlayIcon,
+  StarIcon,
+  BookmarkIcon,
+  BookmarkFillIcon,
+} from "../components/Icons";
 import { imgUrl, tmdbFetch } from "../utils/api";
-import { useRatings, getRatingForItem } from "../utils/useRatings";
-import { isRestricted } from "../utils/ageRating";
-import { storage } from "../utils/storage";
 import { loadHomeLayout, loadHomeViewMode } from "../utils/homeLayout";
-import { usePagedFeed } from "../utils/usePagedFeed";
-
-const TRENDING_MOVIES = [
-  { media_type: "movie", paths: ["/trending/movie/week"] },
-];
-const TRENDING_TV = [{ media_type: "tv", paths: ["/trending/tv/week"] }];
-const TOP_RATED = [
-  { media_type: "movie", paths: ["/movie/top_rated"] },
-  { media_type: "tv", paths: ["/tv/top_rated"] },
-];
+import { useHomeRows, LOCAL_ROWS } from "../utils/useHomeRows";
+import { pickSpotlight } from "../utils/homeRows";
+import { movieAction, seriesAction, actionLabel } from "../utils/primaryAction";
+import { withIntent } from "../utils/intent";
+import { qaProps } from "../components/quickActions/triggers";
 
 export default function HomePage({
   trending,
@@ -31,308 +28,355 @@ export default function HomePage({
   offline,
   onRetry,
   watched,
-  onMarkWatched,
-  onMarkUnwatched,
   history,
   watchedTitles,
   apiKey,
+  saved = [],
+  toggleSave,
+  isSaved,
+  episodeCache = {},
+  onAddToken,
+  onOpenRow,
 }) {
   const { t } = useTranslation();
-  const hero = trending[0];
 
-  // Load layout config (order + visibility) once on mount
+  // Layout (order + visibility + style) is read on mount; Settings autosaves
+  // and Home remounts when you come back, so changes show straight away.
   const [layout] = useState(() => loadHomeLayout());
   const { order: rowOrder, visible: rowVisible } = layout;
-
   const [viewMode] = useState(() => loadHomeViewMode());
 
-  const fetchJson = useCallback((path) => tmdbFetch(path, apiKey), [apiKey]);
-  const live = !!apiKey && !offline;
+  const {
+    rows,
+    watch,
+    recommendedItems,
+    enrichedRatingsMap,
+    getRating,
+    itemRestricted,
+  } = useHomeRows({
+    apiKey,
+    offline,
+    trending,
+    trendingTV,
+    history,
+    watchedTitles,
+    inProgress,
+    saved,
+    progress,
+    episodeCache,
+    onSelect,
+  });
 
-  // Recommended: each seed's /recommendations, then its /similar once those
-  // run out, interleaved; nothing this profile already played or watched.
-  const recInputs = useMemo(
-    () => recommendationInputs(history, watchedTitles),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [history?.length, watchedTitles?.length],
-  );
-  const recSources = useMemo(
+  // ── Spotlight ─────────────────────────────────────────────────────────────
+  const spot = useMemo(
     () =>
-      recInputs.seeds.map((s) => {
-        const type = s.media_type === "tv" ? "tv" : "movie";
-        return {
-          media_type: type,
-          paths: [
-            `/${type}/${s.id}/recommendations`,
-            `/${type}/${s.id}/similar`,
-          ],
-        };
+      pickSpotlight({
+        inProgress,
+        recommended: recommendedItems,
+        trending,
       }),
-    [recInputs],
-  );
-  const recommended = usePagedFeed({
-    feedKey: `${apiKey}|${recSources.map((s) => s.paths[0]).join(",")}|${recInputs.exclude.size}`,
-    enabled: live && recSources.length > 0,
-    sources: recSources,
-    exclude: recInputs.exclude,
-    fetchJson,
-  });
-
-  // Trending: page 1 comes from App (it also feeds the hero and is cached).
-  const trendingMovies = usePagedFeed({
-    feedKey: trending, // a new array whenever App refetches (e.g. language)
-    enabled: live && trending.length > 0,
-    sources: TRENDING_MOVIES,
-    initial: trending,
-    fetchJson,
-  });
-  const trendingShows = usePagedFeed({
-    feedKey: trendingTV,
-    enabled: live && trendingTV.length > 0,
-    sources: TRENDING_TV,
-    initial: trendingTV,
-    fetchJson,
-  });
-  const topRated = usePagedFeed({
-    feedKey: apiKey,
-    enabled: live,
-    sources: TOP_RATED,
-    fetchJson,
-  });
-
-  const recommendedItems = recommended.items;
-  const topRatedItems = topRated.items;
-  // Before the feeds' first batch lands, show App's page 1 directly.
-  const trendingMovieItems = useMemo(
-    () =>
-      trendingMovies.items.length
-        ? trendingMovies.items
-        : trending.map((i) => ({ ...i, media_type: "movie" })),
-    [trendingMovies.items, trending],
-  );
-  const trendingTVItems = useMemo(
-    () =>
-      trendingShows.items.length
-        ? trendingShows.items
-        : trendingTV.map((i) => ({ ...i, media_type: "tv" })),
-    [trendingShows.items, trendingTV],
+    [inProgress, recommendedItems, trending],
   );
 
-  // All items for batch ratings fetch
-  const allItems = useMemo(
-    () => [
-      ...inProgress,
-      ...trendingMovieItems,
-      ...trendingTVItems,
-      ...recommendedItems,
-      ...topRatedItems,
-    ],
-    [
-      inProgress,
-      trendingMovieItems,
-      trendingTVItems,
-      recommendedItems,
-      topRatedItems,
-    ],
-  );
+  // ── Rows ──────────────────────────────────────────────────────────────────
+  const local = LOCAL_ROWS;
+  // Offline / no token: only the rows that come from this device.
+  const canFetch = !!apiKey && !offline;
 
-  const { ratingsMap, ageLimitSetting } = useRatings(allItems);
+  const seeAll = (id) =>
+    onOpenRow && (
+      <button
+        type="button"
+        className="row-see-all"
+        data-see-all={id}
+        onClick={() => onOpenRow(id)}
+      >
+        {t("home.seeAll")} ›
+      </button>
+    );
 
-  const getRating = useCallback(
-    (item) => getRatingForItem(item, ratingsMap),
-    [ratingsMap],
-  );
-  const itemRestricted = useCallback(
-    (item) =>
-      isRestricted(getRatingForItem(item, ratingsMap).minAge, ageLimitSetting),
-    [ratingsMap, ageLimitSetting],
-  );
+  const renderRow = (id) => {
+    const row = rows[id];
+    if (!row || row.hidden || !rowVisible[id]) return null;
+    if (!local.has(id) && !canFetch) return null;
 
-  // Enrich ratingsMap with restricted flag for carousels
-  const enrichedRatingsMap = useMemo(() => {
-    const out = {};
-    for (const [k, v] of Object.entries(ratingsMap)) {
-      out[k] = { ...v, restricted: isRestricted(v.minAge, ageLimitSetting) };
+    // An empty Watch Later row is simply hidden (no hint card).
+    if (id === "watchLater" && row.items.length === 0) return null;
+
+    const card = (item) => {
+      const type = item.media_type === "tv" ? "tv" : "movie";
+      const rd = enrichedRatingsMap[`${type}_${item.id}`] || {};
+      return (
+        <MediaCard
+          key={`${item.media_type}_${item.id}`}
+          item={item}
+          onClick={() => row.onPick(item)}
+          progress={item._progress || 0}
+          caption={item._caption}
+          watched={watched}
+          ageRating={rd.cert ?? getRating(item).cert}
+          restricted={rd.restricted ?? itemRestricted(item)}
+          surface={row.surface}
+        />
+      );
+    };
+    if (row.items.length === 0) {
+      // A failed feed is an error, not an empty row.
+      if (row.feed?.error) {
+        return (
+          <div key={id} className="section" data-row={id}>
+            <div className="section-title">{row.title}</div>
+            <div className="home-error-card" role="alert">
+              <span>{t("home.rowError")}</span>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={row.feed.retry}
+              >
+                {t("home.offline.retry")}
+              </button>
+            </div>
+          </div>
+        );
+      }
+      if (row.feed?.loading) return <RowSkeleton key={id} title={row.title} />;
+      return null;
     }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ratingsMap, ageLimitSetting]);
 
-  // Filter recommended items that exceed age limit setting
-  const filteredRecommendedItems = useMemo(() => {
-    return recommendedItems.filter((item) => !itemRestricted(item));
-  }, [recommendedItems, itemRestricted]);
+    // This device's rows are short lists of your own titles: a plain grid,
+    // never a carousel (which would repeat a short list to fill its slots).
+    if (local.has(id)) {
+      return (
+        <div key={id} className="section" data-row={id}>
+          <div className="section-title">
+            {row.title}
+            {seeAll(id)}
+          </div>
+          <div className="cards-grid">{row.items.map(card)}</div>
+        </div>
+      );
+    }
 
-  const pagedRows = {
-    recommended: { items: filteredRecommendedItems, feed: recommended },
-    trendingMovies: { items: trendingMovieItems, feed: trendingMovies },
-    trendingTV: { items: trendingTVItems, feed: trendingShows },
-    topRated: { items: topRatedItems, feed: topRated },
+    if (viewMode !== "list") {
+      return (
+        <div key={id} data-row={id}>
+          <TrendingCarousel
+            items={row.items}
+            title={row.title}
+            onSelect={row.onPick}
+            ratingsMap={enrichedRatingsMap}
+            hasMore={row.feed?.hasMore}
+            onNearEnd={row.feed?.loadMore}
+            surface={row.surface}
+            headerExtra={seeAll(id)}
+          />
+        </div>
+      );
+    }
+
+    return (
+      <div key={id} className="section" data-row={id}>
+        <div className="section-title">
+          {row.title}
+          {seeAll(id)}
+        </div>
+        <PagedGrid
+          items={row.items}
+          hasMore={row.feed?.hasMore}
+          loading={row.feed?.loading}
+          onLoadMore={row.feed?.loadMore}
+          renderItem={card}
+        />
+      </div>
+    );
   };
+
   return (
     <div className="fade-in">
-      {/* ── Offline ── */}
       {offline && (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            minHeight: "60vh",
-            gap: 16,
-            color: "var(--text2)",
-          }}
-        >
-          <div style={{ fontSize: 48 }}>📡</div>
-          <div style={{ fontSize: 20, fontWeight: 600, color: "var(--text)" }}>
-            {t("home.offline.title")}
-          </div>
-          <div style={{ fontSize: 14, color: "var(--text3)" }}>
-            {t("home.offline.text")}
-          </div>
-          <button
-            className="btn btn-primary"
-            style={{ marginTop: 8 }}
-            onClick={onRetry}
-          >
+        <div className="home-state-card" role="status" data-state="offline">
+          <div className="home-state-icon">📡</div>
+          <div className="home-state-title">{t("home.offline.title")}</div>
+          <div className="home-state-text">{t("home.offline.text")}</div>
+          <button className="btn btn-primary" onClick={onRetry}>
             {t("home.offline.retry")}
           </button>
         </div>
       )}
 
-      {!offline && loading && (
-        <div className="loader">
-          <div className="spinner" />
+      {!offline && !apiKey && (
+        <div className="home-state-card" role="status" data-state="no-token">
+          <div className="home-state-icon">🔑</div>
+          <div className="home-state-title">{t("home.noToken.title")}</div>
+          <div className="home-state-text">{t("home.noToken.text")}</div>
+          {onAddToken && (
+            <button className="btn btn-primary" onClick={onAddToken}>
+              {t("home.noToken.add")}
+            </button>
+          )}
         </div>
       )}
 
-      {/* ── Hero (always first) ── */}
-      {!loading && hero && (
-        <div className="hero">
-          <div
-            className="hero-bg"
-            style={{
-              backgroundImage: hero.backdrop_path
-                ? `url(${imgUrl(hero.backdrop_path, "original")})`
-                : undefined,
-            }}
+      {canFetch && loading && !inProgress.length ? (
+        <HomeSkeleton />
+      ) : (
+        spot && (
+          <Spotlight
+            spot={spot}
+            apiKey={canFetch ? apiKey : null}
+            watch={watch}
+            onSelect={onSelect}
+            toggleSave={toggleSave}
+            saved={isSaved ? isSaved(spot.item) : false}
+            rating={getRating(spot.item)}
           />
-          <div className="hero-gradient" />
-          <div className="hero-content">
-            <div className="hero-type">{t("home.heroType")}</div>
-            <div className="hero-title">{hero.title || hero.name}</div>
-            <div className="hero-meta">
-              <span className="hero-rating">
-                <StarIcon /> {hero.vote_average?.toFixed(1)}
-              </span>
-              <span>{hero.release_date?.slice(0, 4)}</span>
-            </div>
-            <div className="hero-overview">{hero.overview}</div>
-            <div className="hero-actions">
-              <button
-                className="btn btn-primary"
-                onClick={() => onSelect(hero)}
-              >
-                <PlayIcon /> {t("home.watchNow")}
-              </button>
-              <button
-                className="btn btn-secondary"
-                onClick={() => onSelect(hero)}
-              >
-                {t("home.moreInfo")}
-              </button>
-            </div>
-          </div>
-        </div>
+        )
       )}
 
-      {/* ── Rows in user-configured order ── */}
-      {rowOrder.map((id) => {
-        if (!rowVisible[id]) return null;
+      {rowOrder.map(renderRow)}
+    </div>
+  );
+}
 
-        if (id === "continue") {
-          if (inProgress.length === 0) return null;
-          return (
-            <div key="continue" className="section">
-              <div className="section-title">{t("home.rows.continue")}</div>
-              <div className="cards-grid">
-                {inProgress.map((item) => {
-                  const pk =
-                    item.media_type === "movie"
-                      ? `movie_${item.id}`
-                      : `tv_${item.id}_s${item.season}e${item.episode}`;
-                  const r = getRating(item);
-                  const restr = itemRestricted(item);
-                  return (
-                    <MediaCard
-                      key={`${item.media_type}_${item.id}`}
-                      item={item}
-                      onClick={() => onSelect(item)}
-                      progress={progress[pk] || 0}
-                      watched={watched}
-                      onMarkWatched={onMarkWatched}
-                      onMarkUnwatched={onMarkUnwatched}
-                      ageRating={r.cert}
-                      restricted={restr}
-                    />
-                  );
-                })}
-              </div>
-            </div>
-          );
-        }
+function runtimeLabel(details, t) {
+  if (!details) return null;
+  if (details.number_of_seasons)
+    return t("home.seasons", { count: details.number_of_seasons });
+  const m = details.runtime;
+  if (!m) return null;
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+}
 
-        const row = pagedRows[id];
-        if (!row || row.items.length === 0) return null;
-        const { items, feed } = row;
-        const title = t(`home.rows.${id}`);
+function Spotlight({
+  spot,
+  apiKey,
+  watch,
+  onSelect,
+  toggleSave,
+  saved,
+  rating,
+}) {
+  const { t } = useTranslation();
+  const { item, reason } = spot;
+  const type = item.media_type === "tv" ? "tv" : "movie";
+  const [details, setDetails] = useState(null);
 
-        if (viewMode !== "list") {
-          return (
-            <TrendingCarousel
-              key={id}
-              items={items}
-              title={title}
-              onSelect={onSelect}
-              ratingsMap={enrichedRatingsMap}
-              hasMore={feed.hasMore}
-              onNearEnd={feed.loadMore}
-            />
-          );
-        }
+  useEffect(() => {
+    setDetails(null);
+    if (!apiKey) return;
+    let live = true;
+    tmdbFetch(`/${type}/${item.id}`, apiKey)
+      .then((d) => live && setDetails(d))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [type, item.id, apiKey]);
 
-        // List view: a flat cards-grid
-        return (
-          <div key={id} className="section" data-row={id}>
-            <div className="section-title">{title}</div>
-            <PagedGrid
-              items={items}
-              hasMore={feed.hasMore}
-              loading={feed.loading}
-              onLoadMore={feed.loadMore}
-              renderItem={(item) => {
-                const type = item.media_type === "tv" ? "tv" : "movie";
-                const rk = `${type}_${item.id}`;
-                const rd = enrichedRatingsMap[rk] || {};
-                return (
-                  <MediaCard
-                    key={`${item.media_type}_${item.id}`}
-                    item={item}
-                    onClick={() => onSelect(item)}
-                    progress={0}
-                    watched={watched}
-                    onMarkWatched={onMarkWatched}
-                    onMarkUnwatched={onMarkUnwatched}
-                    ageRating={rd.cert}
-                    restricted={rd.restricted}
-                  />
-                );
-              }}
-            />
-          </div>
-        );
-      })}
+  const d = { ...item, ...(details || {}) };
+  const action =
+    type === "tv"
+      ? seriesAction(watch, item.id, details?.seasons ? details : null)
+      : movieAction(watch, item.id);
+  const play = () =>
+    onSelect(
+      withIntent(item, {
+        action: "play",
+        season: action.season ?? item.season,
+        episode: action.episode ?? item.episode,
+      }),
+    );
+
+  const reasonText =
+    reason.kind === "continue"
+      ? t("home.reason.continue")
+      : reason.kind === "recommended"
+        ? t("home.reason.recommended")
+        : t("home.reason.trending");
+  const year = (d.release_date || d.first_air_date || "").slice(0, 4);
+  const meta = [year, rating?.cert, runtimeLabel(details, t)].filter(Boolean);
+
+  return (
+    <div
+      className="hero"
+      data-spotlight={reason.kind}
+      {...qaProps({ ...item, media_type: type }, "home")}
+    >
+      <div
+        className="hero-bg"
+        style={{
+          backgroundImage: d.backdrop_path
+            ? `url(${imgUrl(d.backdrop_path, "original")})`
+            : undefined,
+        }}
+      />
+      <div className="hero-gradient" />
+      <div className="hero-content">
+        <div className="hero-type hero-reason">{reasonText}</div>
+        <div className="hero-title">{d.title || d.name}</div>
+        <div className="hero-meta">
+          {meta.map((m, i) => (
+            <span key={i}>{m}</span>
+          ))}
+          {d.vote_average > 0 && (
+            <span className="hero-rating">
+              <StarIcon /> {d.vote_average.toFixed(1)}
+            </span>
+          )}
+        </div>
+        {d.overview && <div className="hero-overview">{d.overview}</div>}
+        <div className="hero-actions">
+          <button
+            className="btn btn-primary"
+            data-primary-action
+            onClick={play}
+          >
+            <PlayIcon /> {actionLabel(action, t)}
+          </button>
+          {toggleSave && (
+            <button
+              className="btn btn-secondary"
+              aria-pressed={saved}
+              onClick={() => toggleSave({ ...item, media_type: type })}
+            >
+              {saved ? <BookmarkFillIcon /> : <BookmarkIcon />}
+              {t("actions.watchLater")}
+            </button>
+          )}
+          <button className="btn btn-secondary" onClick={() => onSelect(item)}>
+            {t("actions.details")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RowSkeleton({ title }) {
+  return (
+    <div className="section" aria-busy="true">
+      <div className="section-title">{title}</div>
+      <div className="skeleton-row">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="skeleton skeleton-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div aria-busy="true" data-state="loading">
+      <div className="skeleton skeleton-hero" />
+      <div className="section">
+        <div className="skeleton skeleton-title" />
+        <div className="skeleton-row">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="skeleton skeleton-card" />
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

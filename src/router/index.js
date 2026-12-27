@@ -1,8 +1,8 @@
 // ── Router: an in-memory route stack ──────────────────────────────────────────
 // The app loads from file:// and has no URLs worth deep-linking, so this is a
-// plain stack, not a URL router. It preserves upstream's navigation semantics
-// exactly: navigate() always pushes (even "back" buttons that go home), back()
-// pops, and "can go back" means there's something under the current route.
+// plain stack, not a URL router. navigate() pushes, back() pops, goTo() is
+// for top-level places (pops back to them when they're already underneath),
+// and "can go back" means there's something under the current route.
 //
 // Each entry carries a unique `key` so per-route state (focus/scroll restore
 // for the controller UI, Phase 2) can be keyed to a specific visit rather
@@ -20,6 +20,22 @@ export function createRouter(initialName = "home") {
 
     navigate(name, params = null) {
       set({ stack: [...get().stack, entry(name, params)] });
+    },
+
+    /**
+     * Top-level destinations (rail, logo; §17.5 WP8 "Back pops instead of
+     * pushing"): if `name` is already in the stack (without params), pop
+     * back to it; otherwise push it.
+     */
+    goTo(name) {
+      const { stack } = get();
+      for (let i = stack.length - 1; i >= 0; i--) {
+        if (stack[i].name === name && !stack[i].params) {
+          if (i < stack.length - 1) set({ stack: stack.slice(0, i + 1) });
+          return;
+        }
+      }
+      set({ stack: [...stack, entry(name)] });
     },
 
     /** Pops the current route. Returns false if already at the root. */
