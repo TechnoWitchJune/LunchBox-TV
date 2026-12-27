@@ -30,7 +30,13 @@ export function canDeleteProfile(profile, profiles) {
  * Making a kid profile needs an adult's PIN; if no adult has one yet, the
  * editor asks for one to be set first (kids can't undo their own limits).
  */
-export default function ProfileEditor({ profile, onDone, embedded = false }) {
+export default function ProfileEditor({
+  profile,
+  onDone,
+  embedded = false,
+  firstRun = false, // the very first profile: always an adult, no Cancel
+  children, // extra content under the actions (first-run restore)
+}) {
   const { t } = useTranslation();
   const profiles = useSession((s) => s.profiles);
   const activeProfileId = useSession((s) => s.activeProfileId);
@@ -105,6 +111,8 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
         const p = await session.createProfile({ name, is_kid: isKid, avatar });
         if (pendingPin && !isKid) await session.setPin(p.id, pendingPin);
         if (isKid) await applyKidDefaults(p.id);
+        onDone({ saved: true, id: p.id });
+        return;
       } else {
         await session.updateProfile(profile.id, {
           name,
@@ -157,7 +165,9 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
       onDone();
     });
 
-  const wrapClass = embedded ? "profile-editor-embedded" : "profiles-screen";
+  const wrapClass = embedded
+    ? "profile-editor-embedded"
+    : `profiles-screen${firstRun ? " first-run" : ""}`;
 
   if (adultStep?.mode === "verify") {
     return (
@@ -260,8 +270,15 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
     <div className={wrapClass}>
       {!embedded && (
         <h1 className="profiles-title">
-          {isNew ? t("profiles.addTitle") : t("profiles.editTitle")}
+          {firstRun
+            ? t("profiles.firstRunTitle")
+            : isNew
+              ? t("profiles.addTitle")
+              : t("profiles.editTitle")}
         </h1>
+      )}
+      {firstRun && (
+        <p className="profiles-subtitle">{t("profiles.firstRunText")}</p>
       )}
       <div className="profile-editor">
         <div className="profile-editor-avatar">
@@ -297,19 +314,21 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
               onKeyDown={(e) => e.key === "Enter" && save()}
             />
           </label>
-          <label className="profile-field profile-field-row">
-            <input
-              type="checkbox"
-              checked={isKid}
-              onChange={(e) => setIsKid(e.target.checked)}
-            />
-            <span>
-              {t("profiles.kid")}
-              <small>
-                {t("profiles.kidHint", { age: KID_DEFAULT_AGE_LIMIT })}
-              </small>
-            </span>
-          </label>
+          {!firstRun && (
+            <label className="profile-field profile-field-row">
+              <input
+                type="checkbox"
+                checked={isKid}
+                onChange={(e) => setIsKid(e.target.checked)}
+              />
+              <span>
+                {t("profiles.kid")}
+                <small>
+                  {t("profiles.kidHint", { age: KID_DEFAULT_AGE_LIMIT })}
+                </small>
+              </span>
+            </label>
+          )}
           {isKid ? (
             <div className="profile-field">
               <span>
@@ -389,16 +408,18 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
             onClick={save}
             disabled={busy || !name.trim()}
           >
-            {t("profiles.save")}
+            {firstRun ? t("profiles.firstRunCreate") : t("profiles.save")}
           </button>
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => onDone()}
-            disabled={busy}
-          >
-            {embedded ? t("profiles.undo") : t("profiles.cancel")}
-          </button>
+          {!firstRun && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => onDone()}
+              disabled={busy}
+            >
+              {embedded ? t("profiles.undo") : t("profiles.cancel")}
+            </button>
+          )}
           {canDelete && (
             <button
               type="button"
@@ -412,6 +433,7 @@ export default function ProfileEditor({ profile, onDone, embedded = false }) {
           )}
         </div>
       )}
+      {children}
     </div>
   );
 }

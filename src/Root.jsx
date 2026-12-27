@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import App from "./App";
 import ProfilePicker from "./components/profiles/ProfilePicker";
+import FirstRunSetup from "./components/profiles/FirstRunSetup";
 import { useSession, sessionStore } from "./store/session";
 
 /**
@@ -20,6 +21,7 @@ export default function Root() {
 
   if (status === "ready") return <App key={activeProfileId} />;
   if (status === "picker") return <ProfilePicker />;
+  if (status === "setup") return <FirstRunSetup />;
   if (status === "error") {
     return (
       <div className="profiles-screen">

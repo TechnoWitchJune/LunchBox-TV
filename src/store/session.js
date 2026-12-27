@@ -1,7 +1,8 @@
 // ── Session: which profile is active ──────────────────────────────────────────
 //
 // Startup: bootstrap library.db → (first run) import upstream localStorage
-// into "Me", or create an empty "Me" → pick a profile → activate it.
+// into "Me", or ask the user to create their own first profile ("setup") →
+// pick a profile → activate it.
 //
 // Activating a profile binds its settings into `storage`, hydrates the library
 // store and resets the router; Root then remounts <App key={profileId}>, so
@@ -54,7 +55,7 @@ export const generalGuardOf = (profiles) =>
 let startPromise = null;
 
 export const sessionStore = createStore((set, get) => ({
-  status: "loading", // loading | picker | ready | error
+  status: "loading", // loading | setup | picker | ready | error
   profiles: [],
   activeProfileId: null,
   profile: null,
@@ -80,10 +81,12 @@ export const sessionStore = createStore((set, get) => ({
           if (skipped.length) {
             console.warn("[library] legacy import skipped:", skipped);
           }
+          profiles = await api().call("listProfiles");
         } else {
-          await api().call("createProfile", { name: "Me" });
+          // Fresh install or reset: the user makes their own profile.
+          set({ profiles: [], status: "setup" });
+          return;
         }
-        profiles = await api().call("listProfiles");
       }
       set({ profiles });
 
@@ -134,6 +137,13 @@ export const sessionStore = createStore((set, get) => ({
     const active = profiles.find((p) => p.id === get().activeProfileId);
     set({ profiles, profile: active ?? get().profile });
     return profiles;
+  },
+
+  /** First profile created on the setup screen: go straight in. */
+  async finishSetup(profileId) {
+    const profiles = await api().call("listProfiles");
+    set({ profiles });
+    await get().activate(profileId);
   },
 
   // ── Profile management (used by the picker / manage screen) ───────────
