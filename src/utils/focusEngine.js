@@ -263,6 +263,18 @@ export function confirmGamepadFocus() {
   if (!el) return false;
   const ev = new CustomEvent("lbx:activate", { cancelable: true });
   if (el.dispatchEvent(ev)) el.click();
+  // A button that restyles itself when pressed (React rewrites its
+  // className: "active", btn-ghost → btn-primary) drops the ring's class.
+  // Put it back, now and after any later render.
+  const keep = () => {
+    if (currentEl === el && el.isConnected) el.classList.add(FOCUS_CLASS);
+  };
+  keep();
+  if (typeof requestAnimationFrame === "function")
+    requestAnimationFrame(() => {
+      keep();
+      requestAnimationFrame(keep);
+    });
   return true;
 }
 

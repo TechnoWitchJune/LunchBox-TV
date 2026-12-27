@@ -8,6 +8,7 @@ import PreAppInput from "./components/PreAppInput";
 import { useSession, sessionStore } from "./store/session";
 import { storage, STORAGE_KEYS } from "./utils/storage";
 import { installThemeRuntime } from "./utils/themeRuntime";
+import { installFullscreen } from "./utils/windowFullscreen";
 import { applyUiScale, applyOverscan, DEFAULT_OVERSCAN } from "./utils/uiScale";
 
 /**
@@ -30,7 +31,12 @@ function useDeviceAppearance() {
       "no-anim",
       !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),
     );
-    return stopThemes;
+    // Fullscreen state + F11 (the window itself opens fullscreen already)
+    const stopFullscreen = installFullscreen();
+    return () => {
+      stopThemes();
+      stopFullscreen();
+    };
   }, []);
 }
 

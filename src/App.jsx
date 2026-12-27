@@ -13,6 +13,7 @@ import i18n from "./i18n";
 import ErrorBoundary from "./components/ErrorBoundary";
 import KeyboardShortcutsModal from "./components/KeyboardShortcutsModal";
 import WindowTitlebar from "./components/WindowTitlebar";
+import { useWindowFullscreen } from "./utils/windowFullscreen";
 import { storage, secureStorage, STORAGE_KEYS } from "./utils/storage";
 import { resolveAccent } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
@@ -426,14 +427,18 @@ export default function App() {
     window.electron.getPlatform().then((p) => {
       if (!mounted) return;
       setPlatform(p);
-      if (p === "win32" || p === "linux") {
-        document.documentElement.setAttribute("data-win-titlebar", "1");
-      }
     });
     return () => {
       mounted = false;
     };
   }, []);
+  // The custom title bar (Windows / Linux) and its layout offsets, except
+  // while fullscreen: then the app fills the whole screen.
+  const appFullscreen = useWindowFullscreen().active;
+  useEffect(() => {
+    const on = (platform === "win32" || platform === "linux") && !appFullscreen;
+    document.documentElement.toggleAttribute("data-win-titlebar", on);
+  }, [platform, appFullscreen]);
 
   // Listen for close confirmation request from main process
   useEffect(() => {
@@ -991,7 +996,8 @@ export default function App() {
     );
   endOnboarding();
 
-  const hasCustomTitlebar = platform === "win32" || platform === "linux";
+  const hasCustomTitlebar =
+    (platform === "win32" || platform === "linux") && !appFullscreen;
 
   return (
     <ErrorBoundary>

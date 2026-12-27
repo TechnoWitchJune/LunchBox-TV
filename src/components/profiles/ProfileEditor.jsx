@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import Toggle from "../Toggle";
 import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
 import AvatarPicker from "./AvatarPicker";
@@ -338,18 +339,14 @@ export default function ProfileEditor({
           )}
           {!avatar && (
             <label className="profile-field-row profile-keep-generated">
-              <input
-                type="checkbox"
-                checked={avatarSeed != null}
+              <Toggle
+                value={avatarSeed != null}
                 disabled={busy}
+                data-keep-generated
                 // Lock exactly what's shown: with no name yet that's the
                 // placeholder seed ("?").
-                onChange={(e) =>
-                  setAvatarSeed(
-                    e.target.checked
-                      ? seedOf({ name, avatar_seed: null })
-                      : null,
-                  )
+                onChange={(on) =>
+                  setAvatarSeed(on ? seedOf({ name, avatar_seed: null }) : null)
                 }
               />
               <span>{t("profiles.keepGenerated")}</span>
@@ -370,11 +367,7 @@ export default function ProfileEditor({
           </label>
           {!firstRun && (
             <label className="profile-field profile-field-row">
-              <input
-                type="checkbox"
-                checked={isKid}
-                onChange={(e) => setIsKid(e.target.checked)}
-              />
+              <Toggle value={isKid} onChange={setIsKid} data-kid-toggle />
               <span>
                 {t("profiles.kid")}
                 <small>

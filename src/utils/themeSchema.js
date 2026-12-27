@@ -11,6 +11,11 @@
 //     "background": { "image": "ocean.jpg", "dim": 0.65 }
 //   }
 //
+// or, instead of a picture, a two-colour gradient (angle in degrees, `mid` the
+// % along it where the colours meet):
+//     "background": { "gradient": { "from": "#0b1d3a", "to": "#0e6b7a",
+//                                   "angle": 135, "mid": 50 }, "dim": 0.2 }
+//
 // Colours a theme leaves out inherit from the default theme.
 
 /** JSON key → CSS custom property. Anything else in a theme is ignored. */
@@ -125,27 +130,83 @@ export function checkContrast(colors) {
 }
 
 /**
- * The scrim over a background image (§10.3, mandatory). Raise `dim` until
- * text reads at AA over the worst case — an all-white or all-black photo —
- * up to DIM_MAX. Returns { dim, ok }; ok false if even DIM_MAX isn't enough.
+ * The scrim over a background (§10.3, mandatory). Raise `dim` until text
+ * reads at AA over every colour in `under` (default: the worst case for a
+ * photo, all white or all black), up to DIM_MAX. Returns { dim, ok }; ok is
+ * false if even DIM_MAX isn't enough. `min` is the lowest dim allowed.
  */
-export function safeDim(colors, dim = DIM_DEFAULT) {
+export function safeDim(
+  colors,
+  dim = DIM_DEFAULT,
+  { under = ["#ffffff", "#000000"], min = DIM_MIN } = {},
+) {
   const c = { ...DEFAULT_COLORS, ...colors };
   const passes = (d) =>
-    ["#ffffff", "#000000"].every(
-      (img) => contrast(c.text, blend(c.bg, d, img)) >= AA_TEXT,
-    );
-  let d = clampDim(dim);
+    under.every((img) => contrast(c.text, blend(c.bg, d, img)) >= AA_TEXT);
+  let d = clampDim(dim, min);
   while (!passes(d) && d < DIM_MAX) d = Math.min(DIM_MAX, d + 0.05);
   d = Math.round(d * 100) / 100;
   return { dim: d, ok: passes(d) };
 }
 
-export function clampDim(v) {
+export function clampDim(v, min = DIM_MIN) {
   const n = Number(v);
-  if (!Number.isFinite(n)) return DIM_DEFAULT;
-  return Math.min(DIM_MAX, Math.max(DIM_MIN, n));
+  if (!Number.isFinite(n)) return Math.max(min, DIM_DEFAULT);
+  return Math.min(DIM_MAX, Math.max(min, n));
 }
+
+// ── Gradient backgrounds ─────────────────────────────────────────────────────
+// Their colours are known, so the scrim only has to cover those (it can go
+// down to 0), not a worst-case photo.
+
+export const GRADIENT_DIM_MIN = 0;
+export const GRADIENT_DIM_DEFAULT = 0.2;
+export const MID_MIN = 5;
+export const MID_MAX = 95;
+
+/** Built-in gradients (names: settings.appearance.gradients.<id>). */
+export const GRADIENT_PRESETS = [
+  { id: "midnight", from: "#0f2027", to: "#2c5364", angle: 160, mid: 50 },
+  { id: "ocean", from: "#0b1d3a", to: "#0e6b7a", angle: 135, mid: 50 },
+  { id: "forest", from: "#0b1f14", to: "#2f5d3a", angle: 180, mid: 55 },
+  { id: "dusk", from: "#1f1c2c", to: "#6b2d5c", angle: 135, mid: 45 },
+  { id: "ember", from: "#1a0a0a", to: "#7a2e12", angle: 200, mid: 60 },
+  { id: "aurora", from: "#0d1b2a", to: "#1b6b5a", angle: 45, mid: 40 },
+];
+
+/** A whole number of degrees in 0–359. */
+export const normAngle = (v) =>
+  ((Math.round(Number(v) || 0) % 360) + 360) % 360;
+export const clampMid = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(MID_MAX, Math.max(MID_MIN, n)) : 50;
+};
+
+/** A validated gradient { from, to, angle, mid }, or null. */
+export function parseGradient(g) {
+  if (!g || typeof g !== "object" || Array.isArray(g)) return null;
+  const from = hexColor(g.from);
+  const to = hexColor(g.to);
+  if (!from || !to) return null;
+  return {
+    from,
+    to,
+    angle: normAngle(g.angle ?? 180),
+    mid: clampMid(g.mid ?? 50),
+  };
+}
+
+/** The CSS for a parsed gradient (`mid` is a colour hint: where they meet). */
+export const gradientCss = (g) =>
+  `linear-gradient(${g.angle}deg, ${g.from}, ${g.mid}%, ${g.to})`;
+
+/** Colours along the gradient, for the contrast check. */
+export const gradientSamples = (g) =>
+  [0, 0.25, 0.5, 0.75, 1].map((t) => blend(g.to, t, g.from));
+
+/** safeDim for a gradient: only its own colours, dim may go to 0. */
+export const gradientDim = (colors, g, dim = GRADIENT_DIM_DEFAULT) =>
+  safeDim(colors, dim, { under: gradientSamples(g), min: GRADIENT_DIM_MIN });
 
 /** A background file name the main process may load, or null. */
 export function backgroundName(v) {
@@ -212,8 +273,18 @@ export function parseTheme(text, fileName = "theme.json") {
     if (typeof b !== "object" || Array.isArray(b)) {
       warnings.push(`Ignored "background": must be an object`);
     } else {
-      const image = backgroundName(b.image);
-      if (!image)
+      const gradient = b.gradient != null ? parseGradient(b.gradient) : null;
+      const image = b.gradient == null ? backgroundName(b.image) : null;
+      if (b.gradient != null && !gradient)
+        warnings.push(
+          `Ignored background gradient: needs "from" and "to" as #rrggbb colours`,
+        );
+      else if (gradient)
+        background = {
+          gradient,
+          dim: clampDim(b.dim ?? GRADIENT_DIM_DEFAULT, GRADIENT_DIM_MIN),
+        };
+      else if (!image)
         warnings.push(
           `Ignored background image: use a file name in the backgrounds folder (.jpg .png .webp .avif)`,
         );
@@ -225,7 +296,9 @@ export function parseTheme(text, fileName = "theme.json") {
   errors.push(...contrastResult.errors);
   warnings.push(...contrastResult.warnings);
   if (background) {
-    const s = safeDim(colors, background.dim);
+    const s = background.gradient
+      ? gradientDim(colors, background.gradient, background.dim)
+      : safeDim(colors, background.dim);
     if (!s.ok) {
       warnings.push(
         "Background removed: text can't be made readable over it with this theme's colours",

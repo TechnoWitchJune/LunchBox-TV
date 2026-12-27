@@ -7,6 +7,11 @@ import {
   backgroundName,
   themeVars,
   DIM_MAX,
+  parseGradient,
+  gradientCss,
+  gradientDim,
+  normAngle,
+  GRADIENT_PRESETS,
 } from "./themeSchema";
 import { THEME_PRESETS } from "./appearance";
 
@@ -129,4 +134,54 @@ it("themeVars fills in the defaults", () => {
   expect(v["--accent"]).toBe("#00ff00");
   expect(v["--bg"]).toBe("#0a0a0a");
   expect(v["--focus-ring"]).toBe("#ffffff");
+});
+
+describe("gradient backgrounds", () => {
+  it("validates and normalises a gradient", () => {
+    expect(
+      parseGradient({ from: "#ABC", to: "#102030", angle: -45, mid: 120 }),
+    ).toEqual({ from: "#aabbcc", to: "#102030", angle: 315, mid: 95 });
+    expect(parseGradient({ from: "red", to: "#000000" })).toBe(null);
+    expect(parseGradient(null)).toBe(null);
+    expect(normAngle(720 + 15)).toBe(15);
+  });
+
+  it("builds the CSS with the balance as a colour hint", () => {
+    expect(
+      gradientCss({ from: "#000000", to: "#ffffff", angle: 90, mid: 30 }),
+    ).toBe("linear-gradient(90deg, #000000, 30%, #ffffff)");
+  });
+
+  it("only dims as much as its own colours need (can be 0)", () => {
+    const dark = { from: "#0b1d3a", to: "#0e6b7a", angle: 135, mid: 50 };
+    expect(gradientDim({}, dark, 0)).toEqual({ dim: 0, ok: true });
+    const light = { from: "#ffffff", to: "#ffee88", angle: 0, mid: 50 };
+    const r = gradientDim({}, light, 0);
+    expect(r.ok).toBe(true);
+    expect(r.dim).toBeGreaterThan(0.5);
+  });
+
+  it("every preset reads with the default theme and no dim", () => {
+    for (const p of GRADIENT_PRESETS)
+      expect(gradientDim({}, p, 0), p.id).toEqual({ dim: 0, ok: true });
+  });
+
+  it("theme files can use a gradient instead of an image", () => {
+    const r = parseTheme(
+      JSON.stringify({
+        name: "G",
+        background: { gradient: { from: "#0b1d3a", to: "#0e6b7a" } },
+      }),
+    );
+    expect(r.ok).toBe(true);
+    expect(r.theme.background).toEqual({
+      gradient: { from: "#0b1d3a", to: "#0e6b7a", angle: 180, mid: 50 },
+      dim: 0.2,
+    });
+    const bad = parseTheme(
+      JSON.stringify({ background: { gradient: { from: "#000" } } }),
+    );
+    expect(bad.theme.background).toBe(null);
+    expect(bad.warnings.join(" ")).toMatch(/gradient/);
+  });
 });

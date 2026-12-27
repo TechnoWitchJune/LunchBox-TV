@@ -3,6 +3,9 @@ import BrandLockup from "../components/brand/BrandLockup";
 import { rem } from "../utils/rem";
 import { pressable } from "../utils/pressable";
 import ColorPicker, { HexInput } from "../components/settings/ColorPicker";
+import GradientEditor from "../components/settings/GradientEditor";
+import Toggle from "../components/Toggle";
+import { useWindowFullscreen, setFullscreen } from "../utils/windowFullscreen";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
@@ -44,7 +47,14 @@ import {
   useUserThemes,
   useBackgroundState,
 } from "../utils/themeRuntime";
-import { checkContrast, DIM_MIN, DIM_MAX } from "../utils/themeSchema";
+import {
+  checkContrast,
+  DIM_MIN,
+  DIM_MAX,
+  DIM_DEFAULT,
+  GRADIENT_PRESETS,
+  GRADIENT_DIM_DEFAULT,
+} from "../utils/themeSchema";
 import {
   UI_SCALES,
   OVERSCAN_STEPS,
@@ -443,37 +453,43 @@ function ConfirmDialog({
 }
 
 // ── Toggle Switch ─────────────────────────────────────────────────────────────
-function Toggle({ value, onChange, title }) {
+/** Settings → Appearance → Fullscreen. Applies at once; F11 does the same. */
+function FullscreenSetting() {
+  const { t } = useTranslation();
+  const fs = useWindowFullscreen();
+  if (!window.electron?.setFullscreen) return null;
   return (
-    <button
-      onClick={() => onChange(!value)}
-      title={title}
+    <div
       style={{
-        background: value ? "var(--accent)" : "var(--surface2)",
-        border: "1px solid " + (value ? "var(--accent)" : "var(--border)"),
-        borderRadius: "1.25rem",
-        width: "2.5rem",
-        height: "1.375rem",
-        cursor: "pointer",
-        position: "relative",
-        flexShrink: 0,
-        transition: "background 0.2s, border-color 0.2s",
+        display: "flex",
+        alignItems: "center",
+        gap: "0.75rem",
+        marginBottom: "1.5rem",
       }}
     >
-      <span
-        style={{
-          position: "absolute",
-          top: "0.125rem",
-          left: rem(value ? 20 : 2),
-          width: "1rem",
-          height: "1rem",
-          background: "#fff",
-          borderRadius: "50%",
-          transition: "left 0.2s",
-          boxShadow: "0 1px 0.1875rem rgba(0,0,0,0.3)",
-        }}
+      <Toggle
+        value={fs.active}
+        onChange={(on) => setFullscreen(on)}
+        data-fullscreen-toggle
+        aria-label={t("settings.appearance.fullscreen")}
       />
-    </button>
+      <div>
+        <div
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
+          {t("settings.appearance.fullscreen")}
+        </div>
+        <div className="settings-field-hint" style={{ marginTop: "0.125rem" }}>
+          {fs.forcedWindowed && !fs.active
+            ? t("settings.appearance.fullscreenForcedOff")
+            : t("settings.appearance.fullscreenDesc")}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1506,9 +1522,33 @@ function AppearanceSection() {
     setBgError(null);
     const r = await window.electron?.themes?.chooseBackground();
     if (r?.ok)
-      setBackgroundLive({ image: r.name, dim: background?.dim ?? 0.6 });
+      setBackgroundLive({
+        image: r.name,
+        dim: background?.image ? background.dim : DIM_DEFAULT,
+      });
     else if (r?.error) setBgError(r.error);
   };
+  // Gradient mode remembers the last gradient while you try other modes.
+  const lastGradient = useRef(
+    background?.gradient || (({ id: _id, ...g }) => g)(GRADIENT_PRESETS[0]),
+  );
+  const chooseGradient = () => {
+    setBgError(null);
+    if (background?.gradient) return;
+    setBackgroundLive({
+      gradient: lastGradient.current,
+      dim: GRADIENT_DIM_DEFAULT,
+    });
+  };
+  const setGradient = (gradient) => {
+    lastGradient.current = gradient;
+    setBackgroundLive({ ...background, gradient });
+  };
+  const bgMode = background?.gradient
+    ? "gradient"
+    : background?.image
+      ? "image"
+      : "none";
 
   const selectedUser = theme.startsWith("user:")
     ? userThemes.themes.find((u) => u.id === theme) || null
@@ -1713,7 +1753,7 @@ function AppearanceSection() {
         </div>
       </div>
 
-      {/* Background image (WP7, §10.3) */}
+      {/* Background: picture or gradient (WP7, §10.3) */}
       <div style={{ marginBottom: "1.5rem" }}>
         <div className="settings-field-label">
           {t("settings.appearance.background")}
@@ -1722,8 +1762,8 @@ function AppearanceSection() {
           <button
             type="button"
             data-bg-none
-            aria-pressed={!background?.image}
-            className={!background?.image ? "btn btn-primary" : "btn btn-ghost"}
+            aria-pressed={bgMode === "none"}
+            className={bgMode === "none" ? "btn btn-primary" : "btn btn-ghost"}
             onClick={() => setBackgroundLive(null)}
           >
             {t("settings.appearance.backgroundNone")}
@@ -1731,16 +1771,30 @@ function AppearanceSection() {
           <button
             type="button"
             data-bg-choose
-            aria-pressed={!!background?.image}
-            className={background?.image ? "btn btn-primary" : "btn btn-ghost"}
+            aria-pressed={bgMode === "image"}
+            className={bgMode === "image" ? "btn btn-primary" : "btn btn-ghost"}
             onClick={chooseBackground}
           >
             {background?.image
               ? background.image
               : t("settings.appearance.backgroundChoose")}
           </button>
+          <button
+            type="button"
+            data-bg-gradient
+            aria-pressed={bgMode === "gradient"}
+            className={
+              bgMode === "gradient" ? "btn btn-primary" : "btn btn-ghost"
+            }
+            onClick={chooseGradient}
+          >
+            {t("settings.appearance.backgroundGradient")}
+          </button>
         </div>
-        {(background?.image || bgState.image) && (
+        {bgMode === "gradient" && (
+          <GradientEditor value={background.gradient} onChange={setGradient} />
+        )}
+        {(bgMode !== "none" || bgState.image || bgState.gradient) && (
           <>
             <div
               className="settings-field-label"
@@ -1749,31 +1803,29 @@ function AppearanceSection() {
               {t("settings.appearance.backgroundDim")}
             </div>
             <div className="settings-choice-row" role="group">
-              {[0.5, 0.6, 0.7, 0.8, 0.9]
-                .filter((v) => v >= DIM_MIN && v <= DIM_MAX)
-                .map((v) => {
-                  const cur = background?.dim ?? 0.6;
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      data-bg-dim={v}
-                      aria-pressed={cur === v}
-                      className={
-                        cur === v ? "btn btn-primary" : "btn btn-ghost"
-                      }
-                      onClick={() =>
-                        setBackgroundLive({
-                          ...(background || { image: null }),
-                          dim: v,
-                        })
-                      }
-                      disabled={!background?.image}
-                    >
-                      {`${Math.round(v * 100)}%`}
-                    </button>
-                  );
-                })}
+              {(bgMode === "gradient"
+                ? [0, 0.2, 0.4, 0.6, 0.8]
+                : [0.5, 0.6, 0.7, 0.8, 0.9].filter(
+                    (v) => v >= DIM_MIN && v <= DIM_MAX,
+                  )
+              ).map((v) => {
+                const cur =
+                  background?.dim ??
+                  (bgMode === "gradient" ? GRADIENT_DIM_DEFAULT : DIM_DEFAULT);
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    data-bg-dim={v}
+                    aria-pressed={cur === v}
+                    className={cur === v ? "btn btn-primary" : "btn btn-ghost"}
+                    onClick={() => setBackgroundLive({ ...background, dim: v })}
+                    disabled={bgMode === "none"}
+                  >
+                    {`${Math.round(v * 100)}%`}
+                  </button>
+                );
+              })}
             </div>
           </>
         )}
@@ -1790,9 +1842,11 @@ function AppearanceSection() {
                   ? t("settings.appearance.backgroundRaised", {
                       dim: Math.round(bgState.dim * 100),
                     })
-                  : !background?.image && bgState.image
+                  : bgMode === "none" && (bgState.image || bgState.gradient)
                     ? t("settings.appearance.backgroundFromTheme")
-                    : t("settings.appearance.backgroundHint")}
+                    : bgMode === "gradient"
+                      ? t("settings.appearance.backgroundGradientHint")
+                      : t("settings.appearance.backgroundHint")}
         </div>
       </div>
 
@@ -2083,6 +2137,9 @@ function AppearanceSection() {
           {t("settings.appearance.overscanHint")}
         </div>
       </div>
+
+      {/* Fullscreen (on by default; saved per device by the main process) */}
+      <FullscreenSetting />
 
       {/* Toggles */}
       <div

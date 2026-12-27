@@ -194,6 +194,14 @@ contextBridge.exposeInMainWorld("electron", {
   windowToggleMaximize: () => ipcRenderer.invoke("window-toggle-maximize"),
   windowClose: () => ipcRenderer.invoke("window-close"),
   windowIsMaximized: () => ipcRenderer.invoke("window-is-maximized"),
+  // Fullscreen (Settings → Appearance): { pref, active, forcedWindowed }
+  getFullscreen: () => ipcRenderer.invoke("window:get-fullscreen"),
+  setFullscreen: (on) => ipcRenderer.invoke("window:set-fullscreen", on),
+  onFullscreenChanged: (cb) => {
+    const h = (_e, s) => cb(s);
+    ipcRenderer.on("window:fullscreen-changed", h);
+    return () => ipcRenderer.removeListener("window:fullscreen-changed", h);
+  },
   getPlatform: () => ipcRenderer.invoke("get-platform"),
   // Push events: main process emits "window-maximized" with a boolean payload
   onWindowMaximize: (cb) => {

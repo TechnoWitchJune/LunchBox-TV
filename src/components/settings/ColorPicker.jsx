@@ -46,9 +46,12 @@ export function HexInput({ value, onChange, label, className = "" }) {
   );
 }
 
-export default function ColorPicker({ value, onChange }) {
+/** `rows`: the grid's lightness rows (colorGrid), e.g. darker for backgrounds. */
+export default function ColorPicker({ value, onChange, rows }) {
   const { t } = useTranslation();
-  const grid = useMemo(() => colorGrid(), []);
+  const rowsKey = rows?.join(",");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const grid = useMemo(() => colorGrid(rows ? { rows } : {}), [rowsKey]);
   const current = normalizeHex(value);
   return (
     <div className="color-picker" data-color-picker>
