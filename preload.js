@@ -46,8 +46,7 @@ contextBridge.exposeInMainWorld("electron", {
   onDownloaderInstallProgress: (cb) => {
     const h = (_, p) => cb(p);
     ipcRenderer.on("downloader:install-progress", h);
-    return () =>
-      ipcRenderer.removeListener("downloader:install-progress", h);
+    return () => ipcRenderer.removeListener("downloader:install-progress", h);
   },
 
   // Misc
