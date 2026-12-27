@@ -1,12 +1,27 @@
-// Placeholder artwork: public/logo.svg is still the upstream mark until the
-// LunchBox TV SVG lands (design doc §10.1).
-export const AppLogo = ({ style }) => (
-  <img
-    src="./logo.svg"
-    alt="LunchBox TV"
-    width="44"
-    height="44"
-    style={{ width: "100%", height: "100%", display: "block", ...style }}
+import logoUrl from "../../branding/logo.png";
+import { rem } from "../utils/rem";
+
+/**
+ * The LunchBox TV mark. branding/logo.png is a one-colour, transparent
+ * image used as a mask, so the mark is drawn in the current accent colour
+ * (--accent: the preset, a custom accent or a theme) and recolours live.
+ * To change the logo, replace branding/logo.png (see branding/README.md).
+ */
+export const AppLogo = ({
+  style,
+  label = "LunchBox TV",
+  decorative = false,
+}) => (
+  <span
+    className="app-logo"
+    role={decorative ? undefined : "img"}
+    aria-label={decorative ? undefined : label}
+    aria-hidden={decorative || undefined}
+    style={{
+      WebkitMaskImage: `url(${logoUrl})`,
+      maskImage: `url(${logoUrl})`,
+      ...style,
+    }}
   />
 );
 
@@ -105,7 +120,12 @@ export const HomeIcon = () => (
   </svg>
 );
 export const StarIcon = ({ size = 16 }) => (
-  <svg viewBox="0 0 24 24" fill="currentColor" width={size} height={size}>
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    width={rem(size)}
+    height={rem(size)}
+  >
     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
   </svg>
 );
@@ -134,7 +154,7 @@ export const HelpIcon = () => (
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
-    style={{ width: 24, height: 24 }}
+    style={{ width: "1.5rem", height: "1.5rem" }}
   >
     <circle cx="12" cy="12" r="10" />
     <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
@@ -181,10 +201,10 @@ export const FolderIcon = () => (
 export const WatchedIcon = ({ size = 22 }) => (
   <svg
     viewBox="0 0 24 24"
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     fill="none"
-    style={{ filter: "drop-shadow(0 0 4px rgba(72,199,116,0.7))" }}
+    style={{ filter: "drop-shadow(0 0 0.25rem rgba(72,199,116,0.7))" }}
   >
     <circle
       cx="12"
@@ -223,8 +243,8 @@ export const DownloadsQueueIcon = () => (
 export const QuitIcon = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="22"
-    height="22"
+    width="1.375rem"
+    height="1.375rem"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -241,8 +261,8 @@ export const QuitIcon = () => (
 export const BackIcon = () => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="22"
-    height="22"
+    width="1.375rem"
+    height="1.375rem"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -256,8 +276,8 @@ export const BackIcon = () => (
 
 export const RatingShieldIcon = ({ size = 10 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="currentColor"
     style={{ flexShrink: 0 }}
@@ -268,8 +288,8 @@ export const RatingShieldIcon = ({ size = 10 }) => (
 
 export const RatingLockIcon = ({ size = 10 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -298,10 +318,10 @@ export const SourceIcon = () => (
   </svg>
 );
 
-export const WarningIcon = ({ size = 24, color = "var(--red)" }) => (
+export const WarningIcon = ({ size = 24, color = "var(--accent)" }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke={color}
@@ -317,8 +337,8 @@ export const WarningIcon = ({ size = 24, color = "var(--red)" }) => (
 
 export const ExternalLinkIcon = ({ size = 13 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -334,8 +354,8 @@ export const ExternalLinkIcon = ({ size = 13 }) => (
 
 export const ChevronLeftIcon = ({ size = 26 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -349,8 +369,8 @@ export const ChevronLeftIcon = ({ size = 26 }) => (
 
 export const ChevronRightIcon = ({ size = 26 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -364,8 +384,8 @@ export const ChevronRightIcon = ({ size = 26 }) => (
 
 export const ShieldBlockIcon = ({ size = 16 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -380,8 +400,8 @@ export const ShieldBlockIcon = ({ size = 16 }) => (
 
 export const SubtitlesIcon = ({ size = 16, ...props }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -397,8 +417,8 @@ export const SubtitlesIcon = ({ size = 16, ...props }) => (
 
 export const PopOutIcon = ({ size = 16 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -414,8 +434,8 @@ export const PopOutIcon = ({ size = 16 }) => (
 
 export const CastIcon = ({ size = 20 }) => (
   <svg
-    width={size}
-    height={size}
+    width={rem(size)}
+    height={rem(size)}
     fill="currentColor"
     stroke="none"
     viewBox="0 0 32 32"

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 import { useTranslation } from "react-i18next";
 import { imgUrl } from "../utils/api";
 
@@ -104,7 +104,7 @@ export default function CastModal({
   creators = [],
   title,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   useEffect(() => {
     const handler = (e) => {
@@ -131,7 +131,7 @@ export default function CastModal({
   );
 
   return (
-    <div className="cast-overlay" onClick={onClose}>
+    <div ref={dialogRef} className="cast-overlay" onClick={onClose}>
       <div
         className="cast-modal"
         role="dialog"

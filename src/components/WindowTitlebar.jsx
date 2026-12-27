@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
-import brand from "../brand.json";
+import { useTranslation } from "react-i18next";
+import BrandLockup from "./brand/BrandLockup";
 
 // Only rendered on Windows (platform === 'win32')
 // Provides minimize / maximize / close buttons and a draggable title area.
 export default function WindowTitlebar() {
+  const { t } = useTranslation();
   const [maximized, setMaximized] = useState(false);
 
   // Defined outside useEffect so toggleMaximize can also call it.
@@ -41,7 +43,7 @@ export default function WindowTitlebar() {
         top: 0,
         left: 0,
         right: 0,
-        height: 32,
+        height: "2rem",
         zIndex: 10000,
         background: "var(--bg)",
         borderBottom: "1px solid var(--border)",
@@ -55,19 +57,15 @@ export default function WindowTitlebar() {
       {/* App name / logo */}
       <div
         style={{
-          paddingLeft: 12, // sit over the sidebar
-          fontSize: 12,
-          fontWeight: 700,
-          letterSpacing: 2,
+          paddingLeft: "0.75rem", // sit over the sidebar
           color: "var(--text3)",
-          fontFamily: "var(--font-display)",
           flexGrow: 1,
           overflow: "hidden",
-          whiteSpace: "nowrap",
-          textOverflow: "ellipsis",
+          display: "flex",
+          alignItems: "center",
         }}
       >
-        {brand.wordmark}
+        <BrandLockup size="sm" className="titlebar-brand" />
       </div>
 
       {/* Window control buttons, NOT draggable */}
@@ -82,9 +80,9 @@ export default function WindowTitlebar() {
         <TitlebarBtn
           onClick={minimize}
           hoverBg="color-mix(in srgb, var(--text) 10%, transparent)"
-          title="Minimize"
+          title={t("titlebar.minimize")}
         >
-          <svg width="10" height="1" viewBox="0 0 10 1" fill="none">
+          <svg width="0.625rem" height="1" viewBox="0 0 10 1" fill="none">
             <rect width="10" height="1" fill="currentColor" />
           </svg>
         </TitlebarBtn>
@@ -93,11 +91,16 @@ export default function WindowTitlebar() {
         <TitlebarBtn
           onClick={toggleMaximize}
           hoverBg="color-mix(in srgb, var(--text) 10%, transparent)"
-          title={maximized ? "Restore" : "Maximize"}
+          title={maximized ? t("titlebar.restore") : t("titlebar.maximize")}
         >
           {maximized ? (
             // Restore icon (two overlapping squares)
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <svg
+              width="0.625rem"
+              height="0.625rem"
+              viewBox="0 0 10 10"
+              fill="none"
+            >
               <rect
                 x="2"
                 y="0"
@@ -122,7 +125,12 @@ export default function WindowTitlebar() {
             </svg>
           ) : (
             // Maximize icon (square)
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+            <svg
+              width="0.625rem"
+              height="0.625rem"
+              viewBox="0 0 10 10"
+              fill="none"
+            >
               <rect
                 x="0.5"
                 y="0.5"
@@ -141,9 +149,14 @@ export default function WindowTitlebar() {
         <TitlebarBtn
           onClick={close}
           hoverBg="rgba(229,9,20,0.85)"
-          title="Close"
+          title={t("titlebar.close")}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <svg
+            width="0.625rem"
+            height="0.625rem"
+            viewBox="0 0 10 10"
+            fill="none"
+          >
             <line
               x1="0"
               y1="0"
@@ -176,7 +189,7 @@ function TitlebarBtn({ children, onClick, hoverBg, title }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        width: 46,
+        width: "2.875rem",
         height: "100%",
         background: hovered ? hoverBg : "transparent",
         border: "none",

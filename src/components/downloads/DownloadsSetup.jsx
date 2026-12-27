@@ -194,7 +194,7 @@ export default function DownloadsSetup({
           <div className="downloads-setup-progress" role="status">
             <div
               className="spinner"
-              style={{ width: 16, height: 16, borderWidth: 2 }}
+              style={{ width: "1rem", height: "1rem", borderWidth: 2 }}
             />
             {install.phase === "download"
               ? t("downloadsSetup.downloading", {

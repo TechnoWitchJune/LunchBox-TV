@@ -5,8 +5,15 @@ import {
   confirmGamepadFocus,
   dismissActiveOverlay,
   ensureInitialFocus,
+  getGamepadFocus,
   clearGamepadFocus,
-} from "./gamepadSpatialNav";
+  setFocusRoute,
+} from "./focusEngine";
+import { getRouter, current } from "../router";
+import { padFamily } from "./hints";
+import { topDialog } from "./dialogStack";
+import { isTextField, openOsk } from "./osk";
+import { setInputDevice, installInputDeviceListeners } from "./inputDevice";
 import { isPlayerGamepadActive } from "./gamepadPlayerState";
 import { TAB_STEP_EVENT } from "./tabStep";
 
@@ -24,6 +31,12 @@ import { TAB_STEP_EVENT } from "./tabStep";
  * `enabled` is false (the "controller support" setting is off), no
  * requestAnimationFrame poll loop runs at all.
  */
+/** The pad in use, and its family (the hint bar's glyphs follow it). */
+function notePad(index) {
+  const pad = navigator.getGamepads?.()[index ?? 0];
+  setInputDevice("pad", padFamily(pad?.id));
+}
+
 export function useGamepadNav({
   enabled,
   onBack,
@@ -45,14 +58,22 @@ export function useGamepadNav({
   useGamepadLoop(
     {
       onConnectionChange: setConnected,
-      onDirection: (dir) => {
-        ensureInitialFocus();
+      // With no ring showing, the first press just shows it (on the page's
+      // starting point) rather than moving or clicking something unseen.
+      onDirection: (dir, pad) => {
+        notePad(pad);
         moveGamepadFocus(dir);
       },
-      onButtonDown: (i) => {
+      onButtonDown: (i, pad) => {
+        notePad(pad);
+        // The top dialog may claim it (the OSK's X / Y / LB / RB / Start).
+        if (topDialog()?.padButton(i)) return;
         if (i === BTN.A) {
-          ensureInitialFocus();
-          confirmGamepadFocus();
+          const el = getGamepadFocus();
+          if (!el) ensureInitialFocus();
+          // A on a text field types into it: the on-screen keyboard (WP5).
+          else if (isTextField(el)) openOsk(el);
+          else confirmGamepadFocus();
         } else if (i === BTN.B) {
           if (!dismissActiveOverlay()) onBackRef.current?.();
         } else if (i === BTN.START) {
@@ -76,6 +97,20 @@ export function useGamepadNav({
     () => !isPlayerGamepadActive(),
     enabled, // gate the whole requestAnimationFrame poll loop, not just dispatch
   );
+
+  useEffect(installInputDeviceListeners, []);
+
+  // Per-route focus restore (WP2): tell the engine which visit is showing.
+  useEffect(() => {
+    const router = getRouter();
+    const sync = (s) =>
+      setFocusRoute(
+        current(s).key,
+        s.stack.map((e) => e.key),
+      );
+    sync(router.getState());
+    return router.subscribe(sync);
+  }, []);
 
   useEffect(() => {
     if (!enabled) {

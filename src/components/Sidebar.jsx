@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useSeasonalEvent } from "../components/seasonalEvents.jsx";
+import { pressable } from "../utils/pressable";
 import {
   AppLogo,
   HomeIcon,
@@ -29,15 +30,28 @@ export default function Sidebar({
   const seasonalEvent = useSeasonalEvent();
 
   return (
-    <nav className="sidebar" aria-label={t("rail.label")}>
+    <nav
+      className="sidebar"
+      aria-label={t("rail.label")}
+      data-focus-row="rail"
+      data-focus-axis="y"
+      data-focus-noinitial
+    >
+      {/* The mark; the wordmark appears beside it when the rail expands. */}
       <div
-        className="sidebar-logo"
-        onClick={() => onNavigate("home")}
+        className="sidebar-brand"
+        {...pressable(() => onNavigate("home"))}
         title={brand.name}
-        style={{ position: "relative" }}
+        aria-label={brand.name}
+        data-rail="brand"
       >
-        <AppLogo />
-        {seasonalEvent && seasonalEvent.render()}
+        <div className="sidebar-logo" style={{ position: "relative" }}>
+          <AppLogo decorative />
+          {seasonalEvent && seasonalEvent.render()}
+        </div>
+        <span className="sidebar-wordmark" aria-hidden="true">
+          {brand.wordmark}
+        </span>
       </div>
 
       {/* Always there so the rail doesn't shift; greyed out and disabled
@@ -55,18 +69,21 @@ export default function Sidebar({
         onClick={() => onNavigate("home")}
         icon={<HomeIcon />}
         label={t("rail.home")}
+        dataId="home"
       />
       <SideBtn
         active={page === "history" || page === "playlist"}
         onClick={() => onNavigate("history")}
         icon={<LibraryIcon />}
         label={t("rail.library")}
+        dataId="library"
       />
       <SideBtn
         active={page === "downloads"}
         onClick={() => onNavigate("downloads")}
         icon={<DownloadsQueueIcon />}
         label={t("rail.downloads")}
+        dataId="downloads"
         badge={activeDownloads > 0 ? activeDownloads : null}
       />
       <SideBtn
@@ -74,6 +91,7 @@ export default function Sidebar({
         onClick={() => onNavigate("settings")}
         icon={<SettingsIcon />}
         label={t("rail.settings")}
+        dataId="settings"
       />
 
       <div className="sidebar-end">
@@ -103,6 +121,7 @@ function SideBtn({
       className={`sidebar-btn ${active ? "active" : ""}`}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
+      data-focus-default={active || undefined}
       data-rail={dataId}
       disabled={disabled}
       title={hint ? `${label} (${hint})` : label}

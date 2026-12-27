@@ -168,7 +168,11 @@ export default function SetupScreen({ onSave, onSkip, step = null }) {
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={{
-            borderColor: error ? "#f44336" : focused ? "var(--red)" : undefined,
+            borderColor: error
+              ? "#f44336"
+              : focused
+                ? "var(--accent)"
+                : undefined,
           }}
         />
 
@@ -184,7 +188,7 @@ export default function SetupScreen({ onSave, onSkip, step = null }) {
           style={{
             width: "100%",
             justifyContent: "center",
-            padding: "13px",
+            padding: "0.8125rem",
             marginTop: error ? 0 : undefined,
           }}
           onClick={handleSubmit}
@@ -205,13 +209,13 @@ export default function SetupScreen({ onSave, onSkip, step = null }) {
           <button
             onClick={onSkip}
             style={{
-              marginTop: 14,
+              marginTop: "0.875rem",
               background: "none",
               border: "none",
               color: "var(--text3)",
-              fontSize: 13,
+              fontSize: "0.8125rem",
               cursor: "pointer",
-              padding: "6px 0",
+              padding: "0.375rem 0",
               width: "100%",
               textAlign: "center",
               transition: "color 0.2s",

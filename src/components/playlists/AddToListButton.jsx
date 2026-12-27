@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useDialog } from "../../utils/useDialog";
 import { useTranslation } from "react-i18next";
 import { useLibrary, savedKeyOf } from "../../store/library";
 import { legacyToMediaKey } from "../../utils/mediaKey";
@@ -25,18 +26,19 @@ export default function AddToListButton({ item }) {
     (items[id] || []).some((i) => i.media_key === mediaKey);
   const count = userLists.filter((p) => inList(p.id)).length;
 
+  // The dropdown is a dialog while open: Esc / B close it (focus goes back
+  // to the button) and the pad stays inside it.
+  const menuRef = useDialog(() => setOpen(false), {
+    enabled: open,
+    zIndex: false,
+  });
   useEffect(() => {
     if (!open) return;
     const onDown = (e) => {
       if (!ref.current?.contains(e.target)) setOpen(false);
     };
-    const onKey = (e) => e.key === "Escape" && setOpen(false);
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
   if (!mediaKey) return null;
@@ -54,7 +56,7 @@ export default function AddToListButton({ item }) {
           : t("actions.addToPlaylist")}
       </button>
       {open && (
-        <div className="add-to-list-menu" role="menu">
+        <div ref={menuRef} className="add-to-list-menu" role="menu">
           <PlaylistPicker item={item} itemClass="add-to-list-item" />
         </div>
       )}

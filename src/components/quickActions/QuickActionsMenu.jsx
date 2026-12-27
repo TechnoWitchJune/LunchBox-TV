@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  getGamepadFocus,
-  setGamepadFocus,
-} from "../../utils/gamepadSpatialNav";
+import { getGamepadFocus, setGamepadFocus } from "../../utils/focusEngine";
+import { useDialog } from "../../utils/useDialog";
+import { getInputDevice } from "../../utils/inputDevice";
 
 /**
  * The one pop-up menu for titles (design §17.5 WP1), also used for the
@@ -28,7 +27,12 @@ export default function QuickActionsMenu({
   const ref = useRef(null);
   const [pos, setPos] = useState({ left: anchor.x, top: anchor.y });
   const [sub, setSub] = useState(null); // { label, render }
-  const gamepad = useRef(!!getGamepadFocus());
+  const gamepad = useRef(getInputDevice() === "pad" && !!getGamepadFocus());
+  // Esc / B: out of a submenu first, then close. Focus (and the ring) go
+  // back to the title it was opened from.
+  const dialogRef = useDialog(() => (sub ? setSub(null) : onClose()), {
+    returnFocus,
+  });
 
   // Keep the menu on screen.
   useLayoutEffect(() => {
@@ -58,24 +62,7 @@ export default function QuickActionsMenu({
 
   useEffect(focusFirst, [sub]);
 
-  // Give focus back to the title the menu was opened from.
-  useEffect(
-    () => () => {
-      if (!returnFocus?.isConnected) return;
-      if (gamepad.current) setGamepadFocus(returnFocus, { scroll: false });
-      else returnFocus.focus?.({ preventScroll: true });
-    },
-    [returnFocus],
-  );
-
   const onKeyDown = (e) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      if (sub) setSub(null);
-      else onClose();
-      return;
-    }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       if (e.target.tagName === "INPUT") return;
       e.preventDefault();
@@ -108,6 +95,7 @@ export default function QuickActionsMenu({
 
   return (
     <div
+      ref={dialogRef}
       className="qa-overlay"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

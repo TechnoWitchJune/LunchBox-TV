@@ -509,14 +509,17 @@ export default function MoviePage({
               text={displayOverview}
             />
             {(!isWatched || rewatching) && displayPct > 0 && (
-              <div className="progress-bar-row" style={{ marginBottom: 12 }}>
+              <div
+                className="progress-bar-row"
+                style={{ marginBottom: "0.75rem" }}
+              >
                 <div className="progress-bar-outer">
                   <div
                     className="progress-bar-fill"
                     style={{ width: `${Math.min(displayPct, 100)}%` }}
                   />
                 </div>
-                <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
                   {rewatching
                     ? t("movie.rewatchingLabel", { progress: progressLabel })
                     : progressLabel}
@@ -662,7 +665,7 @@ export default function MoviePage({
                   style={{ width: `${Math.min(displayPct, 100)}%` }}
                 />
               </div>
-              <span style={{ fontSize: 12, color: "var(--text3)" }}>
+              <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
                 {progressLabel}
               </span>
             </div>

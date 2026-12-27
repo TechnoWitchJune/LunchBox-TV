@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { pressable } from "../utils/pressable";
+import { useDialog } from "../utils/useDialog";
 import { TrashIcon, SubtitlesIcon, SettingsIcon } from "./Icons";
 import { storage, STORAGE_KEYS, secureStorage } from "../utils/storage";
 import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
@@ -14,7 +15,7 @@ export default function SubtitleDownloaderModal({
   onSubtitleDeleted,
   onOpenSettings,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   const [confirmEl, ask] = useConfirm();
   const defaultLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en";
@@ -150,12 +151,13 @@ export default function SubtitleDownloaderModal({
     <>
       {confirmEl}
       <div
+        ref={dialogRef}
         style={{
           position: "fixed",
           inset: 0,
           zIndex: 999999,
           background: "rgba(0,0,0,0.78)",
-          backdropFilter: "blur(6px)",
+          backdropFilter: "blur(0.375rem)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -166,13 +168,13 @@ export default function SubtitleDownloaderModal({
           style={{
             background: "var(--surface)",
             border: "1px solid var(--border)",
-            borderRadius: 12,
-            width: 620,
+            borderRadius: "0.75rem",
+            width: "38.75rem",
             maxWidth: "95vw",
             maxHeight: "85vh",
             display: "flex",
             flexDirection: "column",
-            boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+            boxShadow: "0 1.5rem 4rem rgba(0,0,0,0.6)",
           }}
           onClick={(e) => e.stopPropagation()}
         >
@@ -182,7 +184,7 @@ export default function SubtitleDownloaderModal({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "15px 20px",
+              padding: "0.9375rem 1.25rem",
               borderBottom: "1px solid var(--border)",
               flexShrink: 0,
             }}
@@ -190,10 +192,10 @@ export default function SubtitleDownloaderModal({
             <span
               style={{
                 fontWeight: 600,
-                fontSize: 14,
+                fontSize: "0.875rem",
                 display: "flex",
                 alignItems: "center",
-                gap: 7,
+                gap: "0.4375rem",
               }}
             >
               <SubtitlesIcon size={14} />
@@ -208,7 +210,7 @@ export default function SubtitleDownloaderModal({
           {existingSubs.length > 0 && (
             <div
               style={{
-                padding: "10px 20px 12px",
+                padding: "0.625rem 1.25rem 0.75rem",
                 borderBottom: "1px solid var(--border)",
                 flexShrink: 0,
                 background: "rgba(99,202,183,0.04)",
@@ -216,37 +218,43 @@ export default function SubtitleDownloaderModal({
             >
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: "0.6875rem",
                   fontWeight: 700,
                   color: "var(--text3)",
                   letterSpacing: "0.06em",
                   textTransform: "uppercase",
-                  marginBottom: 8,
+                  marginBottom: "0.5rem",
                 }}
               >
                 Downloaded subtitles
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "0.3125rem",
+                }}
+              >
                 {existingSubs.map((sp) => (
                   <div
                     key={sp.path}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
+                      gap: "0.5rem",
                       background: "rgba(255,255,255,0.03)",
                       border: "1px solid var(--border)",
-                      borderRadius: 7,
-                      padding: "6px 10px",
+                      borderRadius: "0.4375rem",
+                      padding: "0.375rem 0.625rem",
                     }}
                   >
                     {/* Lang badge */}
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: "0.625rem",
                         fontWeight: 700,
-                        padding: "1px 6px",
-                        borderRadius: 3,
+                        padding: "1px 0.375rem",
+                        borderRadius: "0.1875rem",
                         background: "rgba(99,202,183,0.15)",
                         color: "#63cab7",
                         border: "1px solid rgba(99,202,183,0.3)",
@@ -260,10 +268,10 @@ export default function SubtitleDownloaderModal({
                     {sp.source && (
                       <span
                         style={{
-                          fontSize: 9,
+                          fontSize: "0.5625rem",
                           fontWeight: 700,
-                          padding: "1px 5px",
-                          borderRadius: 3,
+                          padding: "1px 0.3125rem",
+                          borderRadius: "0.1875rem",
                           background:
                             sp.source === "subdl"
                               ? "rgba(99,149,255,0.15)"
@@ -280,7 +288,7 @@ export default function SubtitleDownloaderModal({
                     {/* Release name */}
                     <span
                       style={{
-                        fontSize: 12,
+                        fontSize: "0.75rem",
                         color: "var(--text2)",
                         flex: 1,
                         overflow: "hidden",
@@ -295,7 +303,7 @@ export default function SubtitleDownloaderModal({
                     {/* File path hint */}
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: "0.625rem",
                         color: "var(--text3)",
                         flexShrink: 0,
                       }}
@@ -312,7 +320,7 @@ export default function SubtitleDownloaderModal({
                       style={{
                         flexShrink: 0,
                         opacity: deletingPath === sp.path ? 0.4 : 1,
-                        fontSize: 13,
+                        fontSize: "0.8125rem",
                       }}
                     >
                       {deletingPath === sp.path ? "…" : <TrashIcon />}
@@ -326,15 +334,15 @@ export default function SubtitleDownloaderModal({
           {/* ── Lang filter + search controls ── */}
           <div
             style={{
-              padding: "10px 16px",
+              padding: "0.625rem 1rem",
               borderBottom: "1px solid var(--border)",
               display: "flex",
-              gap: 8,
+              gap: "0.5rem",
               alignItems: "center",
               flexShrink: 0,
             }}
           >
-            <span style={{ fontSize: 12, color: "var(--text3)" }}>
+            <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
               Download more:
             </span>
             <select
@@ -346,10 +354,10 @@ export default function SubtitleDownloaderModal({
               style={{
                 background: "var(--surface2)",
                 border: "1px solid var(--border)",
-                borderRadius: 6,
+                borderRadius: "0.375rem",
                 color: "var(--text)",
-                padding: "5px 10px",
-                fontSize: 12,
+                padding: "0.3125rem 0.625rem",
+                fontSize: "0.75rem",
                 cursor: "pointer",
               }}
             >
@@ -362,7 +370,7 @@ export default function SubtitleDownloaderModal({
             </select>
             <button
               className="btn btn-ghost"
-              style={{ padding: "4px 10px", fontSize: 11 }}
+              style={{ padding: "0.25rem 0.625rem", fontSize: "0.6875rem" }}
               onClick={() => doSearch(langFilter)}
               disabled={searching}
             >
@@ -371,7 +379,7 @@ export default function SubtitleDownloaderModal({
             {selectedSubs.length > 0 && (
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   color: "var(--text3)",
                   marginLeft: "auto",
                 }}
@@ -387,19 +395,19 @@ export default function SubtitleDownloaderModal({
             {!wyzieApiKey && !subdlApiKey && wyzieApiKey !== null && (
               <div
                 style={{
-                  margin: "16px 20px",
-                  padding: "12px 14px",
+                  margin: "1rem 1.25rem",
+                  padding: "0.75rem 0.875rem",
                   background: "var(--surface2)",
                   border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  fontSize: 13,
+                  borderRadius: "0.5rem",
+                  fontSize: "0.8125rem",
                   display: "flex",
                   flexDirection: "column",
-                  gap: 8,
+                  gap: "0.5rem",
                 }}
               >
                 <span>
-                  <span style={{ color: "var(--red)", fontWeight: 600 }}>
+                  <span style={{ color: "var(--accent)", fontWeight: 600 }}>
                     No subtitle API key set.
                   </span>{" "}
                   Add/Generate a Wyzie or SubDL key in Settings to search and
@@ -410,8 +418,8 @@ export default function SubtitleDownloaderModal({
                     className="btn btn-ghost"
                     style={{
                       alignSelf: "flex-start",
-                      padding: "2px 8px",
-                      fontSize: 11,
+                      padding: "0.125rem 0.5rem",
+                      fontSize: "0.6875rem",
                     }}
                     onClick={() => {
                       onClose();
@@ -428,16 +436,16 @@ export default function SubtitleDownloaderModal({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 10,
-                  padding: 24,
+                  gap: "0.625rem",
+                  padding: "1.5rem",
                   color: "var(--text3)",
-                  fontSize: 13,
+                  fontSize: "0.8125rem",
                   justifyContent: "center",
                 }}
               >
                 <div
                   className="spinner"
-                  style={{ width: 16, height: 16, borderWidth: 2 }}
+                  style={{ width: "1rem", height: "1rem", borderWidth: 2 }}
                 />{" "}
                 Searching…
               </div>
@@ -445,9 +453,9 @@ export default function SubtitleDownloaderModal({
             {searchError && !searching && (
               <div
                 style={{
-                  padding: "16px 20px",
-                  color: "var(--red)",
-                  fontSize: 13,
+                  padding: "1rem 1.25rem",
+                  color: "var(--accent)",
+                  fontSize: "0.8125rem",
                 }}
               >
                 ⚠ {searchError}
@@ -456,9 +464,9 @@ export default function SubtitleDownloaderModal({
             {!searching && results?.length === 0 && (
               <div
                 style={{
-                  padding: 20,
+                  padding: "1.25rem",
                   color: "var(--text3)",
-                  fontSize: 13,
+                  fontSize: "0.8125rem",
                   textAlign: "center",
                 }}
               >
@@ -479,26 +487,26 @@ export default function SubtitleDownloaderModal({
                 return (
                   <div
                     key={r.file_id}
-                    onClick={() => {
+                    {...pressable(() => {
                       if (alreadyHave) return; // can't re-download same lang (use delete first)
                       setSelectedSubs((prev) =>
                         isSelected
                           ? prev.filter((s) => s.file_id !== r.file_id)
                           : [...prev, r],
                       );
-                    }}
+                    })}
                     style={{
-                      padding: "8px 16px",
+                      padding: "0.5rem 1rem",
                       cursor: alreadyHave ? "default" : "pointer",
                       borderBottom: "1px solid var(--border)",
                       background: alreadyHave
                         ? "rgba(255,255,255,0.01)"
                         : isSelected
-                          ? "rgba(229,9,20,0.07)"
+                          ? "color-mix(in srgb, var(--accent) 7%, transparent)"
                           : "transparent",
                       display: "flex",
                       alignItems: "flex-start",
-                      gap: 10,
+                      gap: "0.625rem",
                       transition: "background 0.1s",
                       opacity: alreadyHave ? 0.45 : 1,
                     }}
@@ -510,35 +518,42 @@ export default function SubtitleDownloaderModal({
                       e.currentTarget.style.background = alreadyHave
                         ? "rgba(255,255,255,0.01)"
                         : isSelected
-                          ? "rgba(229,9,20,0.07)"
+                          ? "color-mix(in srgb, var(--accent) 7%, transparent)"
                           : "transparent";
                     }}
                   >
                     {/* Checkbox */}
                     <div
                       style={{
-                        width: 15,
-                        height: 15,
-                        borderRadius: 3,
-                        border: `2px solid ${alreadyHave ? "var(--border)" : isSelected ? "var(--red)" : "var(--border)"}`,
+                        width: "0.9375rem",
+                        height: "0.9375rem",
+                        borderRadius: "0.1875rem",
+                        border: `2px solid ${alreadyHave ? "var(--border)" : isSelected ? "var(--accent)" : "var(--border)"}`,
                         background: alreadyHave
                           ? "var(--surface2)"
                           : isSelected
-                            ? "var(--red)"
+                            ? "var(--accent)"
                             : "transparent",
                         flexShrink: 0,
-                        marginTop: 3,
+                        marginTop: "0.1875rem",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
                       {alreadyHave ? (
-                        <span style={{ color: "var(--text3)", fontSize: 9 }}>
+                        <span
+                          style={{
+                            color: "var(--text3)",
+                            fontSize: "0.5625rem",
+                          }}
+                        >
                           ✓
                         </span>
                       ) : isSelected ? (
-                        <span style={{ color: "#fff", fontSize: 9 }}>✓</span>
+                        <span style={{ color: "#fff", fontSize: "0.5625rem" }}>
+                          ✓
+                        </span>
                       ) : null}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -546,17 +561,17 @@ export default function SubtitleDownloaderModal({
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: 5,
-                          marginBottom: 2,
+                          gap: "0.3125rem",
+                          marginBottom: "0.125rem",
                           flexWrap: "wrap",
                         }}
                       >
                         <span
                           style={{
-                            fontSize: 10,
+                            fontSize: "0.625rem",
                             fontWeight: 700,
-                            padding: "1px 5px",
-                            borderRadius: 3,
+                            padding: "1px 0.3125rem",
+                            borderRadius: "0.1875rem",
                             background: "rgba(99,202,183,0.15)",
                             color: "#63cab7",
                             border: "1px solid rgba(99,202,183,0.3)",
@@ -567,10 +582,10 @@ export default function SubtitleDownloaderModal({
                         </span>
                         <span
                           style={{
-                            fontSize: 9,
+                            fontSize: "0.5625rem",
                             fontWeight: 700,
-                            padding: "1px 5px",
-                            borderRadius: 3,
+                            padding: "1px 0.3125rem",
+                            borderRadius: "0.1875rem",
                             background: r.via_subdl
                               ? "rgba(99,149,255,0.15)"
                               : "rgba(180,130,255,0.15)",
@@ -584,7 +599,7 @@ export default function SubtitleDownloaderModal({
                         {alreadyHave && (
                           <span
                             style={{
-                              fontSize: 10,
+                              fontSize: "0.625rem",
                               color: "var(--text3)",
                               fontStyle: "italic",
                             }}
@@ -594,7 +609,10 @@ export default function SubtitleDownloaderModal({
                         )}
                         {r.hearing_impaired && (
                           <span
-                            style={{ fontSize: 10, color: "var(--text3)" }}
+                            style={{
+                              fontSize: "0.625rem",
+                              color: "var(--text3)",
+                            }}
                             title="HI"
                           >
                             ♿
@@ -602,7 +620,10 @@ export default function SubtitleDownloaderModal({
                         )}
                         {r.ai_translated && (
                           <span
-                            style={{ fontSize: 10, color: "var(--text3)" }}
+                            style={{
+                              fontSize: "0.625rem",
+                              color: "var(--text3)",
+                            }}
                             title="AI"
                           >
                             🤖
@@ -611,7 +632,7 @@ export default function SubtitleDownloaderModal({
                       </div>
                       <div
                         style={{
-                          fontSize: 12,
+                          fontSize: "0.75rem",
                           color: "var(--text)",
                           overflow: "hidden",
                           textOverflow: "ellipsis",
@@ -622,7 +643,9 @@ export default function SubtitleDownloaderModal({
                           r.file_name ||
                           `${r.language?.toUpperCase()} subtitle`}
                       </div>
-                      <div style={{ fontSize: 11, color: "var(--text3)" }}>
+                      <div
+                        style={{ fontSize: "0.6875rem", color: "var(--text3)" }}
+                      >
                         {r.uploader} ·{" "}
                         {(r.download_count || 0).toLocaleString()} downloads
                       </div>
@@ -635,16 +658,22 @@ export default function SubtitleDownloaderModal({
           {/* Footer */}
           <div
             style={{
-              padding: "12px 20px",
+              padding: "0.75rem 1.25rem",
               borderTop: "1px solid var(--border)",
               display: "flex",
               alignItems: "center",
-              gap: 12,
+              gap: "0.75rem",
               flexShrink: 0,
             }}
           >
             {done ? (
-              <span style={{ fontSize: 13, color: "#48c774", fontWeight: 600 }}>
+              <span
+                style={{
+                  fontSize: "0.8125rem",
+                  color: "#48c774",
+                  fontWeight: 600,
+                }}
+              >
                 ✓ Subtitles downloaded!
               </span>
             ) : (
@@ -666,12 +695,12 @@ export default function SubtitleDownloaderModal({
                       : "Select subtitles above"}
                 </button>
                 {!dl.filePath && (
-                  <span style={{ fontSize: 12, color: "var(--red)" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--accent)" }}>
                     No file path, needs completed download
                   </span>
                 )}
                 {dlError && (
-                  <span style={{ fontSize: 12, color: "var(--red)" }}>
+                  <span style={{ fontSize: "0.75rem", color: "var(--accent)" }}>
                     ⚠ {dlError}
                   </span>
                 )}

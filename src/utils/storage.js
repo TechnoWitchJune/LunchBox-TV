@@ -127,7 +127,15 @@ export const STORAGE_KEYS = {
   ACCENT_IN_PLAYER: "accentInPlayer",
   THEME: "theme",
   CUSTOM_THEME_VARS: "customThemeVars",
-  FONT_SIZE: "fontSize",
+  // WP7: background image { image, dim } (userData/backgrounds) and the last
+  // applied user theme, so startup doesn't flash the default.
+  APP_BACKGROUND: "appBackground",
+  USER_THEME_CACHE: "userThemeCache",
+  FONT_SIZE: "fontSize", // legacy (zoom factor); replaced by UI_SCALE
+  UI_SCALE: "uiScale", // "auto" | number (Phase 2 WP6)
+  // % per edge, 0–10. A new key: the old "overscan" was autosaved at the
+  // former 5% default by any Appearance change, so it isn't a real choice.
+  OVERSCAN: "tvOverscan",
   COMPACT_MODE: "compactMode",
   REDUCE_ANIMATIONS: "reduceAnimations",
   LIBRARY_SORT: "librarySort",

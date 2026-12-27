@@ -1,10 +1,10 @@
 // Keyboard Shortcuts reference modal
 import { useTranslation, Trans } from "react-i18next";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 import brand from "../brand.json";
 
 export default function KeyboardShortcutsModal({ onClose }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   const shortcuts = [
     { keys: ["Ctrl", "F"], desc: t("shortcuts.openSearch") },
@@ -18,6 +18,7 @@ export default function KeyboardShortcutsModal({ onClose }) {
 
   return (
     <div
+      ref={dialogRef}
       className="shortcuts-modal"
       role="dialog"
       aria-label={t("shortcuts.title")}
@@ -27,7 +28,7 @@ export default function KeyboardShortcutsModal({ onClose }) {
         inset: 0,
         zIndex: 5000,
         background: "rgba(0,0,0,0.72)",
-        backdropFilter: "blur(8px)",
+        backdropFilter: "blur(0.5rem)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -38,15 +39,15 @@ export default function KeyboardShortcutsModal({ onClose }) {
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 14,
-          minWidth: 380,
-          maxWidth: 480,
+          borderRadius: "0.875rem",
+          minWidth: "23.75rem",
+          maxWidth: "30rem",
           width: "90%",
           // Fixed height cap
           maxHeight: "85vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+          boxShadow: "0 1.5rem 4rem rgba(0,0,0,0.6)",
           overflow: "hidden",
         }}
       >
@@ -57,14 +58,14 @@ export default function KeyboardShortcutsModal({ onClose }) {
             alignItems: "center",
             justifyContent: "space-between",
             flexShrink: 0,
-            padding: "28px 40px 20px",
+            padding: "1.75rem 2.5rem 1.25rem",
             borderBottom: "1px solid var(--border)",
           }}
         >
           <div
             style={{
               fontFamily: "var(--font-display)",
-              fontSize: 22,
+              fontSize: "1.375rem",
               letterSpacing: 1,
               color: "var(--text)",
             }}
@@ -78,13 +79,13 @@ export default function KeyboardShortcutsModal({ onClose }) {
             style={{
               background: "transparent",
               border: "1px solid var(--border)",
-              borderRadius: 6,
+              borderRadius: "0.375rem",
               color: "var(--text3)",
               cursor: "pointer",
-              fontSize: 18,
+              fontSize: "1.125rem",
               lineHeight: 1,
-              width: 28,
-              height: 28,
+              width: "1.75rem",
+              height: "1.75rem",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -99,11 +100,13 @@ export default function KeyboardShortcutsModal({ onClose }) {
           style={{
             overflowY: "auto",
             minHeight: 0,
-            padding: "24px 40px 32px",
+            padding: "1.5rem 2.5rem 2rem",
           }}
         >
           {/* Shortcut rows */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}
+          >
             {shortcuts.map(({ keys, desc }, i) => (
               <div
                 key={i}
@@ -111,17 +114,19 @@ export default function KeyboardShortcutsModal({ onClose }) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 16,
-                  padding: "10px 14px",
+                  gap: "1rem",
+                  padding: "0.625rem 0.875rem",
                   background: "var(--surface2)",
                   border: "1px solid var(--border)",
-                  borderRadius: 8,
+                  borderRadius: "0.5rem",
                 }}
               >
-                <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
                   {desc}
                 </span>
-                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                <div
+                  style={{ display: "flex", gap: "0.375rem", flexShrink: 0 }}
+                >
                   {keys.map((k, j) => (
                     <kbd
                       key={j}
@@ -129,16 +134,16 @@ export default function KeyboardShortcutsModal({ onClose }) {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: "3px 9px",
+                        padding: "0.1875rem 0.5625rem",
                         background: "var(--surface)",
                         border: "1px solid var(--border)",
-                        borderBottom: "2px solid rgba(255,255,255,0.12)",
-                        borderRadius: 5,
-                        fontSize: 12,
+                        borderBottom: "0.125rem solid rgba(255,255,255,0.12)",
+                        borderRadius: "0.3125rem",
+                        fontSize: "0.75rem",
                         fontWeight: 600,
                         color: "var(--text)",
                         fontFamily: "monospace",
-                        minWidth: 28,
+                        minWidth: "1.75rem",
                       }}
                     >
                       {k}
@@ -152,9 +157,9 @@ export default function KeyboardShortcutsModal({ onClose }) {
           {/* Controller support */}
           <div
             style={{
-              marginTop: 24,
-              marginBottom: 4,
-              fontSize: 13,
+              marginTop: "1.5rem",
+              marginBottom: "0.25rem",
+              fontSize: "0.8125rem",
               fontWeight: 600,
               letterSpacing: 0.5,
               color: "var(--text3)",
@@ -167,8 +172,8 @@ export default function KeyboardShortcutsModal({ onClose }) {
             style={{
               display: "flex",
               flexDirection: "column",
-              gap: 12,
-              marginTop: 12,
+              gap: "0.75rem",
+              marginTop: "0.75rem",
             }}
           >
             {[
@@ -187,17 +192,19 @@ export default function KeyboardShortcutsModal({ onClose }) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  gap: 16,
-                  padding: "10px 14px",
+                  gap: "1rem",
+                  padding: "0.625rem 0.875rem",
                   background: "var(--surface2)",
                   border: "1px solid var(--border)",
-                  borderRadius: 8,
+                  borderRadius: "0.5rem",
                 }}
               >
-                <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
                   {desc}
                 </span>
-                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                <div
+                  style={{ display: "flex", gap: "0.375rem", flexShrink: 0 }}
+                >
                   {keys.map((k, j) => (
                     <kbd
                       key={j}
@@ -205,12 +212,12 @@ export default function KeyboardShortcutsModal({ onClose }) {
                         display: "inline-flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        padding: "3px 9px",
+                        padding: "0.1875rem 0.5625rem",
                         background: "var(--surface)",
                         border: "1px solid var(--border)",
-                        borderBottom: "2px solid rgba(255,255,255,0.12)",
-                        borderRadius: 5,
-                        fontSize: 12,
+                        borderBottom: "0.125rem solid rgba(255,255,255,0.12)",
+                        borderRadius: "0.3125rem",
+                        fontSize: "0.75rem",
                         fontWeight: 600,
                         color: "var(--text)",
                         fontFamily: "monospace",
@@ -228,29 +235,29 @@ export default function KeyboardShortcutsModal({ onClose }) {
           {/* GitHub support link */}
           <div
             style={{
-              marginTop: 20,
-              padding: "14px 16px",
+              marginTop: "1.25rem",
+              padding: "0.875rem 1rem",
               background: "var(--surface2)",
               border: "1px solid var(--border)",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              gap: 12,
+              gap: "0.75rem",
             }}
           >
             <div>
               <div
                 style={{
-                  fontSize: 13,
+                  fontSize: "0.8125rem",
                   fontWeight: 600,
                   color: "var(--text)",
-                  marginBottom: 2,
+                  marginBottom: "0.125rem",
                 }}
               >
                 {t("shortcuts.needHelp")}
               </div>
-              <div style={{ fontSize: 12, color: "var(--text3)" }}>
+              <div style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
                 {t("shortcuts.openIssue")}
               </div>
             </div>
@@ -263,12 +270,12 @@ export default function KeyboardShortcutsModal({ onClose }) {
               style={{
                 display: "inline-flex",
                 alignItems: "center",
-                gap: 6,
-                padding: "7px 14px",
+                gap: "0.375rem",
+                padding: "0.4375rem 0.875rem",
                 background: "var(--surface)",
                 border: "1px solid var(--border)",
-                borderRadius: 7,
-                fontSize: 13,
+                borderRadius: "0.4375rem",
+                fontSize: "0.8125rem",
                 fontWeight: 600,
                 color: "var(--text)",
                 textDecoration: "none",
@@ -277,8 +284,8 @@ export default function KeyboardShortcutsModal({ onClose }) {
               }}
             >
               <svg
-                width="14"
-                height="14"
+                width="0.875rem"
+                height="0.875rem"
                 viewBox="0 0 24 24"
                 fill="currentColor"
               >
@@ -290,8 +297,8 @@ export default function KeyboardShortcutsModal({ onClose }) {
 
           <div
             style={{
-              marginTop: 12,
-              fontSize: 12,
+              marginTop: "0.75rem",
+              fontSize: "0.75rem",
               color: "var(--text3)",
               textAlign: "center",
             }}
@@ -302,11 +309,11 @@ export default function KeyboardShortcutsModal({ onClose }) {
                 kbd: (
                   <kbd
                     style={{
-                      fontSize: 11,
-                      padding: "1px 5px",
+                      fontSize: "0.6875rem",
+                      padding: "1px 0.3125rem",
                       background: "var(--surface2)",
                       border: "1px solid var(--border)",
-                      borderRadius: 3,
+                      borderRadius: "0.1875rem",
                     }}
                   />
                 ),

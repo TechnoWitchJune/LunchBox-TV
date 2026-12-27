@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
+import { pressable } from "../utils/pressable";
+import { useDialog } from "../utils/useDialog";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 import {
@@ -167,17 +169,19 @@ export default function DownloadsPage({
     }
   }, [searchOpenProp]);
 
-  // Escape closes search
+  // Escape closes search (and only that: it isn't also page Back).
   useEffect(() => {
+    if (!searchOpen) return;
     const handler = (e) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         setSearchOpen(false);
         setSearchQuery("");
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [searchOpen]);
 
   useEffect(() => {
     if (searchOpen) setTimeout(() => searchInputRef.current?.focus(), 50);
@@ -431,8 +435,8 @@ export default function DownloadsPage({
       {searchOpen && (
         <div className="dl-search-bar">
           <svg
-            width="14"
-            height="14"
+            width="0.875rem"
+            height="0.875rem"
             viewBox="0 0 24 24"
             fill="none"
             stroke="var(--text3)"
@@ -523,8 +527,8 @@ export default function DownloadsPage({
               title={t("downloads.searchShortcut")}
             >
               <svg
-                width="13"
-                height="13"
+                width="0.8125rem"
+                height="0.8125rem"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -728,9 +732,9 @@ const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect, qa }) {
         <div className="dl-card__info">
           <div
             className={`dl-card__name${onSelect ? " dl-card__title--clickable" : ""}`}
-            onClick={onSelect || undefined}
+            {...pressable(onSelect || undefined)}
             onMouseEnter={(e) => {
-              if (onSelect) e.currentTarget.style.color = "var(--red)";
+              if (onSelect) e.currentTarget.style.color = "var(--accent)";
             }}
             onMouseLeave={(e) => {
               if (onSelect) e.currentTarget.style.color = "";
@@ -755,10 +759,10 @@ const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect, qa }) {
             {dl.subtitles?.length > 0 && (
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: "0.625rem",
                   fontWeight: 700,
-                  padding: "1px 6px",
-                  borderRadius: 3,
+                  padding: "1px 0.375rem",
+                  borderRadius: "0.1875rem",
                   background: "rgba(99,202,183,0.12)",
                   color: "#63cab7",
                   border: "1px solid rgba(99,202,183,0.25)",
@@ -769,7 +773,7 @@ const ActiveCard = memo(function ActiveCard({ dl, onDelete, onSelect, qa }) {
               >
                 <SubtitlesIcon
                   size={11}
-                  style={{ verticalAlign: "middle", marginRight: 3 }}
+                  style={{ verticalAlign: "middle", marginRight: "0.1875rem" }}
                 />
                 {dl.subtitles
                   .map((s) => (s.lang || "?").toUpperCase())
@@ -859,6 +863,12 @@ const LocalFileCard = memo(function LocalFileCard({
   );
   const [durationLoading, setDurationLoading] = useState(false);
   const popoverRef = useRef(null);
+  // A dialog while open (Esc / B close it; focus goes back to the pill). It
+  // sits inside the card, so it keeps its own stacking.
+  const popoverDialogRef = useDialog(() => setShowPopover(false), {
+    enabled: showPopover,
+    zIndex: false,
+  });
   const fetchingRef = useRef(false);
   const hhRef = useRef(null);
   const mmRef = useRef(null);
@@ -1032,9 +1042,9 @@ const LocalFileCard = memo(function LocalFileCard({
           <div className="dl-card__title-row">
             <div
               className={`dl-card__title${onSelect ? " dl-card__title--clickable" : ""}`}
-              onClick={onSelect || undefined}
+              {...pressable(onSelect || undefined)}
               onMouseEnter={(e) => {
-                if (onSelect) e.currentTarget.style.color = "var(--red)";
+                if (onSelect) e.currentTarget.style.color = "var(--accent)";
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.color = "";
@@ -1091,12 +1101,12 @@ const LocalFileCard = memo(function LocalFileCard({
                         ? t("downloads.subs.withLangs", { langs })
                         : t("downloads.subs.none")
                   }
-                  onClick={onOpenSubtitleDownloader || undefined}
+                  {...pressable(onOpenSubtitleDownloader || undefined)}
                   style={{
-                    fontSize: 10,
+                    fontSize: "0.625rem",
                     fontWeight: 700,
-                    padding: "1px 6px",
-                    borderRadius: 3,
+                    padding: "1px 0.375rem",
+                    borderRadius: "0.1875rem",
                     background: hasSubs
                       ? "rgba(99,202,183,0.12)"
                       : "rgba(255,255,255,0.04)",
@@ -1108,7 +1118,7 @@ const LocalFileCard = memo(function LocalFileCard({
                     letterSpacing: "0.03em",
                     display: "inline-flex",
                     alignItems: "center",
-                    gap: 3,
+                    gap: "0.1875rem",
                     transition: "opacity 0.15s",
                   }}
                   onMouseEnter={(e) => {
@@ -1137,7 +1147,7 @@ const LocalFileCard = memo(function LocalFileCard({
               <span style={{ position: "relative", display: "inline-flex" }}>
                 <span
                   className={`dl-progress-pill${savedSecs ? " dl-progress-pill--active" : " dl-progress-pill--empty"}`}
-                  onClick={openPopover}
+                  {...pressable(openPopover)}
                   title={t("downloads.setWatchProgress")}
                   style={{ cursor: "pointer", userSelect: "none" }}
                 >
@@ -1149,21 +1159,24 @@ const LocalFileCard = memo(function LocalFileCard({
 
                 {showPopover && (
                   <div
-                    ref={popoverRef}
+                    ref={(el) => {
+                      popoverRef.current = el;
+                      popoverDialogRef(el);
+                    }}
                     style={{
                       position: "absolute",
-                      bottom: "calc(100% + 6px)",
+                      bottom: "calc(100% + 0.375rem)",
                       left: 0,
                       zIndex: 9999,
                       background: "var(--surface)",
                       border: "1px solid var(--border)",
-                      borderRadius: 10,
-                      padding: "10px 12px 9px",
-                      width: 240,
-                      boxShadow: "0 6px 24px rgba(0,0,0,0.55)",
+                      borderRadius: "0.625rem",
+                      padding: "0.625rem 0.75rem 0.5625rem",
+                      width: "15rem",
+                      boxShadow: "0 0.375rem 1.5rem rgba(0,0,0,0.55)",
                       display: "flex",
                       flexDirection: "column",
-                      gap: 7,
+                      gap: "0.4375rem",
                     }}
                   >
                     {/* Header: time display + close */}
@@ -1178,12 +1191,12 @@ const LocalFileCard = memo(function LocalFileCard({
                         style={{
                           display: "flex",
                           alignItems: "baseline",
-                          gap: 4,
+                          gap: "0.25rem",
                         }}
                       >
                         <span
                           style={{
-                            fontSize: 16,
+                            fontSize: "1rem",
                             fontWeight: 700,
                             fontVariantNumeric: "tabular-nums",
                             color: "var(--text)",
@@ -1193,7 +1206,7 @@ const LocalFileCard = memo(function LocalFileCard({
                         </span>
                         <span
                           style={{
-                            fontSize: 11,
+                            fontSize: "0.6875rem",
                             color: "var(--text3)",
                             fontVariantNumeric: "tabular-nums",
                           }}
@@ -1208,7 +1221,7 @@ const LocalFileCard = memo(function LocalFileCard({
                       <button
                         className="icon-btn"
                         onClick={() => setShowPopover(false)}
-                        style={{ fontSize: 12, padding: "0 3px" }}
+                        style={{ fontSize: "0.75rem", padding: "0 0.1875rem" }}
                       >
                         ✕
                       </button>
@@ -1229,16 +1242,16 @@ const LocalFileCard = memo(function LocalFileCard({
                           onChange={handleSliderChange}
                           style={{
                             width: "100%",
-                            accentColor: "var(--red)",
+                            accentColor: "var(--accent)",
                             cursor: "pointer",
-                            height: 3,
+                            height: "0.1875rem",
                           }}
                         />
                         <div
                           style={{
                             display: "flex",
                             justifyContent: "space-between",
-                            fontSize: 10,
+                            fontSize: "0.625rem",
                             color: "var(--text3)",
                             marginTop: 1,
                           }}
@@ -1255,7 +1268,7 @@ const LocalFileCard = memo(function LocalFileCard({
                     )}
 
                     {/* Text input + Reset + Save */}
-                    <div style={{ display: "flex", gap: 5 }}>
+                    <div style={{ display: "flex", gap: "0.3125rem" }}>
                       <div
                         style={{
                           flex: 1,
@@ -1264,12 +1277,12 @@ const LocalFileCard = memo(function LocalFileCard({
                           alignItems: "center",
                           background: "var(--surface2)",
                           border: "1px solid var(--border)",
-                          borderRadius: 6,
-                          padding: "4px 8px",
-                          gap: 2,
+                          borderRadius: "0.375rem",
+                          padding: "0.25rem 0.5rem",
+                          gap: "0.125rem",
                         }}
                         onFocus={(e) => {
-                          e.currentTarget.style.borderColor = "var(--red)";
+                          e.currentTarget.style.borderColor = "var(--accent)";
                         }}
                         onBlur={(e) => {
                           if (!e.currentTarget.contains(e.relatedTarget))
@@ -1311,7 +1324,7 @@ const LocalFileCard = memo(function LocalFileCard({
                               style={{
                                 display: "flex",
                                 alignItems: "center",
-                                gap: 2,
+                                gap: "0.125rem",
                               }}
                             >
                               {i > 0 && (
@@ -1319,7 +1332,7 @@ const LocalFileCard = memo(function LocalFileCard({
                                   style={{
                                     color: "var(--text3)",
                                     fontWeight: 700,
-                                    fontSize: 13,
+                                    fontSize: "0.8125rem",
                                     userSelect: "none",
                                   }}
                                 >
@@ -1341,12 +1354,12 @@ const LocalFileCard = memo(function LocalFileCard({
                                   if (e.key === "Escape") setShowPopover(false);
                                 }}
                                 style={{
-                                  width: 26,
+                                  width: "1.625rem",
                                   background: "transparent",
                                   border: "none",
                                   outline: "none",
                                   color: "var(--text)",
-                                  fontSize: 12,
+                                  fontSize: "0.75rem",
                                   fontVariantNumeric: "tabular-nums",
                                   fontWeight: 600,
                                   textAlign: "center",
@@ -1361,7 +1374,10 @@ const LocalFileCard = memo(function LocalFileCard({
                       <button
                         className="btn btn-ghost btn--sm"
                         onClick={resetProgress}
-                        style={{ fontSize: 11, padding: "4px 7px" }}
+                        style={{
+                          fontSize: "0.6875rem",
+                          padding: "0.25rem 0.4375rem",
+                        }}
                         title={t("downloads.reset")}
                       >
                         ↺
@@ -1369,7 +1385,10 @@ const LocalFileCard = memo(function LocalFileCard({
                       <button
                         className="btn btn-primary btn--sm"
                         onClick={commitPopover}
-                        style={{ fontSize: 11, padding: "4px 9px" }}
+                        style={{
+                          fontSize: "0.6875rem",
+                          padding: "0.25rem 0.5625rem",
+                        }}
                       >
                         {t("downloads.save")}
                       </button>
@@ -1437,7 +1456,7 @@ const LocalFileCard = memo(function LocalFileCard({
               className="btn btn-ghost dl-btn--sm"
               onClick={onOpenLog}
               title={t("downloads.openErrorLog")}
-              style={{ color: "var(--red)", fontSize: 11 }}
+              style={{ color: "var(--accent)", fontSize: "0.6875rem" }}
             >
               {t("downloads.viewLog")}
             </button>

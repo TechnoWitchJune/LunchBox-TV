@@ -34,12 +34,32 @@ export function useAutosave(save, deps, { delay = 400, skip = false } = {}) {
   const state = useRef({ baseline: null });
   const key = JSON.stringify(deps);
 
+  const pending = useRef(null); // the key waiting to be saved, if any
+
   useEffect(() => {
     if (autosaveStep(state.current, key, skip) !== "save") return;
+    pending.current = key;
     const tid = setTimeout(() => {
+      pending.current = null;
       state.current.baseline = key;
       saveRef.current();
     }, delay);
     return () => clearTimeout(tid);
   }, [key, skip, delay]);
+
+  // Leaving the page (B straight after a change) or the app reloading must
+  // not drop the last change: save it now instead.
+  useEffect(() => {
+    const flush = () => {
+      if (pending.current == null) return;
+      state.current.baseline = pending.current;
+      pending.current = null;
+      saveRef.current();
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      flush();
+    };
+  }, []);
 }

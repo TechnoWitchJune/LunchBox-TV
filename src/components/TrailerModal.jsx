@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 import { CloseIcon, ExternalLinkIcon } from "./Icons";
 import { storage } from "../utils/storage";
 
@@ -61,7 +61,7 @@ const SETUP_JS = `
 `;
 
 export default function TrailerModal({ trailerKey, title, onClose }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const webviewRef = useRef(null);
   const [currentSrc, setCurrentSrc] = useState(null);
   const [statusMsg, setStatusMsg] = useState("Loading trailer…");
@@ -161,13 +161,13 @@ export default function TrailerModal({ trailerKey, title, onClose }) {
   }, [currentSrc, tryNextInstance, onClose]);
 
   return (
-    <div className="trailer-overlay" onClick={onClose}>
+    <div ref={dialogRef} className="trailer-overlay" onClick={onClose}>
       <div className="trailer-modal" onClick={(e) => e.stopPropagation()}>
         <div className="trailer-modal-header">
           <span className="trailer-modal-title">
             🎬 {title} — Official Trailer
           </span>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <button
               onClick={openInBrowser}
               title="Open in browser"
@@ -201,15 +201,15 @@ export default function TrailerModal({ trailerKey, title, onClose }) {
                 justifyContent: "center",
                 background: "#000",
                 color: failed ? "#ff3860" : "rgba(255,255,255,0.6)",
-                fontSize: 14,
+                fontSize: "0.875rem",
                 textAlign: "center",
-                padding: "0 32px",
-                gap: 10,
+                padding: "0 2rem",
+                gap: "0.625rem",
               }}
             >
               {failed ? (
                 <>
-                  <span style={{ fontSize: 28 }}>⚠</span>
+                  <span style={{ fontSize: "1.75rem" }}>⚠</span>
                   <span>{statusMsg}</span>
                 </>
               ) : (

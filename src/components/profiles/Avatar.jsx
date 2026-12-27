@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { rem } from "../../utils/rem";
 import { avatarUri, cachedAvatarUri, seedOf } from "../../utils/avatarStyles";
 
 // Avatar images come from the main process as data: URLs; cache them for the
@@ -47,7 +48,7 @@ export function GeneratedAvatar({ styleId, seed, size = 96, className = "" }) {
       live = false;
     };
   }, [styleId, seed]);
-  const style = { width: size, height: size };
+  const style = { width: rem(size), height: rem(size) };
   return uri ? (
     <img
       className={`profile-avatar profile-avatar-generated ${className}`}
@@ -73,7 +74,7 @@ export default function Avatar({ profile, size = 96, className = "" }) {
         className={`profile-avatar ${className}`}
         src={url}
         alt=""
-        style={{ width: size, height: size }}
+        style={{ width: rem(size), height: rem(size) }}
         draggable={false}
       />
     );

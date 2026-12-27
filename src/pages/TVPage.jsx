@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
+import { pressable } from "../utils/pressable";
+import { useDialog } from "../utils/useDialog";
+import { useTabStep } from "../utils/tabStep";
 import DetailsError from "../components/DetailsError";
 import LikeButton from "../components/LikeButton";
 import ExpandableText from "../components/ExpandableText";
@@ -75,13 +78,13 @@ function _makePartialCircle(pct) {
   const large = pct > 50 ? 1 : 0;
   return (
     <svg
-      width="14"
-      height="14"
+      width="0.875rem"
+      height="0.875rem"
       viewBox="0 0 14 14"
       style={{
         display: "inline-block",
         verticalAlign: "middle",
-        marginRight: 4,
+        marginRight: "0.25rem",
         flexShrink: 0,
       }}
     >
@@ -116,6 +119,7 @@ function PartialCircleIcon({ pct }) {
 function EpisodeDesc({ overview, episodeName }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const dialogRef = useDialog(() => setOpen(false), { enabled: open });
   if (!overview) return <div className="episode-desc" />;
 
   return (
@@ -135,6 +139,7 @@ function EpisodeDesc({ overview, episodeName }) {
 
       {open && (
         <div
+          ref={dialogRef}
           className="ep-desc-overlay"
           onClick={(e) => {
             e.stopPropagation();
@@ -220,7 +225,7 @@ const INJECT_SKIP_CONTROLS = `
     } else {
       btn.style.right = '24px';
     }
-    btn.onmouseenter = function() { btn.style.background = 'rgba(229,9,20,0.85)'; btn.style.borderColor = '#e5091466'; };
+    btn.onmouseenter = function() { btn.style.background = 'color-mix(in srgb, var(--accent) 85%, transparent)'; btn.style.borderColor = '#e5091466'; };
     btn.onmouseleave = function() { btn.style.background = 'rgba(0,0,0,0.72)'; btn.style.borderColor = 'rgba(255,255,255,0.18)'; };
     btn.onclick = function(e) {
       e.stopPropagation();
@@ -712,6 +717,13 @@ export default function TVPage({
     anilistSeasons,
     tmdbSeasonsWithSpecials,
   ]);
+
+  // LB / RB (and Ctrl+Tab) step through the seasons (§17.3).
+  useTabStep((dir) => {
+    const i = seasons.findIndex((x) => x.season_number === selectedSeason);
+    const next = seasons[(i + dir + seasons.length) % seasons.length];
+    if (next) setSelectedSeason(next.season_number);
+  }, seasons.length > 1);
 
   // Episodes for the currently selected season from episode group
   const episodeGroupCurrentEpisodes = useMemo(() => {
@@ -1538,10 +1550,10 @@ export default function TVPage({
             <div className="section">
               <div
                 style={{
-                  marginBottom: 12,
+                  marginBottom: "0.75rem",
                   display: "flex",
                   alignItems: "center",
-                  gap: 12,
+                  gap: "0.75rem",
                 }}
               >
                 <span className="tag tag-red">
@@ -1550,7 +1562,7 @@ export default function TVPage({
                     episode: selectedEp.episode_number,
                   })}
                 </span>
-                <span style={{ fontSize: 14, fontWeight: 500 }}>
+                <span style={{ fontSize: "0.875rem", fontWeight: 500 }}>
                   {selectedEp.name}
                 </span>
                 {currentEpWatched ? (
@@ -1620,15 +1632,15 @@ export default function TVPage({
                           : "flex-end",
                       background: "rgba(0,0,0,0.88)",
                       borderRadius: "inherit",
-                      backdropFilter: "blur(6px)",
+                      backdropFilter: "blur(0.375rem)",
                       animation: "fadeIn 0.4s ease",
                     }}
                   >
                     <div
                       style={{
                         width: "40%",
-                        minWidth: "320px",
-                        maxWidth: "480px",
+                        minWidth: "20rem",
+                        maxWidth: "30rem",
                         height: "100%",
                         background:
                           autoplayNextLayout === "left"
@@ -1637,19 +1649,19 @@ export default function TVPage({
                         display: "flex",
                         flexDirection: "column",
                         justifyContent: "center",
-                        padding: "40px",
+                        padding: "2.5rem",
                         boxSizing: "border-box",
                         textAlign: "left",
                       }}
                     >
                       <div
                         style={{
-                          fontSize: "11px",
+                          fontSize: "0.6875rem",
                           fontWeight: "700",
                           letterSpacing: "1.5px",
                           textTransform: "uppercase",
-                          color: "var(--red)",
-                          marginBottom: "8px",
+                          color: "var(--accent)",
+                          marginBottom: "0.5rem",
                         }}
                       >
                         {t("tv.autoplay.upNext")}
@@ -1660,11 +1672,11 @@ export default function TVPage({
                         style={{
                           width: "100%",
                           aspectRatio: "16/9",
-                          borderRadius: "8px",
+                          borderRadius: "0.5rem",
                           overflow: "hidden",
                           border: "1px solid rgba(255,255,255,0.1)",
-                          marginBottom: "18px",
-                          boxShadow: "0 8px 24px rgba(0,0,0,0.6)",
+                          marginBottom: "1.125rem",
+                          boxShadow: "0 0.5rem 1.5rem rgba(0,0,0,0.6)",
                           background: "var(--surface3)",
                           display: "flex",
                           alignItems: "center",
@@ -1685,8 +1697,8 @@ export default function TVPage({
                           <span
                             style={{
                               display: "inline-flex",
-                              width: 32,
-                              height: 32,
+                              width: "2rem",
+                              height: "2rem",
                               color: "var(--text3)",
                             }}
                           >
@@ -1698,10 +1710,10 @@ export default function TVPage({
                       {/* Episode Meta */}
                       <div
                         style={{
-                          fontSize: "13px",
+                          fontSize: "0.8125rem",
                           fontWeight: "600",
                           color: "var(--text2)",
-                          marginBottom: "4px",
+                          marginBottom: "0.25rem",
                         }}
                       >
                         {t("tv.autoplay.seasonEpisode", {
@@ -1711,10 +1723,10 @@ export default function TVPage({
                       </div>
                       <div
                         style={{
-                          fontSize: "20px",
+                          fontSize: "1.25rem",
                           fontWeight: "700",
                           color: "white",
-                          marginBottom: "8px",
+                          marginBottom: "0.5rem",
                           lineHeight: "1.3",
                           wordBreak: "break-word",
                         }}
@@ -1726,9 +1738,9 @@ export default function TVPage({
                       {autoplayCountdown > 0 ? (
                         <div
                           style={{
-                            fontSize: "14px",
+                            fontSize: "0.875rem",
                             color: "var(--text3)",
-                            marginBottom: "20px",
+                            marginBottom: "1.25rem",
                           }}
                         >
                           <Trans
@@ -1744,26 +1756,28 @@ export default function TVPage({
                           />
                         </div>
                       ) : (
-                        <div style={{ height: "20px", marginBottom: "20px" }} />
+                        <div
+                          style={{ height: "1.25rem", marginBottom: "1.25rem" }}
+                        />
                       )}
 
                       {/* Buttons */}
                       <div
                         style={{
                           display: "flex",
-                          gap: "12px",
-                          marginTop: "4px",
+                          gap: "0.75rem",
+                          marginTop: "0.25rem",
                         }}
                       >
                         <button
                           className="btn btn-primary"
                           style={{
-                            padding: "10px 22px",
-                            fontSize: "14px",
+                            padding: "0.625rem 1.375rem",
+                            fontSize: "0.875rem",
                             fontWeight: "600",
-                            background: "var(--red)",
-                            borderColor: "var(--red)",
-                            boxShadow: "var(--red-glow)",
+                            background: "var(--accent)",
+                            borderColor: "var(--accent)",
+                            boxShadow: "var(--accent-glow)",
                           }}
                           onClick={playNow}
                         >
@@ -1772,8 +1786,8 @@ export default function TVPage({
                         <button
                           className="btn btn-ghost"
                           style={{
-                            padding: "10px 22px",
-                            fontSize: "14px",
+                            padding: "0.625rem 1.375rem",
+                            fontSize: "0.875rem",
                             fontWeight: "600",
                             background: "rgba(255,255,255,0.05)",
                           }}
@@ -1793,8 +1807,8 @@ export default function TVPage({
                     onClick={handleManualSkip}
                     style={{
                       position: "absolute",
-                      bottom: 24,
-                      right: 24,
+                      bottom: "1.5rem",
+                      right: "1.5rem",
                       zIndex: 50,
                       display: "flex",
                       flexDirection: "column",
@@ -1802,19 +1816,21 @@ export default function TVPage({
                       gap: 1,
                       background: "rgba(0,0,0,0.72)",
                       border: "1px solid rgba(255,255,255,0.18)",
-                      borderRadius: 8,
+                      borderRadius: "0.5rem",
                       color: "white",
                       cursor: "pointer",
-                      padding: "9px 18px",
-                      backdropFilter: "blur(6px)",
-                      WebkitBackdropFilter: "blur(6px)",
+                      padding: "0.5625rem 1.125rem",
+                      backdropFilter: "blur(0.375rem)",
+                      WebkitBackdropFilter: "blur(0.375rem)",
                       transition: "background 0.15s, border-color 0.15s",
                       fontFamily: "var(--font-body)",
                       animation: "slideDown 0.2s ease",
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "rgba(229,9,20,0.85)";
-                      e.currentTarget.style.borderColor = "rgba(229,9,20,0.5)";
+                      e.currentTarget.style.background =
+                        "color-mix(in srgb, var(--accent) 85%, transparent)";
+                      e.currentTarget.style.borderColor =
+                        "color-mix(in srgb, var(--accent) 50%, transparent)";
                     }}
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = "rgba(0,0,0,0.72)";
@@ -1824,7 +1840,7 @@ export default function TVPage({
                   >
                     <span
                       style={{
-                        fontSize: 11,
+                        fontSize: "0.6875rem",
                         fontWeight: 700,
                         letterSpacing: 1,
                       }}
@@ -1833,7 +1849,7 @@ export default function TVPage({
                     </span>
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: "0.625rem",
                         color: "rgba(255,255,255,0.7)",
                         letterSpacing: 1,
                       }}
@@ -1873,7 +1889,7 @@ export default function TVPage({
                               width: `${((skipTimings.intro.endTime - skipTimings.intro.startTime) / dur) * 100}%`,
                               height: "100%",
                               background: "rgba(251,191,36,0.75)",
-                              borderRadius: 2,
+                              borderRadius: "0.125rem",
                               pointerEvents: "none",
                             }}
                           />
@@ -1888,13 +1904,15 @@ export default function TVPage({
                               width: `${((skipTimings.outro.endTime - skipTimings.outro.startTime) / dur) * 100}%`,
                               height: "100%",
                               background: "rgba(251,191,36,0.75)",
-                              borderRadius: 2,
+                              borderRadius: "0.125rem",
                               pointerEvents: "none",
                             }}
                           />
                         )}
                       </div>
-                      <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                      <span
+                        style={{ fontSize: "0.75rem", color: "var(--text3)" }}
+                      >
                         {epPct > 0
                           ? t("tv.player.percentWatched", {
                               percent: epPct.toFixed(0),
@@ -1947,16 +1965,16 @@ export default function TVPage({
             {selectedSeason === 0 && !loadingSeason && (
               <div
                 style={{
-                  margin: "8px 0",
-                  padding: "8px 12px",
-                  borderRadius: 8,
+                  margin: "0.5rem 0",
+                  padding: "0.5rem 0.75rem",
+                  borderRadius: "0.5rem",
                   background: "rgba(255,200,50,0.08)",
                   border: "1px solid rgba(255,200,50,0.2)",
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   color: "var(--text3)",
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
+                  gap: "0.5rem",
                 }}
               >
                 <span>⚠️</span>
@@ -2202,7 +2220,7 @@ const EpisodeCard = memo(function EpisodeCard({
   return (
     <div
       className={`episode-card ${isPlaying ? "playing" : ""} ${epWatched ? "ep-watched" : ""} ${restricted ? "episode-card--restricted" : ""} ${epUnreleased ? "episode-card--unreleased" : ""}`}
-      onClick={() => (restricted || epUnreleased ? null : onPlay(ep))}
+      {...pressable(() => (restricted || epUnreleased ? null : onPlay(ep)))}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -2262,7 +2280,7 @@ const EpisodeCard = memo(function EpisodeCard({
       <div className="episode-info">
         <div
           className="episode-num"
-          style={{ display: "flex", alignItems: "center", gap: 5 }}
+          style={{ display: "flex", alignItems: "center", gap: "0.3125rem" }}
         >
           E{ep.episode_number}
           {epWatched && <WatchedIcon size={14} />}
@@ -2277,21 +2295,21 @@ const EpisodeCard = memo(function EpisodeCard({
               style={{
                 borderColor:
                   epDownload.status === "downloading"
-                    ? "rgba(229,9,20,0.5)"
+                    ? "color-mix(in srgb, var(--accent) 50%, transparent)"
                     : "rgba(72,199,116,0.5)",
                 color:
                   epDownload.status === "downloading"
-                    ? "var(--red)"
+                    ? "var(--accent)"
                     : "#4caf50",
                 background:
                   epDownload.status === "downloading"
-                    ? "rgba(229,9,20,0.12)"
+                    ? "color-mix(in srgb, var(--accent) 12%, transparent)"
                     : "rgba(72,199,116,0.18)",
               }}
-              onClick={(e) => {
+              {...pressable((e) => {
                 e.stopPropagation();
                 onGoToDownloads?.(epDownload.id);
-              }}
+              })}
             >
               ↓
             </span>

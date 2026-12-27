@@ -397,8 +397,12 @@
       "theme": "Theme",
       "themes": {
         "dark": {
-          "label": "Dark",
-          "description": "Default dark theme"
+          "label": "LunchBox TV",
+          "description": "The default theme"
+        },
+        "high-contrast": {
+          "label": "High contrast",
+          "description": "Black and white with a yellow focus ring, for bright rooms and low vision"
         },
         "amoled": {
           "label": "AMOLED",
@@ -455,7 +459,25 @@
       "reduceAnimDesc": "Disables transitions and hover effects throughout the app.",
       "controller": "Controller support",
       "controllerDesc": "Navigate menus with a D-pad/stick and use A/B to select and go back. In the player: A play/pause, D-pad seek/volume, LB/RB skip ±15s, Y fullscreen, B exit.",
-      "controllerTitle": "Controller"
+      "controllerTitle": "Controller",
+      "uiScale": "Interface size",
+      "uiScaleAuto": "Auto (TV)",
+      "uiScaleHint": "Auto sizes everything for reading from the couch, from the window's height (about 175% on a 1080p TV). Pick a percentage to fix it.",
+      "overscan": "TV overscan",
+      "overscanHint": "Keeps this much of each screen edge clear, for TVs that crop the picture (try 2.5–5% if the edges are cut off). 0% fills the window.",
+      "openThemesFolder": "Open themes folder",
+      "themeFilesHint": "Put .json theme files in the themes folder and they show up here; saving a file updates the app straight away. Themes are checked: text that isn't readable (below WCAG AA) is refused.",
+      "themeFileBroken": "{{file}} can't be used:",
+      "accentFromTheme": "This theme sets its own accent colour, so it's used instead.",
+      "background": "Background image",
+      "backgroundNone": "None",
+      "backgroundChoose": "Choose image…",
+      "backgroundDim": "Background dim",
+      "backgroundHint": "A picture behind the app, always under a dark layer so text stays readable. It's copied into the app's backgrounds folder.",
+      "backgroundRaised": "Dimmed to {{dim}}% so text stays readable with this theme.",
+      "backgroundUnreadable": "This theme's colours can't be made readable over a picture, so the background is off.",
+      "backgroundMissing": "Can't load {{file}} from the backgrounds folder.",
+      "backgroundFromTheme": "Using the theme's background image."
     },
     "library": {
       "title": "Library & Privacy",
@@ -519,6 +541,9 @@
     "search": {
       "placeholder": "Search settings…",
       "none": "No settings match “{{query}}”."
+    },
+    "about": {
+      "tagline": "A controller-first TV app for your couch. Built on streambert."
     }
   },
   "closeConfirm": {
@@ -1330,6 +1355,7 @@
   },
   "power": {
     "title": "Power",
+    "logout": "Log out",
     "exit": "Exit {{app}}",
     "sleep": "Sleep",
     "restart": "Restart",
@@ -1445,5 +1471,41 @@
     "subdlPlaceholder": "SubDL API key",
     "save": "Save keys",
     "laterHint": "Downloads and playback work without them; only subtitle search needs a key."
+  },
+  "hints": {
+    "label": "Button hints",
+    "select": "Select",
+    "open": "Open",
+    "play": "Play",
+    "type": "Type",
+    "choose": "Choose",
+    "toggle": "Toggle",
+    "options": "Options",
+    "back": "Back",
+    "close": "Close",
+    "tabs": "Tabs",
+    "search": "Search",
+    "profile": "Profile",
+    "playPause": "Play / pause",
+    "exitPlayer": "Exit player",
+    "key": "Key",
+    "backspace": "Delete",
+    "space": "Space",
+    "cursor": "Move cursor",
+    "done": "Done"
+  },
+  "osk": {
+    "label": "On-screen keyboard",
+    "placeholder": "Type…",
+    "shift": "⇧ Shift",
+    "symbols": "&123",
+    "letters": "ABC",
+    "space": "Space",
+    "backspace": "⌫",
+    "done": "Done",
+    "search": "Search",
+    "left": "←",
+    "right": "→",
+    "enter": "⏎ Enter"
   }
 }

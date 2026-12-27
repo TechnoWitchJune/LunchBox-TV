@@ -3,13 +3,54 @@ import { useTranslation } from "react-i18next";
 import App from "./App";
 import ProfilePicker from "./components/profiles/ProfilePicker";
 import FirstRunSetup from "./components/profiles/FirstRunSetup";
+import LaunchSplash from "./components/brand/LaunchSplash";
+import PreAppInput from "./components/PreAppInput";
 import { useSession, sessionStore } from "./store/session";
+import { storage, STORAGE_KEYS } from "./utils/storage";
+import { installThemeRuntime } from "./utils/themeRuntime";
+import { applyUiScale, applyOverscan, DEFAULT_OVERSCAN } from "./utils/uiScale";
+
+/**
+ * Device-wide appearance, before anything renders: the profile picker is the
+ * first screen on a TV, so it needs the theme, Interface size and overscan
+ * too (they used to wait for a profile to open).
+ */
+function useDeviceAppearance() {
+  useEffect(() => {
+    // Theme, accent and background; user themes hot-reload (WP7)
+    const stopThemes = installThemeRuntime();
+    // Interface size (rem scale) and TV overscan (WP6)
+    applyUiScale(storage.get(STORAGE_KEYS.UI_SCALE) ?? "auto");
+    applyOverscan(storage.get(STORAGE_KEYS.OVERSCAN) ?? DEFAULT_OVERSCAN);
+    document.body.classList.toggle(
+      "compact-mode",
+      !!storage.get(STORAGE_KEYS.COMPACT_MODE),
+    );
+    document.body.classList.toggle(
+      "no-anim",
+      !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),
+    );
+    return stopThemes;
+  }, []);
+}
 
 /**
  * Profile gate. <App> is keyed by the active profile, so switching profiles
  * remounts it and every component re-reads that profile's settings.
  */
 export default function Root() {
+  useDeviceAppearance();
+  const status = useSession((s) => s.status);
+  return (
+    <>
+      <Screen />
+      {status !== "ready" && <PreAppInput />}
+      <LaunchSplash />
+    </>
+  );
+}
+
+function Screen() {
   const status = useSession((s) => s.status);
   const activeProfileId = useSession((s) => s.activeProfileId);
   const error = useSession((s) => s.error);

@@ -31,23 +31,23 @@ export default class ErrorBoundary extends Component {
           alignItems: "center",
           justifyContent: "center",
           flexDirection: "column",
-          gap: 20,
-          padding: 40,
+          gap: "1.25rem",
+          padding: "2.5rem",
           fontFamily: "var(--font-sans, sans-serif)",
         }}
       >
         {/* Icon */}
         <div
           style={{
-            width: 64,
-            height: 64,
+            width: "4rem",
+            height: "4rem",
             borderRadius: "50%",
             background: "rgba(229,9,20,0.12)",
             border: "1px solid rgba(229,9,20,0.3)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            fontSize: 28,
+            fontSize: "1.75rem",
           }}
         >
           ⚠
@@ -56,7 +56,7 @@ export default class ErrorBoundary extends Component {
         <div
           style={{
             fontFamily: "var(--font-display, monospace)",
-            fontSize: 28,
+            fontSize: "1.75rem",
             letterSpacing: 1,
             color: "#fff",
           }}
@@ -66,10 +66,10 @@ export default class ErrorBoundary extends Component {
 
         <div
           style={{
-            fontSize: 14,
+            fontSize: "0.875rem",
             color: "rgba(255,255,255,0.5)",
             textAlign: "center",
-            maxWidth: 500,
+            maxWidth: "31.25rem",
           }}
         >
           {i18n.t("errorBoundary.message")}
@@ -78,13 +78,13 @@ export default class ErrorBoundary extends Component {
         {error && (
           <pre
             style={{
-              fontSize: 12,
+              fontSize: "0.75rem",
               color: "rgba(229,9,20,0.8)",
               background: "rgba(229,9,20,0.06)",
               border: "1px solid rgba(229,9,20,0.2)",
-              borderRadius: 8,
-              padding: "12px 16px",
-              maxWidth: 600,
+              borderRadius: "0.5rem",
+              padding: "0.75rem 1rem",
+              maxWidth: "37.5rem",
               overflowX: "auto",
               whiteSpace: "pre-wrap",
               wordBreak: "break-word",
@@ -94,18 +94,18 @@ export default class ErrorBoundary extends Component {
           </pre>
         )}
 
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: "0.75rem" }}>
           <button
             onClick={() => this.setState({ hasError: false, error: null })}
             style={{
               background: "var(--surface, #1a1a1a)",
               border: "1px solid var(--border, rgba(255,255,255,0.1))",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               color: "#fff",
               cursor: "pointer",
-              fontSize: 14,
+              fontSize: "0.875rem",
               fontWeight: 600,
-              padding: "10px 22px",
+              padding: "0.625rem 1.375rem",
             }}
           >
             {i18n.t("errorBoundary.tryAgain")}
@@ -115,12 +115,12 @@ export default class ErrorBoundary extends Component {
             style={{
               background: "rgba(229,9,20,0.85)",
               border: "none",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               color: "#fff",
               cursor: "pointer",
-              fontSize: 14,
+              fontSize: "0.875rem",
               fontWeight: 600,
-              padding: "10px 22px",
+              padding: "0.625rem 1.375rem",
             }}
           >
             {i18n.t("errorBoundary.reload")}

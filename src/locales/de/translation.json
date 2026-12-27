@@ -328,8 +328,12 @@
       "theme": "",
       "themes": {
         "dark": {
-          "label": "",
-          "description": ""
+          "label": "LunchBox TV",
+          "description": "Das Standard-Design"
+        },
+        "high-contrast": {
+          "label": "Hoher Kontrast",
+          "description": "Schwarz und Weiß mit gelbem Fokusrahmen"
         },
         "amoled": {
           "label": "",

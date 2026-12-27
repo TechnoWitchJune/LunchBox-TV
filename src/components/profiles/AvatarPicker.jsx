@@ -2,10 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AVATAR_STYLES, DEFAULT_STYLE } from "../../utils/avatarStyles";
 import { GeneratedAvatar } from "./Avatar";
-import {
-  getGamepadFocus,
-  setGamepadFocus,
-} from "../../utils/gamepadSpatialNav";
+import { getGamepadFocus, setGamepadFocus } from "../../utils/focusEngine";
+import { useDialog } from "../../utils/useDialog";
+import { getInputDevice } from "../../utils/inputDevice";
 
 /**
  * "Choose picture": a small grid of the generated styles (previewed with the
@@ -26,7 +25,8 @@ export default function AvatarPicker({
   const { t } = useTranslation();
   const ref = useRef(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
-  const gamepad = useRef(!!getGamepadFocus());
+  const gamepad = useRef(getInputDevice() === "pad" && !!getGamepadFocus());
+  const dialogRef = useDialog(onClose, { returnFocus: anchorEl });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -42,27 +42,16 @@ export default function AvatarPicker({
     });
   }, [anchorEl]);
 
-  // Focus the current choice; give focus back to the button on close.
+  // Focus the current choice (useDialog gives it back on close).
   useEffect(() => {
     const el =
       ref.current?.querySelector('.avatar-picker-tile[aria-pressed="true"]') ||
       ref.current?.querySelector(".avatar-picker-tile");
     el?.focus({ preventScroll: true });
     if (gamepad.current && el) setGamepadFocus(el, { scroll: false });
-    return () => {
-      if (!anchorEl?.isConnected) return;
-      if (gamepad.current) setGamepadFocus(anchorEl, { scroll: false });
-      else anchorEl.focus({ preventScroll: true });
-    };
   }, [anchorEl]);
 
   const onKeyDown = (e) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-      return;
-    }
     const keys = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 3, ArrowUp: -3 };
     if (keys[e.key] == null) return;
     const tiles = [...ref.current.querySelectorAll(".avatar-picker-tile")];
@@ -77,6 +66,7 @@ export default function AvatarPicker({
   const current = selected || DEFAULT_STYLE;
   return (
     <div
+      ref={dialogRef}
       className="qa-overlay"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -124,8 +114,8 @@ export default function AvatarPicker({
             <span className="avatar-picker-photo" aria-hidden="true">
               <svg
                 viewBox="0 0 24 24"
-                width="28"
-                height="28"
+                width="1.75rem"
+                height="1.75rem"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.8"

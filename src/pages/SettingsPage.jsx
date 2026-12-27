@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import BrandLockup from "../components/brand/BrandLockup";
+import { rem } from "../utils/rem";
+import { pressable } from "../utils/pressable";
 import ColorPicker, { HexInput } from "../components/settings/ColorPicker";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
@@ -13,10 +16,8 @@ import {
 import { clearTmdbCache } from "../utils/api";
 import {
   ACCENT_PRESETS,
-  applyAccentColor,
   normalizeHex,
   THEME_PRESETS,
-  applyTheme,
   DEFAULT_CUSTOM_VARS,
 } from "../utils/appearance";
 import {
@@ -36,7 +37,22 @@ import {
   firstCat,
   resolveView,
 } from "../utils/settingsView";
-import { TAB_STEP_EVENT } from "../utils/tabStep";
+import { useTabStep } from "../utils/tabStep";
+import {
+  applyAppearance,
+  loadUserThemes,
+  useUserThemes,
+  useBackgroundState,
+} from "../utils/themeRuntime";
+import { checkContrast, DIM_MIN, DIM_MAX } from "../utils/themeSchema";
+import {
+  UI_SCALES,
+  OVERSCAN_STEPS,
+  DEFAULT_OVERSCAN,
+  applyUiScale,
+  applyOverscan,
+  clampOverscan,
+} from "../utils/uiScale";
 import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
 import { DEFAULT_INVIDIOUS_BASE } from "../components/TrailerModal";
 import { RATING_COUNTRIES } from "../utils/ageRating";
@@ -95,15 +111,17 @@ function SettingsSelect({ value, onChange, options, style }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          gap: 28,
-          padding: "9px 14px",
+          gap: "1.75rem",
+          padding: "0.5625rem 0.875rem",
           background: open ? "var(--surface3)" : "var(--surface2)",
-          border: `1px solid ${open ? "var(--red)" : "var(--border)"}`,
-          boxShadow: open ? "0 0 0 3px rgba(229,9,20,0.12)" : "none",
-          borderRadius: 8,
+          border: `1px solid ${open ? "var(--accent)" : "var(--border)"}`,
+          boxShadow: open
+            ? "0 0 0 0.1875rem color-mix(in srgb, var(--accent) 12%, transparent)"
+            : "none",
+          borderRadius: "0.5rem",
           color: "var(--text)",
           fontFamily: "var(--font-body)",
-          fontSize: 14,
+          fontSize: "0.875rem",
           cursor: "pointer",
           whiteSpace: "nowrap",
           minWidth: 0,
@@ -120,8 +138,8 @@ function SettingsSelect({ value, onChange, options, style }) {
           {selectedLabel}
         </span>
         <svg
-          width="14"
-          height="14"
+          width="0.875rem"
+          height="0.875rem"
           viewBox="0 0 24 24"
           fill="none"
           stroke="var(--text3)"
@@ -143,17 +161,17 @@ function SettingsSelect({ value, onChange, options, style }) {
         <div
           style={{
             position: "absolute",
-            top: "calc(100% + 6px)",
+            top: "calc(100% + 0.375rem)",
             left: 0,
             zIndex: 999,
             background: "var(--surface3)",
             border: "1px solid var(--border)",
-            borderRadius: 10,
-            boxShadow: "0 12px 40px rgba(0,0,0,0.55)",
+            borderRadius: "0.625rem",
+            boxShadow: "0 0.75rem 2.5rem rgba(0,0,0,0.55)",
             minWidth: "100%",
-            maxHeight: 280,
+            maxHeight: "17.5rem",
             overflowY: "auto",
-            padding: "4px",
+            padding: "0.25rem",
           }}
         >
           {options.map((o) => {
@@ -175,12 +193,14 @@ function SettingsSelect({ value, onChange, options, style }) {
                   textAlign: "left",
                   border: "none",
                   font: "inherit",
-                  padding: "8px 12px",
-                  fontSize: 14,
-                  borderRadius: 7,
+                  padding: "0.5rem 0.75rem",
+                  fontSize: "0.875rem",
+                  borderRadius: "0.4375rem",
                   cursor: "pointer",
-                  color: active ? "var(--red)" : "var(--text)",
-                  background: active ? "rgba(229,9,20,0.10)" : "transparent",
+                  color: active ? "var(--accent)" : "var(--text)",
+                  background: active
+                    ? "color-mix(in srgb, var(--accent) 10%, transparent)"
+                    : "transparent",
                   fontWeight: active ? 600 : 400,
                   transition: "background 0.1s, color 0.1s",
                   whiteSpace: "nowrap",
@@ -228,7 +248,7 @@ function ResetConfirmDialog({ onConfirm, onCancel }) {
         inset: 0,
         zIndex: 1000,
         background: "rgba(0,0,0,0.75)",
-        backdropFilter: "blur(6px)",
+        backdropFilter: "blur(0.375rem)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -238,25 +258,26 @@ function ResetConfirmDialog({ onConfirm, onCancel }) {
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 12,
-          padding: "36px 40px",
-          maxWidth: 460,
+          borderRadius: "0.75rem",
+          padding: "2.25rem 2.5rem",
+          maxWidth: "28.75rem",
           width: "90%",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+          boxShadow: "0 1.5rem 4rem rgba(0,0,0,0.6)",
         }}
       >
         {/* Warning icon */}
         <div
           style={{
-            width: 52,
-            height: 52,
+            width: "3.25rem",
+            height: "3.25rem",
             borderRadius: "50%",
-            background: "rgba(229,9,20,0.12)",
-            border: "1px solid rgba(229,9,20,0.3)",
+            background: "color-mix(in srgb, var(--accent) 12%, transparent)",
+            border:
+              "1px solid color-mix(in srgb, var(--accent) 30%, transparent)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            marginBottom: 20,
+            marginBottom: "1.25rem",
           }}
         >
           <WarningIcon size={24} />
@@ -265,19 +286,19 @@ function ResetConfirmDialog({ onConfirm, onCancel }) {
         <div
           style={{
             fontFamily: "var(--font-display)",
-            fontSize: 26,
+            fontSize: "1.625rem",
             letterSpacing: 1,
-            marginBottom: 10,
+            marginBottom: "0.625rem",
           }}
         >
           {t("settings.reset.title")}
         </div>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             color: "var(--text2)",
             lineHeight: 1.7,
-            marginBottom: 28,
+            marginBottom: "1.75rem",
           }}
         >
           <Trans
@@ -288,12 +309,12 @@ function ResetConfirmDialog({ onConfirm, onCancel }) {
           />
           <br />
           <br />
-          <span style={{ color: "var(--red)" }}>
+          <span style={{ color: "var(--accent)" }}>
             {t("settings.common.cannotBeUndone")}
           </span>
         </div>
 
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: "0.75rem" }}>
           <button
             className="btn btn-ghost"
             style={{ flex: 1 }}
@@ -305,7 +326,7 @@ function ResetConfirmDialog({ onConfirm, onCancel }) {
             className="btn"
             style={{
               flex: 1,
-              background: "var(--red)",
+              background: "var(--accent)",
               color: "#fff",
               border: "none",
               fontWeight: 600,
@@ -336,7 +357,7 @@ function ConfirmDialog({
         inset: 0,
         zIndex: 1000,
         background: "rgba(0,0,0,0.75)",
-        backdropFilter: "blur(6px)",
+        backdropFilter: "blur(0.375rem)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -346,24 +367,25 @@ function ConfirmDialog({
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 12,
-          padding: "36px 40px",
-          maxWidth: 460,
+          borderRadius: "0.75rem",
+          padding: "2.25rem 2.5rem",
+          maxWidth: "28.75rem",
           width: "90%",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+          boxShadow: "0 1.5rem 4rem rgba(0,0,0,0.6)",
         }}
       >
         <div
           style={{
-            width: 52,
-            height: 52,
+            width: "3.25rem",
+            height: "3.25rem",
             borderRadius: "50%",
-            background: "rgba(229,9,20,0.12)",
-            border: "1px solid rgba(229,9,20,0.3)",
+            background: "color-mix(in srgb, var(--accent) 12%, transparent)",
+            border:
+              "1px solid color-mix(in srgb, var(--accent) 30%, transparent)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            marginBottom: 20,
+            marginBottom: "1.25rem",
           }}
         >
           <WarningIcon size={24} />
@@ -371,29 +393,29 @@ function ConfirmDialog({
         <div
           style={{
             fontFamily: "var(--font-display)",
-            fontSize: 22,
+            fontSize: "1.375rem",
             letterSpacing: 1,
-            marginBottom: 10,
+            marginBottom: "0.625rem",
           }}
         >
           {title}
         </div>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             color: "var(--text2)",
             lineHeight: 1.7,
-            marginBottom: 28,
+            marginBottom: "1.75rem",
           }}
         >
           {description}
           <br />
           <br />
-          <span style={{ color: "var(--red)" }}>
+          <span style={{ color: "var(--accent)" }}>
             {t("settings.common.cannotBeUndone")}
           </span>
         </div>
-        <div style={{ display: "flex", gap: 12 }}>
+        <div style={{ display: "flex", gap: "0.75rem" }}>
           <button
             className="btn btn-ghost"
             style={{ flex: 1 }}
@@ -405,7 +427,7 @@ function ConfirmDialog({
             className="btn"
             style={{
               flex: 1,
-              background: "var(--red)",
+              background: "var(--accent)",
               color: "#fff",
               border: "none",
               fontWeight: 600,
@@ -427,11 +449,11 @@ function Toggle({ value, onChange, title }) {
       onClick={() => onChange(!value)}
       title={title}
       style={{
-        background: value ? "var(--red)" : "var(--surface2)",
-        border: "1px solid " + (value ? "var(--red)" : "var(--border)"),
-        borderRadius: 20,
-        width: 40,
-        height: 22,
+        background: value ? "var(--accent)" : "var(--surface2)",
+        border: "1px solid " + (value ? "var(--accent)" : "var(--border)"),
+        borderRadius: "1.25rem",
+        width: "2.5rem",
+        height: "1.375rem",
         cursor: "pointer",
         position: "relative",
         flexShrink: 0,
@@ -441,14 +463,14 @@ function Toggle({ value, onChange, title }) {
       <span
         style={{
           position: "absolute",
-          top: 2,
-          left: value ? 20 : 2,
-          width: 16,
-          height: 16,
+          top: "0.125rem",
+          left: rem(value ? 20 : 2),
+          width: "1rem",
+          height: "1rem",
           background: "#fff",
           borderRadius: "50%",
           transition: "left 0.2s",
-          boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+          boxShadow: "0 1px 0.1875rem rgba(0,0,0,0.3)",
         }}
       />
     </button>
@@ -462,10 +484,10 @@ function StatusBadge({ status }) {
   return (
     <div
       style={{
-        marginTop: 10,
-        fontSize: 13,
+        marginTop: "0.625rem",
+        fontSize: "0.8125rem",
         fontWeight: 500,
-        color: isError ? "var(--red)" : "#48c774",
+        color: isError ? "var(--accent)" : "#48c774",
       }}
     >
       {status}
@@ -512,32 +534,32 @@ function CleanRow({
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "space-between",
-        gap: 24,
+        gap: "1.5rem",
       }}
     >
       <div style={{ flex: 1 }}>
         <div
           style={{
-            fontSize: 15,
+            fontSize: "0.9375rem",
             fontWeight: 600,
             color: "var(--text)",
-            marginBottom: 4,
+            marginBottom: "0.25rem",
             display: "flex",
             alignItems: "center",
-            gap: 10,
+            gap: "0.625rem",
           }}
         >
           {title}
           {sizeLabel && (
             <span
               style={{
-                fontSize: 13,
+                fontSize: "0.8125rem",
                 fontWeight: 600,
                 color: "var(--text2)",
                 background: "var(--surface2)",
                 border: "1px solid var(--border)",
-                borderRadius: 6,
-                padding: "3px 10px",
+                borderRadius: "0.375rem",
+                padding: "0.1875rem 0.625rem",
                 letterSpacing: 0.2,
                 fontVariantNumeric: "tabular-nums",
               }}
@@ -546,12 +568,18 @@ function CleanRow({
             </span>
           )}
         </div>
-        <div style={{ fontSize: 13, color: "var(--text3)", lineHeight: 1.6 }}>
+        <div
+          style={{
+            fontSize: "0.8125rem",
+            color: "var(--text3)",
+            lineHeight: 1.6,
+          }}
+        >
           {description}
         </div>
         <StatusBadge status={status} />
       </div>
-      <div style={{ flexShrink: 0, paddingTop: 2 }}>
+      <div style={{ flexShrink: 0, paddingTop: "0.125rem" }}>
         <button
           className="btn btn-ghost"
           disabled={busy}
@@ -561,9 +589,13 @@ function CleanRow({
           style={
             danger
               ? {
-                  color: hovered ? "#fff" : "var(--red)",
-                  background: hovered ? "rgba(229,9,20,0.85)" : "transparent",
-                  borderColor: hovered ? "transparent" : "rgba(229,9,20,0.35)",
+                  color: hovered ? "#fff" : "var(--accent)",
+                  background: hovered
+                    ? "color-mix(in srgb, var(--accent) 85%, transparent)"
+                    : "transparent",
+                  borderColor: hovered
+                    ? "transparent"
+                    : "color-mix(in srgb, var(--accent) 35%, transparent)",
                   opacity: busy ? 0.5 : 1,
                   transition: "all 0.2s",
                 }
@@ -578,6 +610,26 @@ function CleanRow({
 }
 
 // ── Version & Update Section ──────────────────────────────────────────────────
+/** Settings → About: the lockup, what it is, where it lives (§10.5). */
+function AboutBrand() {
+  const { t } = useTranslation();
+  return (
+    <div className="about-brand" data-about-brand>
+      <BrandLockup size="lg" />
+      <div className="about-brand-meta">{t("settings.about.tagline")}</div>
+      <div>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => window.electron?.openExternal?.(brand.repoUrl)}
+        >
+          {brand.repo}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function VersionSection() {
   const { t } = useTranslation();
   const [checking, setChecking] = useState(false);
@@ -636,7 +688,7 @@ function VersionSection() {
   };
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.version.title")}
       </div>
@@ -646,24 +698,24 @@ function VersionSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 16,
+          gap: "1rem",
           flexWrap: "wrap",
-          marginBottom: 20,
+          marginBottom: "1.25rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, color: "var(--text3)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.625rem" }}>
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
             {t("settings.version.current")}
           </span>
           <code
             style={{
-              fontSize: 14,
+              fontSize: "0.875rem",
               fontWeight: 700,
               color: "var(--text)",
               background: "var(--surface2)",
               border: "1px solid var(--border)",
-              borderRadius: 6,
-              padding: "4px 12px",
+              borderRadius: "0.375rem",
+              padding: "0.25rem 0.75rem",
             }}
           >
             v{currentVersion}
@@ -687,7 +739,7 @@ function VersionSection() {
             style={{
               display: "inline-flex",
               border: "1px solid var(--border)",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               overflow: "hidden",
             }}
           >
@@ -699,12 +751,14 @@ function VersionSection() {
                 title={t("settings.version.checkVia", { source: src.label })}
                 style={{
                   border: "none",
-                  padding: "6px 12px",
-                  fontSize: 12,
+                  padding: "0.375rem 0.75rem",
+                  fontSize: "0.75rem",
                   fontWeight: 600,
                   cursor: checking ? "not-allowed" : "pointer",
                   background:
-                    updateSource === src.id ? "var(--red)" : "var(--surface2)",
+                    updateSource === src.id
+                      ? "var(--accent)"
+                      : "var(--surface2)",
                   color: updateSource === src.id ? "#fff" : "var(--text3)",
                 }}
               >
@@ -720,22 +774,25 @@ function VersionSection() {
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 6,
-              background: "rgba(229,9,20,0.12)",
-              border: "1px solid rgba(229,9,20,0.4)",
-              color: "var(--red)",
-              borderRadius: 8,
-              padding: "6px 14px",
-              fontSize: 13,
+              gap: "0.375rem",
+              background: "color-mix(in srgb, var(--accent) 12%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--accent) 40%, transparent)",
+              color: "var(--accent)",
+              borderRadius: "0.5rem",
+              padding: "0.375rem 0.875rem",
+              fontSize: "0.8125rem",
               fontWeight: 600,
               cursor: "pointer",
               transition: "background 0.2s",
             }}
             onMouseEnter={(e) =>
-              (e.currentTarget.style.background = "rgba(229,9,20,0.22)")
+              (e.currentTarget.style.background =
+                "color-mix(in srgb, var(--accent) 22%, transparent)")
             }
             onMouseLeave={(e) =>
-              (e.currentTarget.style.background = "rgba(229,9,20,0.12)")
+              (e.currentTarget.style.background =
+                "color-mix(in srgb, var(--accent) 12%, transparent)")
             }
           >
             {t("settings.version.available", { version: result.latest })}
@@ -743,7 +800,7 @@ function VersionSection() {
         )}
 
         {result?.usedFallback && (
-          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
             {t("settings.version.fallback", {
               from:
                 UPDATE_SOURCES[result.fallbackFrom]?.label ||
@@ -754,13 +811,15 @@ function VersionSection() {
         )}
 
         {result && !result.error && !result.hasUpdate && (
-          <span style={{ fontSize: 13, color: "#48c774", fontWeight: 500 }}>
+          <span
+            style={{ fontSize: "0.8125rem", color: "#48c774", fontWeight: 500 }}
+          >
             {t("settings.version.upToDate")}
           </span>
         )}
 
         {result?.error && (
-          <span style={{ fontSize: 13, color: "var(--red)" }}>
+          <span style={{ fontSize: "0.8125rem", color: "var(--accent)" }}>
             ✕ {result.error}
           </span>
         )}
@@ -778,7 +837,7 @@ function VersionSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
+          gap: "0.75rem",
           flexWrap: "wrap",
         }}
       >
@@ -792,15 +851,27 @@ function VersionSection() {
           }
         />
         <div>
-          <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+          <div
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
             {t("settings.version.autoCheckTitle")}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginTop: "0.125rem",
+            }}
+          >
             {t("settings.version.autoCheckDesc")}
           </div>
         </div>
         {autoSaved && (
-          <span style={{ fontSize: 12, color: "#48c774" }}>
+          <span style={{ fontSize: "0.75rem", color: "#48c774" }}>
             {t("settings.common.savedCheck")}
           </span>
         )}
@@ -856,15 +927,15 @@ function HomeLayoutSection() {
   );
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.homeLayout.title")}
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -872,20 +943,20 @@ function HomeLayoutSection() {
       </div>
 
       {/* ── View mode selector ── */}
-      <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: "1.25rem" }}>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontWeight: 600,
             color: "var(--text2)",
-            marginBottom: 8,
+            marginBottom: "0.5rem",
             textTransform: "uppercase",
             letterSpacing: "0.05em",
           }}
         >
           {t("settings.homeLayout.rowStyle")}
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
+        <div style={{ display: "flex", gap: "0.625rem" }}>
           {[
             {
               value: "carousel",
@@ -903,13 +974,13 @@ function HomeLayoutSection() {
               onClick={() => setViewMode(value)}
               style={{
                 flex: 1,
-                maxWidth: 220,
-                padding: "10px 14px",
-                borderRadius: 8,
-                border: `2px solid ${viewMode === value ? "var(--red)" : "var(--border)"}`,
+                maxWidth: "13.75rem",
+                padding: "0.625rem 0.875rem",
+                borderRadius: "0.5rem",
+                border: `2px solid ${viewMode === value ? "var(--accent)" : "var(--border)"}`,
                 background:
                   viewMode === value
-                    ? "color-mix(in srgb, var(--red) 12%, var(--surface))"
+                    ? "color-mix(in srgb, var(--accent) 12%, var(--surface))"
                     : "var(--surface)",
                 color: viewMode === value ? "var(--text)" : "var(--text2)",
                 cursor: "pointer",
@@ -917,9 +988,15 @@ function HomeLayoutSection() {
                 transition: "border-color 0.15s, background 0.15s",
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{label}</div>
+              <div style={{ fontWeight: 600, fontSize: "0.875rem" }}>
+                {label}
+              </div>
               <div
-                style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}
+                style={{
+                  fontSize: "0.75rem",
+                  color: "var(--text3)",
+                  marginTop: "0.125rem",
+                }}
               >
                 {desc}
               </div>
@@ -932,8 +1009,8 @@ function HomeLayoutSection() {
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 8,
-          maxWidth: 480,
+          gap: "0.5rem",
+          maxWidth: "30rem",
         }}
       >
         {order.map((id, idx) => (
@@ -947,11 +1024,11 @@ function HomeLayoutSection() {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 12,
+              gap: "0.75rem",
               background: "var(--surface)",
               border: "1px solid var(--border)",
-              borderRadius: 8,
-              padding: "10px 14px",
+              borderRadius: "0.5rem",
+              padding: "0.625rem 0.875rem",
               cursor: "grab",
               opacity: visible[id] ? 1 : 0.45,
               transition: "opacity 0.2s",
@@ -962,7 +1039,7 @@ function HomeLayoutSection() {
             <span
               style={{
                 color: "var(--text3)",
-                fontSize: 16,
+                fontSize: "1rem",
                 lineHeight: 1,
                 flexShrink: 0,
               }}
@@ -974,7 +1051,7 @@ function HomeLayoutSection() {
             <span
               style={{
                 flex: 1,
-                fontSize: 14,
+                fontSize: "0.875rem",
                 fontWeight: 500,
                 color: "var(--text)",
               }}
@@ -1004,10 +1081,10 @@ function HomeLayoutSection() {
 
       <div
         style={{
-          marginTop: 16,
+          marginTop: "1rem",
           display: "flex",
           alignItems: "center",
-          gap: 12,
+          gap: "0.75rem",
         }}
       ></div>
     </div>
@@ -1077,11 +1154,11 @@ function ScheduledBackupSection() {
   return (
     <div
       style={{
-        marginTop: 28,
-        padding: "20px 22px",
+        marginTop: "1.75rem",
+        padding: "1.25rem 1.375rem",
         background: "var(--surface2)",
         border: "1px solid var(--border)",
-        borderRadius: 10,
+        borderRadius: "0.625rem",
       }}
     >
       {/* Header row with toggle */}
@@ -1089,16 +1166,28 @@ function ScheduledBackupSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
-          marginBottom: enabled ? 20 : 0,
+          gap: "0.75rem",
+          marginBottom: enabled ? rem(20) : 0,
         }}
       >
         <Toggle value={enabled} onChange={setEnabled} />
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>
+          <div
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              color: "var(--text)",
+            }}
+          >
             {t("settings.backup.scheduled")}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginTop: "0.125rem",
+            }}
+          >
             {t("settings.backup.scheduledDesc")}
           </div>
         </div>
@@ -1107,18 +1196,20 @@ function ScheduledBackupSection() {
       {enabled && (
         <>
           {/* Backup path */}
-          <div style={{ marginBottom: 14 }}>
+          <div style={{ marginBottom: "0.875rem" }}>
             <div
               style={{
-                fontSize: 12,
+                fontSize: "0.75rem",
                 fontWeight: 600,
                 color: "var(--text2)",
-                marginBottom: 6,
+                marginBottom: "0.375rem",
               }}
             >
               {t("settings.backup.folder")}
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div
+              style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}
+            >
               <input
                 className="apikey-input"
                 style={{ flex: 1, marginBottom: 0 }}
@@ -1128,7 +1219,7 @@ function ScheduledBackupSection() {
               />
               <button
                 className="btn btn-ghost"
-                style={{ padding: "7px 14px", fontSize: 13 }}
+                style={{ padding: "0.4375rem 0.875rem", fontSize: "0.8125rem" }}
                 onClick={pickFolder}
               >
                 {t("settings.backup.browse")}
@@ -1140,18 +1231,18 @@ function ScheduledBackupSection() {
           <div
             style={{
               display: "flex",
-              gap: 16,
+              gap: "1rem",
               flexWrap: "wrap",
-              marginBottom: 16,
+              marginBottom: "1rem",
             }}
           >
-            <div style={{ flex: 1, minWidth: 160 }}>
+            <div style={{ flex: 1, minWidth: "10rem" }}>
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   fontWeight: 600,
                   color: "var(--text2)",
-                  marginBottom: 6,
+                  marginBottom: "0.375rem",
                 }}
               >
                 {t("settings.backup.frequency")}
@@ -1167,13 +1258,13 @@ function ScheduledBackupSection() {
               />
             </div>
 
-            <div style={{ flex: 1, minWidth: 120 }}>
+            <div style={{ flex: 1, minWidth: "7.5rem" }}>
               <div
                 style={{
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   fontWeight: 600,
                   color: "var(--text2)",
-                  marginBottom: 6,
+                  marginBottom: "0.375rem",
                 }}
               >
                 {t("settings.backup.keepLast")}
@@ -1190,7 +1281,9 @@ function ScheduledBackupSection() {
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+          <div
+            style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+          ></div>
         </>
       )}
 
@@ -1248,13 +1341,13 @@ function BackupRestoreSection({ onRestored }) {
   };
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">{t("settings.backup.title")}</div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 20,
+          marginBottom: "1.25rem",
           lineHeight: 1.6,
         }}
       >
@@ -1263,7 +1356,7 @@ function BackupRestoreSection({ onRestored }) {
       <div
         style={{
           display: "flex",
-          gap: 12,
+          gap: "0.75rem",
           flexWrap: "wrap",
           alignItems: "center",
         }}
@@ -1275,12 +1368,12 @@ function BackupRestoreSection({ onRestored }) {
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: 8,
-            padding: "9px 18px",
+            gap: "0.5rem",
+            padding: "0.5625rem 1.125rem",
             background: "var(--surface2)",
             border: "1px solid var(--border)",
-            borderRadius: 8,
-            fontSize: 14,
+            borderRadius: "0.5rem",
+            fontSize: "0.875rem",
             fontWeight: 600,
             color: "var(--text)",
             cursor: "pointer",
@@ -1304,9 +1397,11 @@ function BackupRestoreSection({ onRestored }) {
         {restoreStatus && (
           <span
             style={{
-              fontSize: 13,
+              fontSize: "0.8125rem",
               fontWeight: 500,
-              color: restoreStatus.startsWith("✕") ? "var(--red)" : "#48c774",
+              color: restoreStatus.startsWith("✕")
+                ? "var(--accent)"
+                : "#48c774",
             }}
           >
             {restoreStatus}
@@ -1334,8 +1429,11 @@ function AppearanceSection() {
   useEffect(() => {
     if (customAccent) storage.set(CUSTOM_ACCENT_KEY, customAccent);
   }, [customAccent]);
-  const [fontSize, setFontSize] = useState(
-    () => storage.get(STORAGE_KEYS.FONT_SIZE) || "normal",
+  const [uiScale, setUiScale] = useState(
+    () => storage.get(STORAGE_KEYS.UI_SCALE) ?? "auto",
+  );
+  const [overscan, setOverscan] = useState(() =>
+    clampOverscan(storage.get(STORAGE_KEYS.OVERSCAN) ?? DEFAULT_OVERSCAN),
   );
   const [compact, setCompact] = useState(
     () => !!storage.get(STORAGE_KEYS.COMPACT_MODE),
@@ -1354,6 +1452,17 @@ function AppearanceSection() {
       storage.get(STORAGE_KEYS.CUSTOM_THEME_VARS) || { ...DEFAULT_CUSTOM_VARS },
   );
   const [showCustomEditor, setShowCustomEditor] = useState(false);
+  // WP7: background image ({ image, dim } in userData/backgrounds) and the
+  // user theme files (userData/themes, hot-reloaded).
+  const [background, setBackground] = useState(
+    () => storage.get(STORAGE_KEYS.APP_BACKGROUND) || null,
+  );
+  const [bgError, setBgError] = useState(null);
+  const userThemes = useUserThemes();
+  const bgState = useBackgroundState();
+  useEffect(() => {
+    loadUserThemes();
+  }, []);
 
   // Remember the committed (saved) values to revert on unmount if unsaved
   const committedRef = useRef({
@@ -1362,57 +1471,104 @@ function AppearanceSection() {
     customVars: storage.get(STORAGE_KEYS.CUSTOM_THEME_VARS) || {
       ...DEFAULT_CUSTOM_VARS,
     },
+    background: storage.get(STORAGE_KEYS.APP_BACKGROUND) || null,
   });
   const savedRef = useRef(false);
+
+  // Live preview: the current (unsaved) state with `next` on top.
+  const live = { accent, theme, customVars, background };
+  const preview = (next) => applyAppearance({ ...live, ...next });
 
   // Revert live preview when leaving without saving
   useEffect(() => {
     return () => {
-      if (!savedRef.current) {
-        const { accent, theme, customVars } = committedRef.current;
-        applyAccentColor(accent);
-        applyTheme(theme, theme === "custom" ? customVars : null);
-      }
+      if (!savedRef.current) applyAppearance(committedRef.current);
     };
   }, []);
 
   const handleThemeSelect = (id) => {
     setTheme(id);
-    if (id !== "custom") {
-      applyTheme(id);
-    } else {
-      applyTheme("custom", customVars);
-      setShowCustomEditor(true);
-    }
+    preview({ theme: id });
+    if (id === "custom") setShowCustomEditor(true);
   };
 
   const handleCustomVarChange = (prop, value) => {
     const next = { ...customVars, [prop]: value };
     setCustomVars(next);
-    applyTheme("custom", next);
+    preview({ customVars: next });
   };
+
+  const setBackgroundLive = (next) => {
+    setBackground(next);
+    preview({ background: next });
+  };
+  const chooseBackground = async () => {
+    setBgError(null);
+    const r = await window.electron?.themes?.chooseBackground();
+    if (r?.ok)
+      setBackgroundLive({ image: r.name, dim: background?.dim ?? 0.6 });
+    else if (r?.error) setBgError(r.error);
+  };
+
+  const selectedUser = theme.startsWith("user:")
+    ? userThemes.themes.find((u) => u.id === theme) || null
+    : null;
+  const brokenThemes = userThemes.themes.filter((u) => !u.ok);
+  const customContrast = useMemo(
+    () =>
+      checkContrast(
+        Object.fromEntries(
+          Object.entries(customVars).map(([k, v]) => [k.replace(/^--/, ""), v]),
+        ),
+      ),
+    [customVars],
+  );
+  const themeChoices = [
+    ...THEME_PRESETS.filter((tp) => tp.id !== "custom").map((tp) => ({
+      id: tp.id,
+      label: t(`settings.appearance.themes.${tp.id}.label`),
+      title: t(`settings.appearance.themes.${tp.id}.description`),
+      swatch: [tp.vars["--bg"], tp.vars["--surface2"]],
+    })),
+    ...userThemes.themes.map((u) => ({
+      id: u.id,
+      label: u.name,
+      title: u.ok ? u.file : u.errors.join("\n"),
+      disabled: !u.ok,
+      swatch: [
+        u.theme?.colors?.bg || "#0a0a0a",
+        u.theme?.colors?.surface2 || u.theme?.colors?.surface || "#1a1a1a",
+      ],
+    })),
+    {
+      id: "custom",
+      label: t("settings.appearance.themes.custom.label"),
+      title: t("settings.appearance.themes.custom.description"),
+      swatch: [customVars["--bg"], customVars["--surface2"]],
+    },
+  ];
 
   const handleSave = () => {
     storage.set(STORAGE_KEYS.ACCENT_COLOR, accent);
     storage.set(STORAGE_KEYS.ACCENT_IN_PLAYER, accentInPlayer);
-    storage.set(STORAGE_KEYS.FONT_SIZE, fontSize);
+    storage.set(STORAGE_KEYS.UI_SCALE, uiScale);
+    storage.set(STORAGE_KEYS.OVERSCAN, overscan);
     storage.set(STORAGE_KEYS.COMPACT_MODE, compact ? 1 : 0);
     storage.set(STORAGE_KEYS.REDUCE_ANIMATIONS, noAnim ? 1 : 0);
     storage.set(STORAGE_KEYS.THEME, theme);
     if (theme === "custom") {
       storage.set(STORAGE_KEYS.CUSTOM_THEME_VARS, customVars);
     }
+    storage.set(STORAGE_KEYS.APP_BACKGROUND, background);
     // Apply immediately
-    applyAccentColor(accent);
-    applyTheme(theme, theme === "custom" ? customVars : null);
-    const zoomMap = { sm: 0.85, normal: 1, lg: 1.15 };
-    if (window.electron?.setZoomFactor)
-      window.electron.setZoomFactor(zoomMap[fontSize] ?? 1);
+    applyAppearance({ accent, theme, customVars, background });
+    applyUiScale(uiScale);
+    applyOverscan(overscan);
     document.body.classList.toggle("compact-mode", compact);
     document.body.classList.toggle("no-anim", noAnim);
     // Mark as saved so the cleanup effect doesn't revert
     savedRef.current = true;
-    committedRef.current = { accent, theme, customVars };
+    committedRef.current = { accent, theme, customVars, background };
     // Notify App.jsx so playerSettings prop (accent + lang) is refreshed
     window.dispatchEvent(new CustomEvent("streambert:player-settings-changed"));
     notifySaved();
@@ -1420,11 +1576,13 @@ function AppearanceSection() {
   useAutosave(handleSave, [
     accent,
     accentInPlayer,
-    fontSize,
+    uiScale,
+    overscan,
     compact,
     noAnim,
     theme,
     customVars,
+    background,
   ]);
 
   const CUSTOM_VAR_LABELS = {
@@ -1439,90 +1597,216 @@ function AppearanceSection() {
   };
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.appearance.title")}
       </div>
 
       {/* Theme */}
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: "1.5rem" }}>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontWeight: 600,
             color: "var(--text2)",
-            marginBottom: 10,
+            marginBottom: "0.625rem",
           }}
         >
           {t("settings.appearance.theme")}
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {THEME_PRESETS.map((tp) => (
+        <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
+          {themeChoices.map((tp) => (
             <button
               key={tp.id}
+              type="button"
+              data-theme-choice={tp.id}
+              aria-pressed={theme === tp.id}
+              disabled={tp.disabled}
               onClick={() => handleThemeSelect(tp.id)}
-              title={t(`settings.appearance.themes.${tp.id}.description`)}
+              title={tp.title}
               style={{
+                opacity: tp.disabled ? 0.5 : 1,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 6,
-                padding: "10px 14px",
+                gap: "0.375rem",
+                padding: "0.625rem 0.875rem",
                 borderRadius: "var(--radius)",
                 background:
                   theme === tp.id
-                    ? "color-mix(in srgb, var(--red) 15%, var(--surface2))"
+                    ? "color-mix(in srgb, var(--accent) 15%, var(--surface2))"
                     : "var(--surface2)",
                 border:
                   theme === tp.id
-                    ? "1.5px solid var(--red)"
+                    ? "1.5px solid var(--accent)"
                     : "1.5px solid var(--border)",
                 cursor: "pointer",
                 transition: "border-color 0.15s, background 0.15s",
-                minWidth: 70,
+                minWidth: "4.375rem",
               }}
             >
               {/* Mini preview swatch */}
               <div
                 style={{
-                  width: 40,
-                  height: 28,
-                  borderRadius: 4,
-                  background:
-                    tp.id === "custom"
-                      ? `linear-gradient(135deg, ${customVars["--bg"]} 50%, ${customVars["--surface2"]} 50%)`
-                      : tp.vars
-                        ? `linear-gradient(135deg, ${tp.vars["--bg"]} 50%, ${tp.vars["--surface2"]} 50%)`
-                        : "var(--surface3)",
+                  width: "2.5rem",
+                  height: "1.75rem",
+                  borderRadius: "0.25rem",
+                  background: `linear-gradient(135deg, ${tp.swatch[0]} 50%, ${tp.swatch[1]} 50%)`,
                   border: "1px solid rgba(255,255,255,0.08)",
                   flexShrink: 0,
                 }}
               />
               <span
                 style={{
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   fontWeight: theme === tp.id ? 600 : 400,
                   color: theme === tp.id ? "var(--text)" : "var(--text2)",
                   whiteSpace: "nowrap",
                 }}
               >
-                {t(`settings.appearance.themes.${tp.id}.label`)}
+                {tp.disabled ? "⚠ " : ""}
+                {tp.label}
               </span>
             </button>
           ))}
         </div>
-        <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 8 }}>
-          {theme && t(`settings.appearance.themes.${theme}.description`)}
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--text3)",
+            marginTop: "0.5rem",
+          }}
+        >
+          {selectedUser
+            ? selectedUser.file
+            : theme && t(`settings.appearance.themes.${theme}.description`)}
+        </div>
+        {selectedUser?.warnings?.length > 0 && (
+          <ul className="settings-theme-issues" data-theme-warnings>
+            {selectedUser.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        )}
+        {brokenThemes.length > 0 && (
+          <ul className="settings-theme-issues error" data-theme-errors>
+            {brokenThemes.map((u) => (
+              <li key={u.id}>
+                {t("settings.appearance.themeFileBroken", { file: u.file })}{" "}
+                {u.errors[0]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="settings-choice-row" style={{ marginTop: "0.75rem" }}>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-open-themes
+            onClick={() => window.electron?.themes?.openFolder()}
+          >
+            {t("settings.appearance.openThemesFolder")}
+          </button>
+        </div>
+        <div className="settings-field-hint">
+          {t("settings.appearance.themeFilesHint")}
+        </div>
+      </div>
+
+      {/* Background image (WP7, §10.3) */}
+      <div style={{ marginBottom: "1.5rem" }}>
+        <div className="settings-field-label">
+          {t("settings.appearance.background")}
+        </div>
+        <div className="settings-choice-row" role="group">
+          <button
+            type="button"
+            data-bg-none
+            aria-pressed={!background?.image}
+            className={!background?.image ? "btn btn-primary" : "btn btn-ghost"}
+            onClick={() => setBackgroundLive(null)}
+          >
+            {t("settings.appearance.backgroundNone")}
+          </button>
+          <button
+            type="button"
+            data-bg-choose
+            aria-pressed={!!background?.image}
+            className={background?.image ? "btn btn-primary" : "btn btn-ghost"}
+            onClick={chooseBackground}
+          >
+            {background?.image
+              ? background.image
+              : t("settings.appearance.backgroundChoose")}
+          </button>
+        </div>
+        {(background?.image || bgState.image) && (
+          <>
+            <div
+              className="settings-field-label"
+              style={{ marginTop: "0.75rem" }}
+            >
+              {t("settings.appearance.backgroundDim")}
+            </div>
+            <div className="settings-choice-row" role="group">
+              {[0.5, 0.6, 0.7, 0.8, 0.9]
+                .filter((v) => v >= DIM_MIN && v <= DIM_MAX)
+                .map((v) => {
+                  const cur = background?.dim ?? 0.6;
+                  return (
+                    <button
+                      key={v}
+                      type="button"
+                      data-bg-dim={v}
+                      aria-pressed={cur === v}
+                      className={
+                        cur === v ? "btn btn-primary" : "btn btn-ghost"
+                      }
+                      onClick={() =>
+                        setBackgroundLive({
+                          ...(background || { image: null }),
+                          dim: v,
+                        })
+                      }
+                      disabled={!background?.image}
+                    >
+                      {`${Math.round(v * 100)}%`}
+                    </button>
+                  );
+                })}
+            </div>
+          </>
+        )}
+        <div className="settings-field-hint" data-bg-hint>
+          {bgError
+            ? bgError
+            : bgState.error === "unreadable"
+              ? t("settings.appearance.backgroundUnreadable")
+              : bgState.error
+                ? t("settings.appearance.backgroundMissing", {
+                    file: bgState.image,
+                  })
+                : bgState.raised
+                  ? t("settings.appearance.backgroundRaised", {
+                      dim: Math.round(bgState.dim * 100),
+                    })
+                  : !background?.image && bgState.image
+                    ? t("settings.appearance.backgroundFromTheme")
+                    : t("settings.appearance.backgroundHint")}
         </div>
       </div>
 
       {/* Custom theme editor */}
       {theme === "custom" && (
-        <div style={{ marginBottom: 24 }}>
+        <div style={{ marginBottom: "1.5rem" }}>
           <button
             onClick={() => setShowCustomEditor((v) => !v)}
             className="btn btn-ghost"
-            style={{ fontSize: 12, padding: "5px 12px", marginBottom: 12 }}
+            style={{
+              fontSize: "0.75rem",
+              padding: "0.3125rem 0.75rem",
+              marginBottom: "0.75rem",
+            }}
           >
             {showCustomEditor
               ? t("settings.appearance.hideCustom")
@@ -1532,9 +1816,9 @@ function AppearanceSection() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))",
-                gap: 12,
-                padding: 16,
+                gridTemplateColumns: "repeat(auto-fill, minmax(11.25rem, 1fr))",
+                gap: "0.75rem",
+                padding: "1rem",
                 background: "var(--surface2)",
                 borderRadius: "var(--radius)",
                 border: "1px solid var(--border)",
@@ -1543,7 +1827,11 @@ function AppearanceSection() {
               {Object.entries(CUSTOM_VAR_LABELS).map(([prop, label]) => (
                 <div
                   key={prop}
-                  style={{ display: "flex", alignItems: "center", gap: 8 }}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.5rem",
+                  }}
                 >
                   <input
                     type="color"
@@ -1552,20 +1840,20 @@ function AppearanceSection() {
                       handleCustomVarChange(prop, e.target.value)
                     }
                     style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 4,
+                      width: "2rem",
+                      height: "2rem",
+                      borderRadius: "0.25rem",
                       border: "1px solid var(--border)",
                       cursor: "pointer",
                       background: "none",
-                      padding: 2,
+                      padding: "0.125rem",
                       flexShrink: 0,
                     }}
                   />
                   <div>
                     <div
                       style={{
-                        fontSize: 13,
+                        fontSize: "0.8125rem",
                         color: "var(--text)",
                         fontWeight: 500,
                       }}
@@ -1580,20 +1868,34 @@ function AppearanceSection() {
                   </div>
                 </div>
               ))}
+              {(customContrast.errors.length > 0 ||
+                customContrast.warnings.length > 0) && (
+                <ul
+                  className={`settings-theme-issues${customContrast.errors.length ? " error" : ""}`}
+                  data-custom-contrast
+                  style={{ gridColumn: "1 / -1" }}
+                >
+                  {[...customContrast.errors, ...customContrast.warnings].map(
+                    (m) => (
+                      <li key={m}>{m}</li>
+                    ),
+                  )}
+                </ul>
+              )}
               <div
                 style={{
                   gridColumn: "1 / -1",
                   display: "flex",
-                  gap: 8,
-                  marginTop: 4,
+                  gap: "0.5rem",
+                  marginTop: "0.25rem",
                 }}
               >
                 <button
                   className="btn btn-ghost"
-                  style={{ fontSize: 12, padding: "5px 12px" }}
+                  style={{ fontSize: "0.75rem", padding: "0.3125rem 0.75rem" }}
                   onClick={() => {
                     setCustomVars({ ...DEFAULT_CUSTOM_VARS });
-                    applyTheme("custom", DEFAULT_CUSTOM_VARS);
+                    preview({ customVars: DEFAULT_CUSTOM_VARS });
                   }}
                 >
                   {t("settings.appearance.resetDefaults")}
@@ -1605,37 +1907,37 @@ function AppearanceSection() {
       )}
 
       {/* Accent Colour */}
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: "1.5rem" }}>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontWeight: 600,
             color: "var(--text2)",
-            marginBottom: 10,
+            marginBottom: "0.625rem",
           }}
         >
           {t("settings.appearance.accentColour")}
         </div>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "0.625rem", flexWrap: "wrap" }}>
           {ACCENT_PRESETS.map((p) => (
             <button
               key={p.id}
               onClick={() => {
                 setAccent(p.id);
-                applyAccentColor(p.id);
+                preview({ accent: p.id });
               }}
               title={t(`settings.appearance.accents.${p.id}`)}
               style={{
-                width: 32,
-                height: 32,
+                width: "2rem",
+                height: "2rem",
                 borderRadius: "50%",
                 background: p.color,
                 border:
                   accent === p.id
                     ? `3px solid var(--text)`
-                    : "3px solid transparent",
+                    : "0.1875rem solid transparent",
                 outline: accent === p.id ? `2px solid ${p.color}` : "none",
-                outlineOffset: 2,
+                outlineOffset: "0.125rem",
                 cursor: "pointer",
                 transition: "transform 0.15s",
                 transform: accent === p.id ? "scale(1.15)" : "scale(1)",
@@ -1650,7 +1952,7 @@ function AppearanceSection() {
             onClick={() => {
               const hex = customAccent || "#3fa9f5";
               setAccent(hex);
-              applyAccentColor(hex);
+              preview({ accent: hex });
             }}
             title={t("settings.appearance.accents.custom")}
             aria-label={t("settings.appearance.accents.custom")}
@@ -1662,20 +1964,31 @@ function AppearanceSection() {
             }
           />
         </div>
-        <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 8 }}>
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--text3)",
+            marginTop: "0.5rem",
+          }}
+        >
           {t("settings.appearance.accentApplied", {
             colour: isCustomAccent
               ? `${t("settings.appearance.accents.custom")} (${accent})`
               : t(`settings.appearance.accents.${accent}`),
           })}
         </div>
+        {selectedUser?.theme?.colors?.accent && (
+          <div className="settings-field-hint" data-accent-from-theme>
+            {t("settings.appearance.accentFromTheme")}
+          </div>
+        )}
         {isCustomAccent && (
           <ColorPicker
             value={accent}
             onChange={(hex) => {
               setAccent(hex);
               setCustomAccent(hex);
-              applyAccentColor(hex);
+              preview({ accent: hex });
             }}
           />
         )}
@@ -1684,18 +1997,28 @@ function AppearanceSection() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            marginTop: 14,
+            gap: "0.75rem",
+            marginTop: "0.875rem",
           }}
         >
           <Toggle value={accentInPlayer} onChange={setAccentInPlayer} />
           <div>
             <div
-              style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
             >
               {t("settings.appearance.accentInPlayer")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+            <div
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginTop: "0.125rem",
+              }}
+            >
               {t("settings.appearance.accentInPlayerDesc")}
             </div>
           </div>
@@ -1703,37 +2026,61 @@ function AppearanceSection() {
       </div>
 
       {/* Font Size */}
-      <div style={{ marginBottom: 24 }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: "var(--text2)",
-            marginBottom: 10,
-          }}
-        >
-          {t("settings.appearance.fontSize")}
+      <div style={{ marginBottom: "1.5rem" }}>
+        <div className="settings-field-label">
+          {t("settings.appearance.uiScale")}
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          {[
-            { id: "sm", label: t("settings.appearance.fontSmall") },
-            { id: "normal", label: t("settings.appearance.fontNormal") },
-            { id: "lg", label: t("settings.appearance.fontLarge") },
-          ].map((o) => (
+        <div className="settings-choice-row" role="group">
+          {UI_SCALES.map((v) => (
             <button
-              key={o.id}
-              onClick={() => setFontSize(o.id)}
-              className={
-                fontSize === o.id ? "btn btn-primary" : "btn btn-ghost"
-              }
-              style={{
-                padding: "7px 18px",
-                fontSize: o.id === "sm" ? 12 : o.id === "lg" ? 16 : 14,
+              key={v}
+              type="button"
+              aria-pressed={String(uiScale) === String(v)}
+              data-ui-scale={v}
+              onClick={() => {
+                setUiScale(v);
+                applyUiScale(v);
               }}
+              className={
+                String(uiScale) === String(v)
+                  ? "btn btn-primary"
+                  : "btn btn-ghost"
+              }
             >
-              {o.label}
+              {v === "auto"
+                ? t("settings.appearance.uiScaleAuto")
+                : `${Math.round(v * 100)}%`}
             </button>
           ))}
+        </div>
+        <div className="settings-field-hint">
+          {t("settings.appearance.uiScaleHint")}
+        </div>
+      </div>
+
+      <div style={{ marginBottom: "1.5rem" }}>
+        <div className="settings-field-label">
+          {t("settings.appearance.overscan")}
+        </div>
+        <div className="settings-choice-row" role="group">
+          {OVERSCAN_STEPS.map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={overscan === v}
+              data-overscan={v}
+              onClick={() => {
+                setOverscan(v);
+                applyOverscan(v);
+              }}
+              className={overscan === v ? "btn btn-primary" : "btn btn-ghost"}
+            >
+              {`${v}%`}
+            </button>
+          ))}
+        </div>
+        <div className="settings-field-hint">
+          {t("settings.appearance.overscanHint")}
         </div>
       </div>
 
@@ -1742,39 +2089,61 @@ function AppearanceSection() {
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 16,
-          marginBottom: 24,
+          gap: "1rem",
+          marginBottom: "1.5rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <Toggle value={compact} onChange={setCompact} />
           <div>
             <div
-              style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
             >
               {t("settings.appearance.compact")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+            <div
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginTop: "0.125rem",
+              }}
+            >
               {t("settings.appearance.compactDesc")}
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <Toggle value={noAnim} onChange={setNoAnim} />
           <div>
             <div
-              style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
             >
               {t("settings.appearance.reduceAnim")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+            <div
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginTop: "0.125rem",
+              }}
+            >
               {t("settings.appearance.reduceAnimDesc")}
             </div>
           </div>
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+      <div
+        style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+      ></div>
     </div>
   );
 }
@@ -1794,17 +2163,29 @@ function ControllerSection() {
     notifySaved();
   };
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.appearance.controllerTitle")}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
         <Toggle value={gamepadEnabled} onChange={change} />
         <div>
-          <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+          <div
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
             {t("settings.appearance.controller")}
           </div>
-          <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginTop: "0.125rem",
+            }}
+          >
             {t("settings.appearance.controllerDesc")}
           </div>
         </div>
@@ -1842,28 +2223,28 @@ function LibraryPrivacySection() {
   ];
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.library.title")}
       </div>
 
       {/* Watchlist Sort */}
-      <div style={{ marginBottom: 24 }}>
+      <div style={{ marginBottom: "1.5rem" }}>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontWeight: 600,
             color: "var(--text2)",
-            marginBottom: 8,
+            marginBottom: "0.5rem",
           }}
         >
           {t("settings.library.sortOrder")}
         </div>
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             color: "var(--text3)",
-            marginBottom: 12,
+            marginBottom: "0.75rem",
             lineHeight: 1.6,
           }}
         >
@@ -1877,22 +2258,36 @@ function LibraryPrivacySection() {
       </div>
 
       {/* Watch History Toggle */}
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ marginBottom: "1.5rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <Toggle value={historyEnabled} onChange={setHistoryEnabled} />
           <div>
             <div
-              style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
             >
               {t("settings.library.recordHistory")}
             </div>
-            <div style={{ fontSize: 12, color: "var(--text3)", marginTop: 2 }}>
+            <div
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginTop: "0.125rem",
+              }}
+            >
               {t("settings.library.recordHistoryDesc")}
             </div>
             <div
               className="settings-note"
               data-history-recommended-note
-              style={{ fontSize: 12, color: "var(--text2)", marginTop: 4 }}
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text2)",
+                marginTop: "0.25rem",
+              }}
             >
               ⓘ {t("settings.library.historyFeedsRecommended")}
             </div>
@@ -1901,13 +2296,14 @@ function LibraryPrivacySection() {
         {!historyEnabled && (
           <div
             style={{
-              marginTop: 12,
-              fontSize: 13,
-              color: "var(--red)",
-              background: "rgba(229,9,20,0.08)",
-              border: "1px solid rgba(229,9,20,0.2)",
-              borderRadius: 8,
-              padding: "10px 14px",
+              marginTop: "0.75rem",
+              fontSize: "0.8125rem",
+              color: "var(--accent)",
+              background: "color-mix(in srgb, var(--accent) 8%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--accent) 20%, transparent)",
+              borderRadius: "0.5rem",
+              padding: "0.625rem 0.875rem",
             }}
           >
             {t("settings.library.historyDisabled")}
@@ -1915,7 +2311,9 @@ function LibraryPrivacySection() {
         )}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+      <div
+        style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+      ></div>
     </div>
   );
 }
@@ -1933,15 +2331,15 @@ function StartPageSection() {
   useAutosave(handleSave, [startPage]);
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.startPage.title")}
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -1951,7 +2349,7 @@ function StartPageSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
+          gap: "0.75rem",
           flexWrap: "wrap",
         }}
       >
@@ -1987,13 +2385,13 @@ function ClockSection() {
   };
 
   return (
-    <div style={{ marginBottom: 40 }} data-settings="clock">
+    <div style={{ marginBottom: "2.5rem" }} data-settings="clock">
       <div className="settings-section-title">{t("settings.clock.title")}</div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -2003,8 +2401,8 @@ function ClockSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
-          marginBottom: 16,
+          gap: "0.75rem",
+          marginBottom: "1rem",
         }}
       >
         <Toggle
@@ -2012,20 +2410,26 @@ function ClockSection() {
           onChange={(v) => update(CLOCK_KEYS.SHOW, "show", v)}
           title={t("settings.clock.show")}
         />
-        <span style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+        <span
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
           {t("settings.clock.show")}
         </span>
       </div>
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "max-content minmax(220px, 360px)",
+          gridTemplateColumns: "max-content minmax(13.75rem, 22.5rem)",
           alignItems: "center",
-          gap: "12px 16px",
+          gap: "0.75rem 1rem",
           opacity: s.show ? 1 : 0.5,
         }}
       >
-        <span style={{ fontSize: 13, color: "var(--text2)" }}>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text2)" }}>
           {t("settings.clock.timeZone")}
         </span>
         <SettingsSelect
@@ -2039,7 +2443,7 @@ function ClockSection() {
             ...zones.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
           ]}
         />
-        <span style={{ fontSize: 13, color: "var(--text2)" }}>
+        <span style={{ fontSize: "0.8125rem", color: "var(--text2)" }}>
           {t("settings.clock.format")}
         </span>
         <SettingsSelect
@@ -2069,15 +2473,15 @@ function UiLanguageSection() {
   };
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.uiLanguage.title")}
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -2134,15 +2538,15 @@ function TmdbLanguageSection() {
   useAutosave(handleSave, [lang]);
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.tmdbLanguage.title")}
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -2152,7 +2556,7 @@ function TmdbLanguageSection() {
         style={{
           display: "flex",
           alignItems: "center",
-          gap: 12,
+          gap: "0.75rem",
           flexWrap: "wrap",
         }}
       >
@@ -2230,7 +2634,7 @@ function SubtitleSettingsSection({ scope }) {
   );
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {isProfile
           ? t("settings.subtitles.title")
@@ -2241,9 +2645,9 @@ function SubtitleSettingsSection({ scope }) {
       {!isProfile && (
         <div
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             color: "var(--text3)",
-            marginBottom: 20,
+            marginBottom: "1.25rem",
             lineHeight: 1.7,
           }}
         >
@@ -2254,13 +2658,13 @@ function SubtitleSettingsSection({ scope }) {
               link: (
                 <span
                   style={{
-                    color: "var(--red)",
+                    color: "var(--accent)",
                     cursor: "pointer",
                     textDecoration: "underline",
                   }}
-                  onClick={() =>
-                    window.electron?.openExternal("https://subdl.com/settings")
-                  }
+                  {...pressable(() =>
+                    window.electron?.openExternal("https://subdl.com/settings"),
+                  )}
                 />
               ),
             }}
@@ -2269,11 +2673,11 @@ function SubtitleSettingsSection({ scope }) {
             <span
               style={{
                 display: "inline-block",
-                marginLeft: 8,
-                fontSize: 11,
+                marginLeft: "0.5rem",
+                fontSize: "0.6875rem",
                 fontWeight: 700,
-                padding: "1px 7px",
-                borderRadius: 3,
+                padding: "1px 0.4375rem",
+                borderRadius: "0.1875rem",
                 background: "rgba(99,149,255,0.15)",
                 color: "#6395ff",
                 border: "1px solid rgba(99,149,255,0.3)",
@@ -2291,14 +2695,14 @@ function SubtitleSettingsSection({ scope }) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            marginBottom: 20,
+            gap: "0.75rem",
+            marginBottom: "1.25rem",
           }}
         >
           <Toggle value={enabled} onChange={setEnabled} />
           <span
             style={{
-              fontSize: 14,
+              fontSize: "0.875rem",
               color: enabled ? "var(--text)" : "var(--text3)",
             }}
           >
@@ -2310,8 +2714,14 @@ function SubtitleSettingsSection({ scope }) {
       )}
 
       {isProfile && enabled && (
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 12, color: "var(--text3)", marginBottom: 6 }}>
+        <div style={{ marginBottom: "1rem" }}>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginBottom: "0.375rem",
+            }}
+          >
             {t("settings.subtitles.defaultLanguage")}
           </div>
           <SettingsSelect
@@ -2328,18 +2738,22 @@ function SubtitleSettingsSection({ scope }) {
       {!isProfile && (
         <>
           {/* Wyzie API key */}
-          <div style={{ marginBottom: 20 }}>
+          <div style={{ marginBottom: "1.25rem" }}>
             <div
-              style={{ fontSize: 12, color: "var(--text3)", marginBottom: 6 }}
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginBottom: "0.375rem",
+              }}
             >
               {t("settings.subtitles.wyzieKey")}{" "}
               <span
                 style={{
-                  marginLeft: 8,
-                  fontSize: 10,
+                  marginLeft: "0.5rem",
+                  fontSize: "0.625rem",
                   fontWeight: 700,
-                  padding: "1px 5px",
-                  borderRadius: 3,
+                  padding: "1px 0.3125rem",
+                  borderRadius: "0.1875rem",
                   background: hasWyzieKey
                     ? "rgba(99,202,183,0.12)"
                     : "rgba(255,180,80,0.12)",
@@ -2354,9 +2768,9 @@ function SubtitleSettingsSection({ scope }) {
             </div>
             <div
               style={{
-                fontSize: 12,
+                fontSize: "0.75rem",
                 color: "var(--text3)",
-                marginBottom: 8,
+                marginBottom: "0.5rem",
                 lineHeight: 1.5,
               }}
             >
@@ -2366,8 +2780,8 @@ function SubtitleSettingsSection({ scope }) {
                 style={{
                   display: "inline",
                   padding: 0,
-                  fontSize: 12,
-                  color: "var(--red)",
+                  fontSize: "0.75rem",
+                  color: "var(--accent)",
                   background: "none",
                   border: "none",
                   cursor: "pointer",
@@ -2384,14 +2798,14 @@ function SubtitleSettingsSection({ scope }) {
             <div
               style={{
                 display: "flex",
-                gap: 8,
+                gap: "0.5rem",
                 alignItems: "center",
                 flexWrap: "wrap",
               }}
             >
               <input
                 className="apikey-input"
-                style={{ flex: 1, maxWidth: 340, marginBottom: 0 }}
+                style={{ flex: 1, maxWidth: "21.25rem", marginBottom: 0 }}
                 type={showWyzieKey ? "text" : "password"}
                 placeholder="wyzie-..."
                 value={wyzieApiKey}
@@ -2399,7 +2813,7 @@ function SubtitleSettingsSection({ scope }) {
               />
               <button
                 className="btn btn-ghost"
-                style={{ padding: "6px 12px", fontSize: 12 }}
+                style={{ padding: "0.375rem 0.75rem", fontSize: "0.75rem" }}
                 onClick={() => setShowWyzieKey((v) => !v)}
               >
                 {showWyzieKey
@@ -2409,7 +2823,7 @@ function SubtitleSettingsSection({ scope }) {
               {hasWyzieKey && (
                 <button
                   className="btn btn-ghost"
-                  style={{ padding: "6px 12px", fontSize: 12 }}
+                  style={{ padding: "0.375rem 0.75rem", fontSize: "0.75rem" }}
                   onClick={handleWyzieCopy}
                   title={t("settings.subtitles.copyKey")}
                 >
@@ -2421,7 +2835,7 @@ function SubtitleSettingsSection({ scope }) {
               {hasWyzieKey && (
                 <button
                   className="btn btn-ghost"
-                  style={{ padding: "6px 12px", fontSize: 12 }}
+                  style={{ padding: "0.375rem 0.75rem", fontSize: "0.75rem" }}
                   onClick={() =>
                     window.electron?.openExternal(
                       `https://store.wyzie.io/dashboard?key=${wyzieApiKey.trim()}`,
@@ -2436,30 +2850,34 @@ function SubtitleSettingsSection({ scope }) {
           </div>
 
           {/* SubDL API key */}
-          <div style={{ marginBottom: 8 }}>
+          <div style={{ marginBottom: "0.5rem" }}>
             <div
-              style={{ fontSize: 12, color: "var(--text3)", marginBottom: 6 }}
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginBottom: "0.375rem",
+              }}
             >
               {t("settings.subtitles.subdlKey")}{" "}
               <span
                 style={{
                   color: "var(--text3)",
                   cursor: "pointer",
-                  fontSize: 11,
+                  fontSize: "0.6875rem",
                 }}
-                onClick={() =>
-                  window.electron?.openExternal("https://subdl.com/settings")
-                }
+                {...pressable(() =>
+                  window.electron?.openExternal("https://subdl.com/settings"),
+                )}
               >
                 {t("settings.subtitles.subdlRegister")}
               </span>
               <span
                 style={{
-                  marginLeft: 8,
-                  fontSize: 10,
+                  marginLeft: "0.5rem",
+                  fontSize: "0.625rem",
                   fontWeight: 700,
-                  padding: "1px 5px",
-                  borderRadius: 3,
+                  padding: "1px 0.3125rem",
+                  borderRadius: "0.1875rem",
                   background: "rgba(99,202,183,0.12)",
                   color: "#63cab7",
                   border: "1px solid rgba(99,202,183,0.25)",
@@ -2470,9 +2888,9 @@ function SubtitleSettingsSection({ scope }) {
             </div>
             <div
               style={{
-                fontSize: 12,
+                fontSize: "0.75rem",
                 color: "var(--text3)",
-                marginBottom: 8,
+                marginBottom: "0.5rem",
                 lineHeight: 1.5,
               }}
             >
@@ -2483,10 +2901,12 @@ function SubtitleSettingsSection({ scope }) {
                 }}
               />
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div
+              style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}
+            >
               <input
                 className="apikey-input"
-                style={{ flex: 1, maxWidth: 400, marginBottom: 0 }}
+                style={{ flex: 1, maxWidth: "25rem", marginBottom: 0 }}
                 type={showSubdlKey ? "text" : "password"}
                 placeholder={t("settings.subtitles.subdlPlaceholder")}
                 value={subdlApiKey}
@@ -2494,7 +2914,7 @@ function SubtitleSettingsSection({ scope }) {
               />
               <button
                 className="btn btn-ghost"
-                style={{ padding: "6px 12px", fontSize: 12 }}
+                style={{ padding: "0.375rem 0.75rem", fontSize: "0.75rem" }}
                 onClick={() => setShowSubdlKey((v) => !v)}
               >
                 {showSubdlKey
@@ -2505,8 +2925,8 @@ function SubtitleSettingsSection({ scope }) {
                 <button
                   className="btn btn-ghost"
                   style={{
-                    padding: "6px 12px",
-                    fontSize: 12,
+                    padding: "0.375rem 0.75rem",
+                    fontSize: "0.75rem",
                     color: "var(--text3)",
                   }}
                   onClick={() => setSubdlApiKey("")}
@@ -2521,7 +2941,12 @@ function SubtitleSettingsSection({ scope }) {
       )}
 
       <div
-        style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          marginTop: "0.5rem",
+        }}
       ></div>
     </div>
   );
@@ -2552,21 +2977,27 @@ function NotificationsSection({ scope }) {
       style={{
         display: "flex",
         alignItems: "flex-start",
-        gap: 14,
-        padding: "16px 0",
+        gap: "0.875rem",
+        padding: "1rem 0",
         borderBottom: "1px solid var(--border)",
       }}
     >
       <Toggle value={value} onChange={onChange} />
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+        <div
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
           {label}
         </div>
         <div
           style={{
-            fontSize: 12,
+            fontSize: "0.75rem",
             color: "var(--text3)",
-            marginTop: 3,
+            marginTop: "0.1875rem",
             lineHeight: 1.5,
           }}
         >
@@ -2577,7 +3008,7 @@ function NotificationsSection({ scope }) {
   );
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {isProfile
           ? t("settings.notifications.title")
@@ -2585,9 +3016,9 @@ function NotificationsSection({ scope }) {
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -2598,9 +3029,9 @@ function NotificationsSection({ scope }) {
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 10,
-          padding: "0 16px",
-          marginBottom: 20,
+          borderRadius: "0.625rem",
+          padding: "0 1rem",
+          marginBottom: "1.25rem",
         }}
       >
         {!isProfile && (
@@ -2621,7 +3052,9 @@ function NotificationsSection({ scope }) {
         )}
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+      <div
+        style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+      ></div>
     </div>
   );
 }
@@ -2659,8 +3092,8 @@ function DiscordRpcSection() {
       style={{
         display: "flex",
         alignItems: "flex-start",
-        gap: 14,
-        padding: "16px 0",
+        gap: "0.875rem",
+        padding: "1rem 0",
         borderBottom: "1px solid var(--border)",
         opacity: disabled ? 0.45 : 1,
         pointerEvents: disabled ? "none" : "auto",
@@ -2668,14 +3101,20 @@ function DiscordRpcSection() {
     >
       <Toggle value={value} onChange={onChange} />
       <div style={{ flex: 1 }}>
-        <div style={{ fontSize: 14, fontWeight: 500, color: "var(--text)" }}>
+        <div
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
           {label}
         </div>
         <div
           style={{
-            fontSize: 12,
+            fontSize: "0.75rem",
             color: "var(--text3)",
-            marginTop: 3,
+            marginTop: "0.1875rem",
             lineHeight: 1.5,
           }}
         >
@@ -2686,15 +3125,15 @@ function DiscordRpcSection() {
   );
 
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <div className="settings-section-title">
         {t("settings.discord.title")}
       </div>
       <div
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text3)",
-          marginBottom: 16,
+          marginBottom: "1rem",
           lineHeight: 1.6,
         }}
       >
@@ -2705,9 +3144,9 @@ function DiscordRpcSection() {
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 10,
-          padding: "0 16px",
-          marginBottom: 20,
+          borderRadius: "0.625rem",
+          padding: "0 1rem",
+          marginBottom: "1.25rem",
         }}
       >
         <ToggleRow
@@ -2739,7 +3178,9 @@ function DiscordRpcSection() {
         />
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}></div>
+      <div
+        style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}
+      ></div>
     </div>
   );
 }
@@ -2854,7 +3295,7 @@ function ProfileSection() {
   const [version, setVersion] = useState(0);
   if (!profile) return null;
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div style={{ marginBottom: "2.5rem" }}>
       <ProfileEditor
         key={`${profile.id}:${version}`}
         embedded
@@ -2873,7 +3314,9 @@ function ProfileSection() {
 // ── Section divider ───────────────────────────────────────────────────────────
 function Divider() {
   return (
-    <div style={{ height: 1, background: "var(--border)", marginBottom: 40 }} />
+    <div
+      style={{ height: 1, background: "var(--border)", marginBottom: "2.5rem" }}
+    />
   );
 }
 
@@ -3205,27 +3648,13 @@ export default function SettingsPage({
   }, []);
 
   // LB / RB and Ctrl+Tab / Ctrl+Shift+Tab step through categories.
-  useEffect(() => {
-    const step = (dir) =>
-      setView((v) => {
-        const cats = catsFor(v.scope);
-        const i = cats.indexOf(v.cat);
-        return { ...v, cat: cats[(i + dir + cats.length) % cats.length] };
-      });
-    const onTab = (e) => step(e.detail?.dir === -1 ? -1 : 1);
-    const onKey = (e) => {
-      if (e.ctrlKey && e.key === "Tab") {
-        e.preventDefault();
-        step(e.shiftKey ? -1 : 1);
-      }
-    };
-    window.addEventListener(TAB_STEP_EVENT, onTab);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener(TAB_STEP_EVENT, onTab);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, []);
+  useTabStep((dir) =>
+    setView((v) => {
+      const cats = catsFor(v.scope);
+      const i = cats.indexOf(v.cat);
+      return { ...v, cat: cats[(i + dir + cats.length) % cats.length] };
+    }),
+  );
 
   // Age Rating
   const [ratingCountry, setRatingCountry] = useState(
@@ -3453,15 +3882,15 @@ export default function SettingsPage({
                 <ProfileSection />
               </Pane>
               <Pane scope="profile" cat="kids" view={view}>
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.content.ageTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 20,
+                      marginBottom: "1.25rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -3478,16 +3907,16 @@ export default function SettingsPage({
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      gap: 16,
+                      gap: "1rem",
                     }}
                   >
                     <div>
                       <div
                         style={{
-                          fontSize: 13,
+                          fontSize: "0.8125rem",
                           fontWeight: 600,
                           color: "var(--text2)",
-                          marginBottom: 8,
+                          marginBottom: "0.5rem",
                         }}
                       >
                         {t("settings.content.ratingCountry")}
@@ -3505,10 +3934,10 @@ export default function SettingsPage({
                     <div>
                       <div
                         style={{
-                          fontSize: 13,
+                          fontSize: "0.8125rem",
                           fontWeight: 600,
                           color: "var(--text2)",
-                          marginBottom: 8,
+                          marginBottom: "0.5rem",
                         }}
                       >
                         {t("settings.content.maxAge")}
@@ -3524,22 +3953,26 @@ export default function SettingsPage({
                     </div>
 
                     <div
-                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.75rem",
+                      }}
                     ></div>
                   </div>
                 </div>
               </Pane>
               <Pane scope="profile" cat="playback" view={view}>
                 {/* Auto-Watched Threshold */}
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.thresholdTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 16,
+                      marginBottom: "1rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -3555,24 +3988,30 @@ export default function SettingsPage({
                   <div
                     style={{
                       display: "flex",
-                      gap: 12,
+                      gap: "0.75rem",
                       alignItems: "center",
                       flexWrap: "wrap",
                     }}
                   >
                     <div
-                      style={{ display: "flex", alignItems: "center", gap: 8 }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.5rem",
+                      }}
                     >
                       <input
                         type="number"
                         min={1}
                         max={300}
                         className="apikey-input"
-                        style={{ width: 90, marginBottom: 0 }}
+                        style={{ width: "5.625rem", marginBottom: 0 }}
                         value={watchedThreshold}
                         onChange={(e) => setWatchedThreshold(e.target.value)}
                       />
-                      <span style={{ fontSize: 14, color: "var(--text2)" }}>
+                      <span
+                        style={{ fontSize: "0.875rem", color: "var(--text2)" }}
+                      >
                         {t("settings.playback.seconds")}
                       </span>
                     </div>
@@ -3582,15 +4021,15 @@ export default function SettingsPage({
                 <Divider />
 
                 {/* Autoplay Next Episode */}
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.autoplayTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 16,
+                      marginBottom: "1rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -3601,12 +4040,16 @@ export default function SettingsPage({
                     style={{
                       display: "flex",
                       flexDirection: "column",
-                      gap: 16,
+                      gap: "1rem",
                     }}
                   >
                     {/* Enable/Disable Toggle */}
                     <div
-                      style={{ display: "flex", alignItems: "center", gap: 12 }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.75rem",
+                      }}
                     >
                       <Toggle
                         value={autoplayNextEnabled}
@@ -3619,7 +4062,7 @@ export default function SettingsPage({
                       <div>
                         <div
                           style={{
-                            fontSize: 14,
+                            fontSize: "0.875rem",
                             fontWeight: 500,
                             color: "var(--text)",
                           }}
@@ -3628,9 +4071,9 @@ export default function SettingsPage({
                         </div>
                         <div
                           style={{
-                            fontSize: 12,
+                            fontSize: "0.75rem",
                             color: "var(--text3)",
-                            marginTop: 2,
+                            marginTop: "0.125rem",
                           }}
                         >
                           {t("settings.playback.enableAutoplayDesc")}
@@ -3645,13 +4088,13 @@ export default function SettingsPage({
                           style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: 8,
-                            marginTop: 8,
+                            gap: "0.5rem",
+                            marginTop: "0.5rem",
                           }}
                         >
                           <div
                             style={{
-                              fontSize: 13,
+                              fontSize: "0.8125rem",
                               fontWeight: 600,
                               color: "var(--text2)",
                             }}
@@ -3660,9 +4103,9 @@ export default function SettingsPage({
                           </div>
                           <div
                             style={{
-                              fontSize: 12,
+                              fontSize: "0.75rem",
                               color: "var(--text3)",
-                              marginBottom: 4,
+                              marginBottom: "0.25rem",
                             }}
                           >
                             {t("settings.playback.countdownDesc")}
@@ -3671,7 +4114,7 @@ export default function SettingsPage({
                             style={{
                               display: "flex",
                               alignItems: "center",
-                              gap: 12,
+                              gap: "0.75rem",
                             }}
                           >
                             <input
@@ -3679,7 +4122,7 @@ export default function SettingsPage({
                               min={0}
                               max={60}
                               className="apikey-input"
-                              style={{ width: 90, marginBottom: 0 }}
+                              style={{ width: "5.625rem", marginBottom: 0 }}
                               value={autoplayNextDuration}
                               onChange={(e) =>
                                 setAutoplayNextDuration(e.target.value)
@@ -3701,7 +4144,10 @@ export default function SettingsPage({
                               }}
                             />
                             <span
-                              style={{ fontSize: 14, color: "var(--text2)" }}
+                              style={{
+                                fontSize: "0.875rem",
+                                color: "var(--text2)",
+                              }}
                             >
                               {t("settings.playback.seconds")}
                             </span>
@@ -3709,22 +4155,22 @@ export default function SettingsPage({
                         </div>
 
                         {/* Overlay Layout selection */}
-                        <div style={{ marginTop: 16 }}>
+                        <div style={{ marginTop: "1rem" }}>
                           <div
                             style={{
-                              fontSize: 13,
+                              fontSize: "0.8125rem",
                               fontWeight: 600,
                               color: "var(--text2)",
-                              marginBottom: 8,
+                              marginBottom: "0.5rem",
                             }}
                           >
                             {t("settings.playback.overlayPosition")}
                           </div>
                           <div
                             style={{
-                              fontSize: 12,
+                              fontSize: "0.75rem",
                               color: "var(--text3)",
-                              marginBottom: 12,
+                              marginBottom: "0.75rem",
                             }}
                           >
                             {t("settings.playback.overlayDesc")}
@@ -3759,15 +4205,15 @@ export default function SettingsPage({
                 <Divider />
 
                 {/* Intro Skip */}
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.introTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 16,
+                      marginBottom: "1rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -3786,8 +4232,8 @@ export default function SettingsPage({
                     style={{
                       background: "var(--surface)",
                       border: "1px solid var(--border)",
-                      borderRadius: 10,
-                      padding: "0 16px",
+                      borderRadius: "0.625rem",
+                      padding: "0 1rem",
                     }}
                   >
                     {[
@@ -3809,15 +4255,15 @@ export default function SettingsPage({
                     ].map(({ value, label, desc }, i, arr) => (
                       <div
                         key={value}
-                        onClick={() => {
+                        {...pressable(() => {
                           setIntroSkipMode(value);
                           storage.set(STORAGE_KEYS.INTRO_SKIP_MODE, value);
-                        }}
+                        })}
                         style={{
                           display: "flex",
                           alignItems: "flex-start",
-                          gap: 14,
-                          padding: "16px 0",
+                          gap: "0.875rem",
+                          padding: "1rem 0",
                           borderBottom:
                             i < arr.length - 1
                               ? "1px solid var(--border)"
@@ -3828,19 +4274,19 @@ export default function SettingsPage({
                         {/* Radio dot */}
                         <div
                           style={{
-                            width: 18,
-                            height: 18,
+                            width: "1.125rem",
+                            height: "1.125rem",
                             borderRadius: "50%",
-                            border: `2px solid ${introSkipMode === value ? "var(--red)" : "var(--border)"}`,
+                            border: `2px solid ${introSkipMode === value ? "var(--accent)" : "var(--border)"}`,
                             background:
                               introSkipMode === value
-                                ? "var(--red)"
+                                ? "var(--accent)"
                                 : "transparent",
                             flexShrink: 0,
                             marginTop: 1,
                             boxShadow:
                               introSkipMode === value
-                                ? "0 0 0 3px rgba(229,9,20,0.18)"
+                                ? "0 0 0 0.1875rem color-mix(in srgb, var(--accent) 18%, transparent)"
                                 : "none",
                             transition: "all 0.15s",
                             display: "flex",
@@ -3851,8 +4297,8 @@ export default function SettingsPage({
                           {introSkipMode === value && (
                             <div
                               style={{
-                                width: 6,
-                                height: 6,
+                                width: "0.375rem",
+                                height: "0.375rem",
                                 borderRadius: "50%",
                                 background: "#fff",
                               }}
@@ -3862,7 +4308,7 @@ export default function SettingsPage({
                         <div style={{ flex: 1 }}>
                           <div
                             style={{
-                              fontSize: 14,
+                              fontSize: "0.875rem",
                               fontWeight: 500,
                               color: "var(--text)",
                             }}
@@ -3871,9 +4317,9 @@ export default function SettingsPage({
                           </div>
                           <div
                             style={{
-                              fontSize: 12,
+                              fontSize: "0.75rem",
                               color: "var(--text3)",
-                              marginTop: 3,
+                              marginTop: "0.1875rem",
                               lineHeight: 1.5,
                             }}
                           >
@@ -3896,7 +4342,7 @@ export default function SettingsPage({
                 <LibraryPrivacySection />
                 <div className="settings-card">
                   {/* Watch Progress */}
-                  <div style={{ padding: "22px 24px" }}>
+                  <div style={{ padding: "1.375rem 1.5rem" }}>
                     <CleanRow
                       title={t("settings.storage.progressTitle")}
                       description={t("settings.storage.progressDesc")}
@@ -3928,15 +4374,15 @@ export default function SettingsPage({
               active={view.scope === "all"}
             >
               <Pane scope="all" cat="playback" view={view}>
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.invidiousTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 16,
+                      marginBottom: "1rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -3949,21 +4395,21 @@ export default function SettingsPage({
                             style={{ color: "var(--text)", fontWeight: 600 }}
                           />
                         ),
-                        code: <code style={{ fontSize: 12 }} />,
+                        code: <code style={{ fontSize: "0.75rem" }} />,
                       }}
                     />
                   </div>
                   <div
                     style={{
                       display: "flex",
-                      gap: 12,
+                      gap: "0.75rem",
                       alignItems: "center",
                       flexWrap: "wrap",
                     }}
                   >
                     <input
                       className="apikey-input"
-                      style={{ flex: 1, minWidth: 260, marginBottom: 0 }}
+                      style={{ flex: 1, minWidth: "16.25rem", marginBottom: 0 }}
                       placeholder={DEFAULT_INVIDIOUS_BASE}
                       value={invidiousBase}
                       onChange={(e) => {
@@ -3988,27 +4434,27 @@ export default function SettingsPage({
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: 8,
-                        marginTop: 12,
+                        gap: "0.5rem",
+                        marginTop: "0.75rem",
                       }}
                     >
                       <div
                         style={{
-                          width: 10,
-                          height: 10,
+                          width: "0.625rem",
+                          height: "0.625rem",
                           borderRadius: "50%",
                           flexShrink: 0,
                           background: invidiousStatus.ok
                             ? "#48c774"
                             : "#ff3860",
                           boxShadow: invidiousStatus.ok
-                            ? "0 0 6px rgba(72,199,116,0.6)"
-                            : "0 0 6px rgba(255,56,96,0.6)",
+                            ? "0 0 0.375rem rgba(72,199,116,0.6)"
+                            : "0 0 0.375rem rgba(255,56,96,0.6)",
                         }}
                       />
                       <span
                         style={{
-                          fontSize: 13,
+                          fontSize: "0.8125rem",
                           fontWeight: 500,
                           color: invidiousStatus.ok ? "#48c774" : "#ff3860",
                         }}
@@ -4036,7 +4482,7 @@ export default function SettingsPage({
               </Pane>
               <Pane scope="all" cat="downloads" view={view}>
                 {isElectron && (
-                  <div style={{ marginBottom: 40 }}>
+                  <div style={{ marginBottom: "2.5rem" }}>
                     <div className="settings-section-title">
                       {t("settings.downloads.setupTitle")}
                     </div>
@@ -4045,7 +4491,7 @@ export default function SettingsPage({
                 )}
                 <Divider />
                 <div className="settings-card settings-card--rows">
-                  <div style={{ padding: "22px 24px" }}>
+                  <div style={{ padding: "1.375rem 1.5rem" }}>
                     <CleanRow
                       title={t("settings.storage.installTitle")}
                       description={t("settings.storage.installDesc")}
@@ -4057,7 +4503,7 @@ export default function SettingsPage({
                     />
                   </div>
                   <div style={{ height: 1, background: "var(--border)" }} />
-                  <div style={{ padding: "22px 24px" }}>
+                  <div style={{ padding: "1.375rem 1.5rem" }}>
                     <CleanRow
                       title={t("settings.storage.clearCacheTitle")}
                       description={t("settings.storage.clearCacheDesc")}
@@ -4067,7 +4513,7 @@ export default function SettingsPage({
                     />
                   </div>
                   <div style={{ height: 1, background: "var(--border)" }} />
-                  <div style={{ padding: "22px 24px" }}>
+                  <div style={{ padding: "1.375rem 1.5rem" }}>
                     <CleanRow
                       title={t("settings.storage.deleteTitle")}
                       description={t("settings.storage.deleteDesc")}
@@ -4085,15 +4531,15 @@ export default function SettingsPage({
                 </div>
               </Pane>
               <Pane scope="all" cat="sources" view={view}>
-                <div style={{ marginBottom: 40 }}>
+                <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.general.tmdbTitle")}
                   </div>
                   <div
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       color: "var(--text3)",
-                      marginBottom: 16,
+                      marginBottom: "1rem",
                       lineHeight: 1.6,
                     }}
                   >
@@ -4102,18 +4548,18 @@ export default function SettingsPage({
                   <div
                     style={{
                       display: "flex",
-                      gap: 12,
+                      gap: "0.75rem",
                       alignItems: "center",
                       flexWrap: "wrap",
                     }}
                   >
                     <code
                       style={{
-                        fontSize: 13,
+                        fontSize: "0.8125rem",
                         color: "var(--text2)",
                         background: "var(--surface2)",
-                        padding: "6px 14px",
-                        borderRadius: 6,
+                        padding: "0.375rem 0.875rem",
+                        borderRadius: "0.375rem",
                         border: "1px solid var(--border)",
                       }}
                     >
@@ -4133,13 +4579,15 @@ export default function SettingsPage({
                 <BackupRestoreSection />
               </Pane>
               <Pane scope="all" cat="about" view={view}>
+                <AboutBrand />
                 <VersionSection />
                 <Divider />
                 <div className="settings-card settings-card--rows">
                   <div
                     style={{
-                      padding: "22px 24px",
-                      background: "rgba(229,9,20,0.03)",
+                      padding: "1.375rem 1.5rem",
+                      background:
+                        "color-mix(in srgb, var(--accent) 3%, transparent)",
                     }}
                   >
                     <div
@@ -4147,32 +4595,34 @@ export default function SettingsPage({
                         display: "flex",
                         alignItems: "flex-start",
                         justifyContent: "space-between",
-                        gap: 24,
+                        gap: "1.5rem",
                       }}
                     >
                       <div style={{ flex: 1 }}>
                         <div
                           style={{
-                            fontSize: 15,
+                            fontSize: "0.9375rem",
                             fontWeight: 600,
                             color: "var(--text)",
-                            marginBottom: 4,
+                            marginBottom: "0.25rem",
                             display: "flex",
                             alignItems: "center",
-                            gap: 8,
+                            gap: "0.5rem",
                           }}
                         >
                           {t("settings.storage.resetApp")}
                           <span
                             style={{
-                              fontSize: 10,
+                              fontSize: "0.625rem",
                               fontWeight: 700,
                               letterSpacing: 1,
-                              color: "var(--red)",
-                              background: "rgba(229,9,20,0.12)",
-                              border: "1px solid rgba(229,9,20,0.25)",
-                              padding: "2px 7px",
-                              borderRadius: 4,
+                              color: "var(--accent)",
+                              background:
+                                "color-mix(in srgb, var(--accent) 12%, transparent)",
+                              border:
+                                "1px solid color-mix(in srgb, var(--accent) 25%, transparent)",
+                              padding: "0.125rem 0.4375rem",
+                              borderRadius: "0.25rem",
                               textTransform: "uppercase",
                             }}
                           >
@@ -4181,7 +4631,7 @@ export default function SettingsPage({
                         </div>
                         <div
                           style={{
-                            fontSize: 13,
+                            fontSize: "0.8125rem",
                             color: "var(--text3)",
                             lineHeight: 1.6,
                           }}
@@ -4189,20 +4639,20 @@ export default function SettingsPage({
                           {t("settings.storage.resetDesc")}
                         </div>
                       </div>
-                      <div style={{ flexShrink: 0, paddingTop: 2 }}>
+                      <div style={{ flexShrink: 0, paddingTop: "0.125rem" }}>
                         <button
                           className="btn"
                           onClick={() => setShowResetConfirm(true)}
                           onMouseEnter={() => setResetHovered(true)}
                           onMouseLeave={() => setResetHovered(false)}
                           style={{
-                            color: resetHovered ? "#fff" : "var(--red)",
+                            color: resetHovered ? "#fff" : "var(--accent)",
                             background: resetHovered
-                              ? "rgba(229,9,20,0.85)"
-                              : "rgba(229,9,20,0.08)",
+                              ? "color-mix(in srgb, var(--accent) 85%, transparent)"
+                              : "color-mix(in srgb, var(--accent) 8%, transparent)",
                             border: resetHovered
                               ? "1px solid transparent"
-                              : "1px solid rgba(229,9,20,0.3)",
+                              : "1px solid color-mix(in srgb, var(--accent) 30%, transparent)",
                             transition: "all 0.2s",
                           }}
                         >

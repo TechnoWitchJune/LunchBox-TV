@@ -4,6 +4,7 @@ import QuickActionsMenu from "../quickActions/QuickActionsMenu";
 import ConfirmModal from "../ConfirmModal";
 import Avatar from "../profiles/Avatar";
 import PinPad from "../profiles/PinPad";
+import { useDialog } from "../../utils/useDialog";
 import { useSession, sessionStore } from "../../store/session";
 
 /**
@@ -17,6 +18,11 @@ export default function ProfileMenu({ anchorEl, onClose, onSettings, onHelp }) {
   const active = useSession((s) => s.profile);
   const [step, setStep] = useState({ kind: "menu" }); // menu | pin | quit
   const [error, setError] = useState(null);
+  // The PIN step is its own dialog (the menu and the quit confirm are).
+  const pinRef = useDialog(onClose, {
+    enabled: step.kind === "pin",
+    returnFocus: anchorEl,
+  });
 
   const r = anchorEl?.getBoundingClientRect?.();
   const anchor = r
@@ -34,7 +40,7 @@ export default function ProfileMenu({ anchorEl, onClose, onSettings, onHelp }) {
   if (step.kind === "pin") {
     const p = step.profile;
     return (
-      <div className="profile-menu-pin qa-overlay">
+      <div ref={pinRef} className="profile-menu-pin qa-overlay">
         <div className="profile-menu-pin-panel">
           <Avatar profile={p} size={80} />
           <PinPad

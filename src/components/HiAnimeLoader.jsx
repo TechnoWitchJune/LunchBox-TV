@@ -35,7 +35,7 @@ export default function HiAnimeLoader({ what = "episode", playerStarting }) {
   return (
     <>
       <div className="spinner" />
-      <span style={{ fontSize: 14, color: "var(--text2)" }}>
+      <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
         {what === "movie"
           ? t("hianimeLoader.lookingUpMovie")
           : t("hianimeLoader.lookingUpEpisode")}
@@ -44,8 +44,8 @@ export default function HiAnimeLoader({ what = "episode", playerStarting }) {
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: 6,
-          minWidth: 190,
+          gap: "0.375rem",
+          minWidth: "11.875rem",
         }}
         role="status"
         aria-live="polite"
@@ -56,8 +56,8 @@ export default function HiAnimeLoader({ what = "episode", playerStarting }) {
             style={{
               display: "flex",
               alignItems: "center",
-              gap: 8,
-              fontSize: 12,
+              gap: "0.5rem",
+              fontSize: "0.75rem",
               color:
                 i < current
                   ? "var(--text2)"
@@ -68,7 +68,7 @@ export default function HiAnimeLoader({ what = "episode", playerStarting }) {
               fontWeight: i === current ? 600 : 400,
             }}
           >
-            <span style={{ width: 14, textAlign: "center" }}>
+            <span style={{ width: "0.875rem", textAlign: "center" }}>
               {i < current ? "✓" : i === current ? "●" : "○"}
             </span>
             {t(step.labelKey)}

@@ -6,7 +6,7 @@
 // stay cheap.
 
 import { quickActionsStore } from "../../store/quickActions";
-import { getGamepadFocus } from "../../utils/gamepadSpatialNav";
+import { getGamepadFocus } from "../../utils/focusEngine";
 
 const FIELDS = [
   "id",

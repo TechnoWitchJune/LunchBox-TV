@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 import { useTranslation, Trans } from "react-i18next";
 import { CloseIcon, ShieldBlockIcon } from "./Icons";
 
@@ -13,7 +13,7 @@ export default function BlockedStatsModal({
   alltimeTotal,
   onClose,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t, i18n } = useTranslation();
 
   // Close on Escape
@@ -26,7 +26,7 @@ export default function BlockedStatsModal({
   }, [onClose]);
 
   return (
-    <div className="blocked-modal-overlay" onClick={onClose}>
+    <div ref={dialogRef} className="blocked-modal-overlay" onClick={onClose}>
       <div className="blocked-modal" onClick={(e) => e.stopPropagation()}>
         <div className="blocked-modal-header">
           <div className="blocked-modal-title">

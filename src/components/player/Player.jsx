@@ -12,6 +12,7 @@
 // Phase 4 adds a `direct` backend (our own <video> + hls.js) behind the
 // same props; this file is the `embed` one.
 
+import { useDialog } from "../../utils/useDialog";
 import { useState, useEffect, useRef } from "react";
 import { useSession, playerPartitionFor } from "../../store/session";
 import { useTranslation } from "react-i18next";
@@ -157,6 +158,11 @@ export default function Player({
   // Per-profile partition (§8.2): cookies/logins on sources stay per profile.
   const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
   const [showSourceMenu, setShowSourceMenu] = useState(false);
+  // The source list is a dialog while open: Esc / B close it, and focus
+  // goes back to the Source button.
+  const sourceMenuRef = useDialog(() => setShowSourceMenu(false), {
+    enabled: showSourceMenu,
+  });
   const [menuPos, setMenuPos] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
   // pipOpen: the main webview shows about:blank, the pop-out has the stream
@@ -421,7 +427,9 @@ export default function Player({
     >
       {/* Source-loading overlay, shown instantly on every switch */}
       {loading && !resolveError && (
-        <div style={{ ...overlayStyle(10, "rgba(0,0,0,0.92)"), gap: 14 }}>
+        <div
+          style={{ ...overlayStyle(10, "rgba(0,0,0,0.92)"), gap: "0.875rem" }}
+        >
           {isAsync ? (
             <HiAnimeLoader
               what={loaderWhat}
@@ -430,7 +438,7 @@ export default function Player({
           ) : (
             <>
               <div className="spinner" />
-              <span style={{ fontSize: 14, color: "var(--text2)" }}>
+              <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
                 {t("player.loadingSource", {
                   source: sourceLabel ?? t("player.sourceFallback"),
                 })}
@@ -442,15 +450,17 @@ export default function Player({
 
       {/* Async source lookup failed */}
       {isAsync && resolveError && !resolvingUrl && (
-        <div style={{ ...overlayStyle(10, "rgba(0,0,0,0.85)"), gap: 10 }}>
-          <span style={{ fontSize: 28 }}>⚠️</span>
-          <span style={{ fontSize: 14, color: "var(--text2)" }}>
+        <div
+          style={{ ...overlayStyle(10, "rgba(0,0,0,0.85)"), gap: "0.625rem" }}
+        >
+          <span style={{ fontSize: "1.75rem" }}>⚠️</span>
+          <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
             {resolveErrorTitle}
           </span>
-          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
             {resolveError}
           </span>
-          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
             {t("player.tryDifferentSourceOrDub")}
           </span>
         </div>
@@ -458,12 +468,14 @@ export default function Player({
 
       {/* ID conversion failed (sources that need an IMDb / Kinopoisk ID) */}
       {srcId.error && (
-        <div style={{ ...overlayStyle(11, "rgba(0,0,0,0.85)"), gap: 10 }}>
-          <span style={{ fontSize: 28 }}>⚠️</span>
-          <span style={{ fontSize: 14, color: "var(--text2)" }}>
+        <div
+          style={{ ...overlayStyle(11, "rgba(0,0,0,0.85)"), gap: "0.625rem" }}
+        >
+          <span style={{ fontSize: "1.75rem" }}>⚠️</span>
+          <span style={{ fontSize: "0.875rem", color: "var(--text2)" }}>
             {t("player.couldNotResolveId", { idLabel: srcId.idLabel })}
           </span>
-          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
             {t("player.idErrorTryDifferent", { error: srcId.error })}
           </span>
         </div>
@@ -471,19 +483,23 @@ export default function Player({
 
       {/* Pop-out active: the pop-out window has the stream */}
       {pipOpen && (
-        <div style={{ ...overlayStyle(20, "rgba(0,0,0,0.92)"), gap: 16 }}>
+        <div style={{ ...overlayStyle(20, "rgba(0,0,0,0.92)"), gap: "1rem" }}>
           <PopOutIcon size={36} />
           <span
-            style={{ fontSize: 15, color: "var(--text1)", fontWeight: 600 }}
+            style={{
+              fontSize: "0.9375rem",
+              color: "var(--text1)",
+              fontWeight: 600,
+            }}
           >
             {t("player.playingInPopout")}
           </span>
           <span
             style={{
-              fontSize: 12,
+              fontSize: "0.75rem",
               color: "var(--text2)",
               textAlign: "center",
-              maxWidth: 260,
+              maxWidth: "16.25rem",
             }}
           >
             {t("player.popoutReloadHint")}
@@ -491,7 +507,7 @@ export default function Player({
           <button
             className="player-overlay-btn"
             onClick={() => window.electron?.closePipWindow?.()}
-            style={{ marginTop: 4 }}
+            style={{ marginTop: "0.25rem" }}
           >
             {t("player.closePopoutReturn")}
           </button>
@@ -576,7 +592,7 @@ export default function Player({
           }}
           title={pipOpen ? t("player.closePopout") : t("player.popOutPlayer")}
           disabled={!pipOpen && (loading || awaitingUrl)}
-          style={pipOpen ? { color: "var(--red)" } : undefined}
+          style={pipOpen ? { color: "var(--accent)" } : undefined}
         >
           <PopOutIcon />
         </button>
@@ -584,6 +600,7 @@ export default function Player({
 
       {showSourceMenu && menuPos && (
         <div
+          ref={sourceMenuRef}
           className="source-dropdown source-dropdown--fixed"
           style={{ top: menuPos.top, left: menuPos.left }}
           onClick={(e) => e.stopPropagation()}
@@ -637,7 +654,7 @@ export default function Player({
             className="player-downloaded-icon"
             style={{
               color:
-                download.status === "downloading" ? "var(--red)" : "#4caf50",
+                download.status === "downloading" ? "var(--accent)" : "#4caf50",
             }}
           >
             {download.status === "downloading" ? "↓" : "✓"}

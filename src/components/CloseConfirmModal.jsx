@@ -1,12 +1,12 @@
 import { Trans, useTranslation } from "react-i18next";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 import { DownloadIcon } from "./Icons";
 
 export default function CloseConfirmModal({ count, onConfirm, onCancel }) {
-  useModalBehavior(onCancel);
+  const dialogRef = useDialog(onCancel);
   const { t } = useTranslation();
   return (
-    <div className="close-confirm-overlay">
+    <div ref={dialogRef} className="close-confirm-overlay">
       <div className="close-confirm-modal">
         <div className="close-confirm-icon-wrap">
           <div className="close-confirm-icon-ring">

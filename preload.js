@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webFrame } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("electron", {
   // Cleaned Chromium UA (no Electron/app tokens)
@@ -123,6 +123,25 @@ contextBridge.exposeInMainWorld("electron", {
   quitApp: () => ipcRenderer.invoke("quit-app"),
   systemPower: (action) => ipcRenderer.invoke("system-power", action),
 
+  // Startup flags ({ noSplash }: the test driver turns the launch animation off)
+  appFlags: ipcRenderer.sendSync("app-flags"),
+  // The window's own background colour = the theme's --bg (no white flash)
+  setWindowBackground: (hex) =>
+    ipcRenderer.invoke("window:set-background", hex),
+
+  // User themes + background images (§10.3); see src/ipc/themes.js
+  themes: {
+    list: () => ipcRenderer.invoke("themes:list"),
+    openFolder: () => ipcRenderer.invoke("themes:open-folder"),
+    chooseBackground: () => ipcRenderer.invoke("backgrounds:choose"),
+    readBackground: (name) => ipcRenderer.invoke("backgrounds:read", name),
+    onChanged: (cb) => {
+      const h = () => cb();
+      ipcRenderer.on("themes:changed", h);
+      return () => ipcRenderer.removeListener("themes:changed", h);
+    },
+  },
+
   // Signal to main process that the player has stopped
   playerStopped: () => ipcRenderer.send("player-stopped"),
 
@@ -185,7 +204,6 @@ contextBridge.exposeInMainWorld("electron", {
   offWindowMaximize: (h) => ipcRenderer.removeListener("window-maximized", h),
   getVideoDuration: (filePath) =>
     ipcRenderer.invoke("get-video-duration", filePath),
-  setZoomFactor: (factor) => webFrame.setZoomFactor(factor),
   // Auto-updater
   detectUpdateFormat: () => ipcRenderer.invoke("detect-update-format"),
   downloadAndInstallUpdate: (args) =>

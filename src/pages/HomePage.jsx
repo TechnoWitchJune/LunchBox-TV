@@ -124,7 +124,7 @@ export default function HomePage({
       // A failed feed is an error, not an empty row.
       if (row.feed?.error) {
         return (
-          <div key={id} className="section" data-row={id}>
+          <div key={id} className="section" data-row={id} data-focus-row={id}>
             <div className="section-title">{row.title}</div>
             <div className="home-error-card" role="alert">
               <span>{t("home.rowError")}</span>
@@ -147,7 +147,7 @@ export default function HomePage({
     // never a carousel (which would repeat a short list to fill its slots).
     if (local.has(id)) {
       return (
-        <div key={id} className="section" data-row={id}>
+        <div key={id} className="section" data-row={id} data-focus-row={id}>
           <div className="section-title">
             {row.title}
             {seeAll(id)}
@@ -159,7 +159,7 @@ export default function HomePage({
 
     if (viewMode !== "list") {
       return (
-        <div key={id} data-row={id}>
+        <div key={id} data-row={id} data-focus-row={id}>
           <TrendingCarousel
             items={row.items}
             title={row.title}
@@ -175,7 +175,7 @@ export default function HomePage({
     }
 
     return (
-      <div key={id} className="section" data-row={id}>
+      <div key={id} className="section" data-row={id} data-focus-row={id}>
         <div className="section-title">
           {row.title}
           {seeAll(id)}
@@ -325,7 +325,7 @@ function Spotlight({
           )}
         </div>
         {d.overview && <div className="hero-overview">{d.overview}</div>}
-        <div className="hero-actions">
+        <div className="hero-actions" data-focus-row="hero">
           <button
             className="btn btn-primary"
             data-primary-action

@@ -33,6 +33,7 @@ function baseAssets(posterUrl, settings) {
     assets.small_text = brand.name;
   } else {
     assets.large_image = APP_ICON_URL;
+    assets.large_text = brand.name;
   }
   return assets;
 }

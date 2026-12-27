@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { pressable } from "../utils/pressable";
+import { useDialog } from "../utils/useDialog";
+import { getInputDevice } from "../utils/inputDevice";
+import { openOsk } from "../utils/osk";
 import { tmdbFetch, imgUrl } from "../utils/api";
 import { SearchIcon, CloseIcon } from "./Icons";
 import { qaProps } from "./quickActions/triggers";
@@ -23,7 +26,7 @@ export default function SearchModal({
   onOpenRow,
   onMoreResults,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   // A typed key seeds the query; otherwise the last query comes back,
   // selected, so typing replaces it.
@@ -40,6 +43,8 @@ export default function SearchModal({
       const el = inputRef.current;
       if (!el) return;
       el.focus();
+      // Opened from the controller: type with the on-screen keyboard.
+      if (getInputDevice() === "pad") openOsk(el);
       if (initialQuery) {
         // Carry on typing after what was typed into the top-bar launcher.
         el.setSelectionRange?.(el.value.length, el.value.length);
@@ -148,6 +153,7 @@ export default function SearchModal({
 
   return (
     <div
+      ref={dialogRef}
       className="modal-overlay"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -180,14 +186,14 @@ export default function SearchModal({
           {offline && (
             <div
               style={{
-                padding: "12px 20px",
+                padding: "0.75rem 1.25rem",
                 background: "rgba(255,165,0,0.1)",
                 borderBottom: "1px solid var(--border)",
-                fontSize: 13,
+                fontSize: "0.8125rem",
                 color: "#ff9800",
                 display: "flex",
                 alignItems: "center",
-                gap: 8,
+                gap: "0.5rem",
               }}
             >
               🌐 {t("search.offline")}
@@ -257,7 +263,7 @@ export default function SearchModal({
               <div
                 key={`${r.media_type}_${r.id}`}
                 className="search-result"
-                onClick={() => handleSelect(r)}
+                {...pressable(() => handleSelect(r))}
                 {...qaProps(r, "search")}
               >
                 <img
@@ -310,7 +316,7 @@ export default function SearchModal({
                 <div
                   key={term}
                   className="search-history-item"
-                  onClick={() => handleHistoryClick(term)}
+                  {...pressable(() => handleHistoryClick(term))}
                 >
                   <span className="search-history-icon">
                     <SearchIcon />

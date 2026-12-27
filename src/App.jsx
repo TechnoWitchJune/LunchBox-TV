@@ -7,17 +7,14 @@ import {
   lazy,
   Suspense,
 } from "react";
+import { rem } from "./utils/rem";
 import { useTranslation } from "react-i18next";
 import i18n from "./i18n";
 import ErrorBoundary from "./components/ErrorBoundary";
 import KeyboardShortcutsModal from "./components/KeyboardShortcutsModal";
 import WindowTitlebar from "./components/WindowTitlebar";
 import { storage, secureStorage, STORAGE_KEYS } from "./utils/storage";
-import {
-  applyAccentColor,
-  applyTheme,
-  resolveAccent,
-} from "./utils/appearance";
+import { resolveAccent } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
 import { tmdbFetch, setApiErrorHandlers, imgUrl } from "./utils/api";
 import { clearAppCaches } from "./utils/storage";
@@ -44,6 +41,9 @@ import SetupScreen from "./components/SetupScreen";
 import CloseConfirmModal from "./components/CloseConfirmModal";
 import UpdateModal from "./components/UpdateModal";
 import { useGamepadNav } from "./utils/useGamepadNav";
+import { useKeyboardNav } from "./utils/useKeyboardNav";
+import HintBar from "./components/HintBar";
+import OnScreenKeyboard from "./components/osk/OnScreenKeyboard";
 import { libraryStore, useLibrary } from "./store/library";
 import { getRouter, useRoute, useCanGoBack } from "./router";
 import QuickActionsHost from "./components/quickActions/QuickActionsHost";
@@ -149,7 +149,15 @@ export default function App() {
   const readPlayerSettings = () => {
     const accentId = storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red";
     const inPlayer = storage.get(STORAGE_KEYS.ACCENT_IN_PLAYER) !== false; // default true
-    const accentHex = inPlayer ? resolveAccent(accentId).color : null;
+    // The live --accent: a theme file may set its own (WP7).
+    const live = getComputedStyle(document.documentElement)
+      .getPropertyValue("--accent")
+      .trim();
+    const accentHex = inPlayer
+      ? /^#[0-9a-f]{6}$/i.test(live)
+        ? live
+        : resolveAccent(accentId).color
+      : null;
     const subtitleLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || null;
     return { accentColor: accentHex, subtitleLang };
   };
@@ -685,26 +693,6 @@ export default function App() {
     }
   }, [page, selected, watchingEpisode, discordSettings]);
   useEffect(() => {
-    // Accent colour
-    const accent = storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red";
-    applyAccentColor(accent);
-    // Theme
-    const theme = storage.get(STORAGE_KEYS.THEME) || "dark";
-    const customVars = storage.get(STORAGE_KEYS.CUSTOM_THEME_VARS) || null;
-    applyTheme(theme, customVars);
-    // Font size
-    const font = storage.get(STORAGE_KEYS.FONT_SIZE) || "normal";
-    const zoomMap = { sm: 0.85, normal: 1, lg: 1.15 };
-    const factor = zoomMap[font] ?? 1;
-    if (window.electron?.setZoomFactor) window.electron.setZoomFactor(factor);
-    // Compact mode
-    const compact = !!storage.get(STORAGE_KEYS.COMPACT_MODE);
-    document.body.classList.toggle("compact-mode", compact);
-    // Reduce animations
-    const noAnim = !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS);
-    document.body.classList.toggle("no-anim", noAnim);
-  }, []);
-  useEffect(() => {
     const goOnline = () => setOffline(false);
     const goOffline = () => setOffline(true);
     window.addEventListener("online", goOnline);
@@ -805,6 +793,9 @@ export default function App() {
         handler,
       );
   }, []);
+  // Keyboard / mouse half of the input contract (arrows, Esc, Backspace,
+  // the mouse's Back button).
+  useKeyboardNav({ onBack: navigateBack });
   const gamepadToastedRef = useRef(false);
   const { connected: gamepadConnected } = useGamepadNav({
     enabled: gamepadEnabled,
@@ -1051,9 +1042,9 @@ export default function App() {
               <div
                 style={{
                   color: "var(--text2)",
-                  padding: 48,
+                  padding: "3rem",
                   textAlign: "center",
-                  fontSize: 15,
+                  fontSize: "0.9375rem",
                 }}
               >
                 {t("app.loading")}
@@ -1234,19 +1225,19 @@ export default function App() {
           <div
             style={{
               position: "fixed",
-              top: hasCustomTitlebar ? 32 : 0,
+              top: hasCustomTitlebar ? rem(32) : 0,
               left: 0,
               right: 0,
               zIndex: 9999,
-              background: "rgba(229,9,20,0.92)",
-              backdropFilter: "blur(8px)",
+              background: "color-mix(in srgb, var(--accent) 92%, transparent)",
+              backdropFilter: "blur(0.5rem)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 16,
-              padding: "10px 24px",
-              boxShadow: "0 2px 16px rgba(0,0,0,0.4)",
-              fontSize: 14,
+              gap: "1rem",
+              padding: "0.625rem 1.5rem",
+              boxShadow: "0 0.125rem 1rem rgba(0,0,0,0.4)",
+              fontSize: "0.875rem",
               fontWeight: 500,
               color: "#fff",
             }}
@@ -1264,9 +1255,9 @@ export default function App() {
                 fontWeight: 700,
                 background: "rgba(255,255,255,0.18)",
                 border: "1px solid rgba(255,255,255,0.4)",
-                borderRadius: 6,
-                padding: "4px 12px",
-                fontSize: 13,
+                borderRadius: "0.375rem",
+                padding: "0.25rem 0.75rem",
+                fontSize: "0.8125rem",
                 cursor: "pointer",
               }}
             >
@@ -1279,9 +1270,9 @@ export default function App() {
                 border: "none",
                 color: "rgba(255,255,255,0.7)",
                 cursor: "pointer",
-                fontSize: 18,
+                fontSize: "1.125rem",
                 lineHeight: 1,
-                padding: "0 4px",
+                padding: "0 0.25rem",
               }}
               aria-label={t("app.dismiss")}
             >
@@ -1350,6 +1341,8 @@ export default function App() {
         {showShortcuts && (
           <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />
         )}
+        <OnScreenKeyboard />
+        <HintBar />
       </div>
     </ErrorBoundary>
   );
