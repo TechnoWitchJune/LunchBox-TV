@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { evaluateProgressSample, initialProgressState } from "./progress.js";
+import {
+  evaluateProgressSample,
+  initialProgressState,
+  resumeTarget,
+  RESUME,
+} from "./progress.js";
 
 const opts = (over = {}) => ({
   now: 100_000,
@@ -36,6 +41,7 @@ describe("evaluateProgressSample", () => {
       seconds: 123,
       remaining: 1000 - 123.9,
       markWatched: false,
+      finished: false,
     });
     expect(s.lastKnownTime).toBe(123.9);
   });
@@ -114,6 +120,67 @@ describe("evaluateProgressSample", () => {
         opts(),
       );
       expect(s.lastKnownTime).toBe(35);
+    });
+  });
+});
+
+describe("resumeTarget", () => {
+  const sample = (currentTime, duration = 2400) => ({ currentTime, duration });
+  it.each([
+    ["resumes a saved mid-episode position", sample(2), 1200, {}, 1200],
+    ["no sample yet", null, 1200, {}, null],
+    ["unknown duration", { currentTime: 0, duration: 0 }, 1200, {}, null],
+    ["too early to bother", sample(0), RESUME.minS - 1, {}, null],
+    ["inside the credits tail", sample(0), 2400 - RESUME.tailS + 1, {}, null],
+    [
+      "watched threshold widens the tail",
+      sample(0),
+      2300,
+      { watchedThreshold: 120 },
+      null,
+    ],
+    ["embed already resumed itself", sample(1195), 1200, {}, null],
+    ["user is already past it", sample(1500), 1200, {}, null],
+    ["non-numeric target", sample(0), "x", {}, null],
+  ])("%s", (_, result, target, opts, expected) => {
+    expect(resumeTarget(result, target, opts)).toBe(expected);
+  });
+});
+
+describe("after the auto-mark (credits vs. a new pass)", () => {
+  it("samples after marking watched are flagged finished, not saved as a rewatch", () => {
+    const s = initialProgressState();
+    const mark = evaluateProgressSample(sample(985), s, opts());
+    expect(mark).toMatchObject({ markWatched: true, finished: false });
+    expect(evaluateProgressSample(sample(995), s, opts())).toMatchObject({
+      finished: true,
+    });
+  });
+
+  it("going back well before the tail starts a new pass", () => {
+    const s = initialProgressState();
+    evaluateProgressSample(sample(985), s, opts());
+    const back = evaluateProgressSample(
+      sample(100, 1000, { recentUserSeek: true, lastUserSeekTo: 100 }),
+      s,
+      opts(),
+    );
+    expect(back).toMatchObject({
+      kind: "save",
+      finished: false,
+      markWatched: false,
+    });
+    // …and reaching the tail again marks it again.
+    expect(evaluateProgressSample(sample(990), s, opts())).toMatchObject({
+      markWatched: true,
+    });
+  });
+
+  it("a small step back inside the credits stays finished", () => {
+    const s = initialProgressState();
+    evaluateProgressSample(sample(985), s, opts());
+    expect(evaluateProgressSample(sample(950), s, opts())).toMatchObject({
+      finished: true,
     });
   });
 });

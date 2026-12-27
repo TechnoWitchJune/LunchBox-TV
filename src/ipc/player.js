@@ -949,6 +949,44 @@ function register(getMainWindow, { writeSecretMigration }) {
       return null;
     }
   });
+
+  // ── Seek the video in whichever frame holds it ────────────────────────────
+  // Counterpart of query-video-progress, for resume and the reset guard on
+  // players nested in cross-origin iframes. Only the app window may call it,
+  // and only on a player webview.
+  ipcMain.handle("seek-video", async (event, webContentsId, seconds) => {
+    try {
+      const mw = getMainWindow();
+      if (!mw || event.sender !== mw.webContents) return false;
+      const t = Number(seconds);
+      if (!Number.isFinite(t) || t < 0) return false;
+      const { webContents } = require("electron");
+      const { isPlayerSession } = require("./playerPartitions");
+      const wc = webContents.fromId(webContentsId);
+      if (!wc || wc.isDestroyed() || !isPlayerSession(wc.session)) return false;
+
+      const frames = [];
+      const collect = (frame) => {
+        frames.push(frame);
+        for (const child of frame.frames || []) collect(child);
+      };
+      collect(wc.mainFrame);
+      const JS = `(() => {
+        const v = document.querySelector('video');
+        if (!v || !v.duration || v.duration === Infinity) return false;
+        v.currentTime = Math.min(${t}, v.duration);
+        return true;
+      })()`;
+      for (const frame of frames) {
+        try {
+          if (await frame.executeJavaScript(JS)) return true;
+        } catch {}
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // ── Central audio-device-change recovery (macOS HDMI/TV fix) ─────────────────

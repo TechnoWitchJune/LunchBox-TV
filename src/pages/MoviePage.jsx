@@ -42,6 +42,8 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { libraryStore, useLibrary } from "../store/library";
+import AddToListButton from "../components/playlists/AddToListButton";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -174,6 +176,15 @@ export default function MoviePage({
   const pct = progress[progressKey] || 0;
   const isWatched = !!watched?.[progressKey];
   const hasProgress = pct > 0;
+  // Watched before and playing again: progress shows the rewatch (a finished
+  // title reads as 100).
+  const rewatching = isWatched && pct > 0 && pct < 100;
+  const playCount = useLibrary(
+    (s) => s.watch[`movie:${item.id}`]?.play_count ?? 0,
+  );
+  const resumeSecs = useLibrary(() =>
+    libraryStore.getState().resumePositionOf(progressKey),
+  );
 
   // ── Derived display values (must be declared before any callbacks that use them) ──
   const d = details || item;
@@ -365,7 +376,9 @@ export default function MoviePage({
         <div
           className="detail-bg"
           style={{
-            backgroundImage: `url(${imgUrl(d.backdrop_path, "w1280")})`,
+            backgroundImage: d.backdrop_path
+              ? `url(${imgUrl(d.backdrop_path, "w1280")})`
+              : undefined,
           }}
         />
         <div className="detail-gradient" />
@@ -435,7 +448,7 @@ export default function MoviePage({
               </div>
             )}
             <p className="detail-overview">{displayOverview}</p>
-            {!isWatched && displayPct > 0 && (
+            {(!isWatched || rewatching) && displayPct > 0 && (
               <div className="progress-bar-row" style={{ marginBottom: 12 }}>
                 <div className="progress-bar-outer">
                   <div
@@ -444,7 +457,9 @@ export default function MoviePage({
                   />
                 </div>
                 <span style={{ fontSize: 12, color: "var(--text3)" }}>
-                  {progressLabel}
+                  {rewatching
+                    ? t("movie.rewatchingLabel", { progress: progressLabel })
+                    : progressLabel}
                 </span>
               </div>
             )}
@@ -466,9 +481,31 @@ export default function MoviePage({
                   {t("movie.restricted")}
                 </button>
               ) : (
-                <button className="btn btn-primary" onClick={handlePlay}>
-                  <PlayIcon /> {playing ? t("movie.restart") : t("movie.play")}
-                </button>
+                <>
+                  <button className="btn btn-primary" onClick={handlePlay}>
+                    <PlayIcon />{" "}
+                    {playing
+                      ? t("movie.restart")
+                      : resumeSecs > 0
+                        ? rewatching
+                          ? t("movie.resumeRewatch")
+                          : t("movie.resume")
+                        : t("movie.play")}
+                  </button>
+                  {!playing && resumeSecs > 0 && (
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        // From the top; a watched title stays watched.
+                        saveProgress(progressKey, 0, { seconds: 0 });
+                        storage.set("dlTime_" + progressKey, null);
+                        handlePlay();
+                      }}
+                    >
+                      {t("movie.startOver")}
+                    </button>
+                  )}
+                </>
               )}
               {trailerKey &&
                 (restricted ? (
@@ -497,13 +534,17 @@ export default function MoviePage({
                 {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
                 {isSaved ? t("movie.saved") : t("movie.save")}
               </button>
+              <AddToListButton item={{ ...d, media_type: "movie" }} />
               {!isUnreleased &&
                 (isWatched ? (
                   <button
                     className="btn btn-ghost watched-btn"
                     onClick={() => onMarkUnwatched?.(progressKey)}
                   >
-                    <WatchedIcon size={16} /> {t("movie.watched")}
+                    <WatchedIcon size={16} />{" "}
+                    {playCount > 1
+                      ? t("movie.watchedTimes", { count: playCount })
+                      : t("movie.watched")}
                   </button>
                 ) : (
                   <>
@@ -557,6 +598,7 @@ export default function MoviePage({
             progressKey={progressKey}
             progressResetKey={String(isWatched)}
             onSaveProgress={saveProgress}
+            resumeAt={libraryStore.getState().resumePositionOf(progressKey)}
             onMarkWatched={onMarkWatched}
             watchedThreshold={watchedThreshold}
           />

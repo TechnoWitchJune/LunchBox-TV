@@ -120,7 +120,10 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
-  clearWatchData: () => ipcRenderer.invoke("clear-watch-data"),
+  seekVideo: (webContentsId, seconds) =>
+    ipcRenderer.invoke("seek-video", webContentsId, seconds),
+  clearWatchData: (profileId) =>
+    ipcRenderer.invoke("clear-watch-data", profileId),
   deleteAllDownloads: () => ipcRenderer.invoke("delete-all-downloads"),
   resetApp: () => ipcRenderer.invoke("reset-app"),
   // Subtitles
@@ -139,8 +142,8 @@ contextBridge.exposeInMainWorld("electron", {
   secureSet: (key, value) =>
     ipcRenderer.invoke("secure-store-set", { key, value }),
   // Picture-in-Picture pop-out (full player UI, only one stream active at a time)
-  openPipWindow: (url, title, userAgent = null) =>
-    ipcRenderer.invoke("open-pip-window", { url, title, userAgent }),
+  openPipWindow: (url, title, userAgent = null, partition = null) =>
+    ipcRenderer.invoke("open-pip-window", { url, title, userAgent, partition }),
   closePipWindow: () => ipcRenderer.invoke("close-pip-window"),
   getPipWebContentsId: () => ipcRenderer.invoke("get-pip-webcontents-id"),
   onPipOpened: (cb) => {
@@ -205,6 +208,27 @@ contextBridge.exposeInMainWorld("electron", {
     ipcRenderer.invoke("discord-rpc-set-enabled", enabled),
   discordRpcUpdateActivity: (activity) =>
     ipcRenderer.invoke("discord-rpc-update-activity", activity),
+
+  // library.db — profiles, watch state, playlists, profile settings
+  library: {
+    bootstrap: () => ipcRenderer.invoke("library:bootstrap"),
+    call: (op, ...args) => ipcRenderer.invoke("library:call", op, ...args),
+    updateProfile: (id, patch) =>
+      ipcRenderer.invoke("library:updateProfile", id, patch),
+    setLastProfile: (id) => ipcRenderer.invoke("library:setLastProfile", id),
+    setPin: (id, pin) => ipcRenderer.invoke("library:setPin", id, pin),
+    verifyPin: (id, pin) => ipcRenderer.invoke("library:verifyPin", id, pin),
+    unlockSettings: (id, pin) =>
+      ipcRenderer.invoke("library:unlockSettings", id, pin),
+    verifyAdultPin: (pin) => ipcRenderer.invoke("library:verifyAdultPin", pin),
+    lockSettings: () => ipcRenderer.invoke("library:lockSettings"),
+    importAvatar: () => ipcRenderer.invoke("library:importAvatar"),
+    avatarUrl: (sha) => ipcRenderer.invoke("library:avatarUrl", sha),
+    resetAll: () => ipcRenderer.invoke("library:resetAll"),
+    exportBundle: () => ipcRenderer.invoke("library:exportBundle"),
+    importBundle: (bundle) =>
+      ipcRenderer.invoke("library:importBundle", bundle),
+  },
 });
 
 if (process.platform === "darwin") {

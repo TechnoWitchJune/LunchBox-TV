@@ -1,15 +1,14 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./i18n";
-import App from "./App";
-import { initRouter } from "./router";
-import { storage, STORAGE_KEYS } from "./utils/storage";
+import Root from "./Root";
 import "./styles/global.css";
 
-initRouter(storage.get(STORAGE_KEYS.START_PAGE) || "home");
+// The router is created per profile (store/session.js → resetRouter), since
+// the start page is a profile setting.
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 );

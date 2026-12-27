@@ -218,7 +218,8 @@ function register() {
         fullPath,
         JSON.stringify(
           {
-            version: 1,
+            // v2: data = { library: <bundle>, device: {...} } (utils/backup.js)
+            version: 2,
             exportedAt: new Date().toISOString(),
             scheduledBackup: true,
             data,

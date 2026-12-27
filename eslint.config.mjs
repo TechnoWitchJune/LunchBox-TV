@@ -14,6 +14,7 @@ const MAIN_PROCESS_FILES = [
   "popout-preload.js",
   "src/ipc/**/*.js",
   "src/sync/**/*.js",
+  "src/db/**/*.js",
 ];
 
 export default [

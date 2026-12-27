@@ -53,6 +53,8 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { libraryStore } from "../store/library";
+import AddToListButton from "../components/playlists/AddToListButton";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import { seekToJs } from "../components/player/progress";
 
@@ -116,6 +118,8 @@ function ContextMenu({
   onMarkWatched,
   onMarkUnwatched,
   onMarkNotStarted,
+  rewatching,
+  onStartOver,
   onClose,
 }) {
   const { t } = useTranslation();
@@ -157,6 +161,18 @@ function ContextMenu({
           }}
         >
           ✓ {watchedLabel}
+        </button>
+      )}
+      {onStartOver && rewatching && (
+        <button
+          className="context-menu-item"
+          onClick={(e) => {
+            e.stopPropagation();
+            onStartOver();
+            onCloseRef.current();
+          }}
+        >
+          ⟲ {t("tv.contextMenu.startOver")}
         </button>
       )}
       {onMarkNotStarted && !isWatched && hasProgress && (
@@ -995,34 +1011,76 @@ export default function TVPage({
     [seasonWatchedMap],
   );
 
-  const markSeasonWatched = useCallback(
+  // Episode keys of a season that have aired (when known).
+  const airedKeysOfSeason = useCallback(
     (seasonNum) => {
       const seasonInfo = seasons.find((s) => s.season_number === seasonNum);
       const episodes =
         seasonNum === selectedSeason ? currentSeasonEpisodes : null;
       const count = episodes?.length || seasonInfo?.episode_count || 0;
+      // Without this season's episode list, the show's latest aired episode
+      // bounds it.
+      const last = d.last_episode_to_air;
+      const keys = [];
       for (let i = 1; i <= count; i++) {
         if (episodes) {
           const ep = episodes.find((e) => e.episode_number === i);
           if (ep && isUnreleased(ep.air_date)) continue;
+        } else if (last) {
+          if (seasonNum > last.season_number) break;
+          if (seasonNum === last.season_number && i > last.episode_number)
+            break;
         }
-        onMarkWatched?.(`tv_${item.id}_s${seasonNum}e${i}`);
+        keys.push(`tv_${item.id}_s${seasonNum}e${i}`);
       }
+      return keys;
     },
-    [seasons, selectedSeason, currentSeasonEpisodes, item.id, onMarkWatched],
+    [seasons, selectedSeason, currentSeasonEpisodes, item.id, d],
+  );
+
+  const markSeasonWatched = useCallback(
+    (seasonNum) =>
+      libraryStore.getState().markManyWatched(airedKeysOfSeason(seasonNum)),
+    [airedKeysOfSeason],
   );
 
   const markSeasonUnwatched = useCallback(
     (seasonNum) => {
       const seasonInfo = seasons.find((s) => s.season_number === seasonNum);
-      const episodes =
-        seasonNum === selectedSeason ? currentSeasonEpisodes : null;
-      const count = episodes?.length || seasonInfo?.episode_count || 0;
-      for (let i = 1; i <= count; i++) {
-        onMarkUnwatched?.(`tv_${item.id}_s${seasonNum}e${i}`);
-      }
+      const count =
+        (seasonNum === selectedSeason && currentSeasonEpisodes.length) ||
+        seasonInfo?.episode_count ||
+        0;
+      const keys = [];
+      for (let i = 1; i <= count; i++)
+        keys.push(`tv_${item.id}_s${seasonNum}e${i}`);
+      return libraryStore.getState().markManyUnwatched(keys);
     },
-    [seasons, selectedSeason, currentSeasonEpisodes, item.id, onMarkUnwatched],
+    [seasons, selectedSeason, currentSeasonEpisodes, item.id],
+  );
+
+  // ── Whole show ─────────────────────────────────────────────────────────
+  // Regular seasons only (specials are season 0). "Watched" = every aired
+  // episode watched — e.g. marked here after watching it somewhere else.
+  const showAiredKeys = useMemo(
+    () =>
+      seasons
+        .filter((s) => s.season_number > 0)
+        .flatMap((s) => airedKeysOfSeason(s.season_number)),
+    [seasons, airedKeysOfSeason],
+  );
+  const isShowWatched =
+    showAiredKeys.length > 0 && showAiredKeys.every((k) => watched?.[k]);
+  const markShowWatched = useCallback(
+    () => libraryStore.getState().markManyWatched(showAiredKeys),
+    [showAiredKeys],
+  );
+  const markShowUnwatched = useCallback(
+    () =>
+      libraryStore
+        .getState()
+        .markManyUnwatched(showAiredKeys.filter((k) => watched?.[k])),
+    [showAiredKeys, watched],
   );
 
   const currentProgressKey = selectedEp
@@ -1295,7 +1353,9 @@ export default function TVPage({
             <div
               className="detail-bg"
               style={{
-                backgroundImage: `url(${imgUrl(d.backdrop_path, "w1280")})`,
+                backgroundImage: d.backdrop_path
+                  ? `url(${imgUrl(d.backdrop_path, "w1280")})`
+                  : undefined,
               }}
             />
             <div className="detail-gradient" />
@@ -1393,6 +1453,25 @@ export default function TVPage({
                     {isSaved ? <BookmarkFillIcon /> : <BookmarkIcon />}
                     {isSaved ? t("tv.saved") : t("common.save")}
                   </button>
+                  <AddToListButton item={{ ...d, media_type: "tv" }} />
+                  {showAiredKeys.length > 0 &&
+                    (isShowWatched ? (
+                      <button
+                        className="btn btn-ghost watched-btn"
+                        onClick={markShowUnwatched}
+                        title={t("tv.showWatchedHint")}
+                      >
+                        <WatchedIcon size={16} /> {t("tv.showWatched")}
+                      </button>
+                    ) : (
+                      <button
+                        className="btn btn-ghost"
+                        onClick={markShowWatched}
+                        title={t("tv.markShowWatchedHint")}
+                      >
+                        {t("tv.markShowWatched")}
+                      </button>
+                    ))}
                   <button className="btn btn-ghost" onClick={onBack}>
                     <BackIcon /> {t("tv.back")}
                   </button>
@@ -1458,6 +1537,9 @@ export default function TVPage({
                 onExit={() => setPlaying(false)}
                 progressKey={currentProgressKey}
                 onSaveProgress={saveProgress}
+                resumeAt={libraryStore
+                  .getState()
+                  .resumePositionOf(currentProgressKey)}
                 onMarkWatched={onMarkWatched}
                 watchedThreshold={watchedThreshold}
                 tickMs={aniSkipActive ? 1000 : 5000}
@@ -1908,6 +1990,16 @@ export default function TVPage({
           onMarkNotStarted={() => {
             onMarkUnwatched?.(epMenu.pk);
             saveProgress?.(epMenu.pk, 0);
+            storage.set("dlTime_" + epMenu.pk, null);
+          }}
+          // Watched and being rewatched: back to the top, still watched.
+          rewatching={
+            !!watched?.[epMenu.pk] &&
+            (progress?.[epMenu.pk] ?? 0) > 0 &&
+            (progress?.[epMenu.pk] ?? 0) < 100
+          }
+          onStartOver={() => {
+            saveProgress?.(epMenu.pk, 0, { seconds: 0 });
             storage.set("dlTime_" + epMenu.pk, null);
           }}
           onClose={() => setEpMenu(null)}

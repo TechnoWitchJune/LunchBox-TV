@@ -9,6 +9,21 @@ const fs = require("fs");
 const https = require("https");
 const http = require("http");
 const os = require("os");
+const playerPartitions = require("./playerPartitions");
+
+// Every profile's player session (for cache size / clear / reset).
+function allPlayerSessions() {
+  let ids = [];
+  try {
+    ids = require("./library")
+      .getRepo()
+      .listProfiles()
+      .map((p) => p.id);
+  } catch {
+    /* library not available — configured partitions only */
+  }
+  return playerPartitions.allPlayerSessions(ids);
+}
 
 // ── Download store ────────────────────────────────────────────────────────────
 
@@ -750,6 +765,8 @@ function register(getMainWindow) {
   });
 
   ipcMain.handle("delete-all-downloads", async () => {
+    // Refused (throws) for a kid without an adult PIN; see profileGuard.
+    require("./library").requireAdultForGeneral();
     try {
       let deleted = 0,
         errors = 0;
@@ -911,8 +928,8 @@ function register(getMainWindow) {
     try {
       const sessions = [
         session.defaultSession,
-        session.fromPartition("persist:player"),
         session.fromPartition("persist:trailer"),
+        ...allPlayerSessions(),
       ];
       await Promise.all(sessions.map((s) => s.clearCache()));
       await Promise.all(
@@ -928,9 +945,13 @@ function register(getMainWindow) {
     }
   });
 
-  ipcMain.handle("clear-watch-data", async () => {
+  // Clears the active profile's player partition (cookies/site storage).
+  ipcMain.handle("clear-watch-data", async (_, profileId) => {
     try {
-      const vs = session.fromPartition("persist:player");
+      if (!profileId) return { ok: false, error: "no profile" };
+      const vs = playerPartitions.ensure(
+        playerPartitions.partitionFor(profileId),
+      );
       await vs.clearStorageData();
       await vs.clearCache();
       return { ok: true };
@@ -943,8 +964,8 @@ function register(getMainWindow) {
     try {
       const sessions = [
         session.defaultSession,
-        session.fromPartition("persist:player"),
         session.fromPartition("persist:trailer"),
+        ...allPlayerSessions(),
       ];
       const sizes = await Promise.all(sessions.map((s) => s.getCacheSize()));
       return { bytes: sizes.reduce((a, b) => a + b, 0) };
@@ -954,11 +975,13 @@ function register(getMainWindow) {
   });
 
   ipcMain.handle("reset-app", async () => {
+    // Refused (throws) for a kid without an adult PIN; see profileGuard.
+    require("./library").requireAdultForGeneral();
     try {
       const sessions = [
         session.defaultSession,
-        session.fromPartition("persist:player"),
         session.fromPartition("persist:trailer"),
+        ...allPlayerSessions(),
       ];
       await Promise.all(sessions.map((s) => s.clearStorageData()));
       await Promise.all(sessions.map((s) => s.clearCache()));

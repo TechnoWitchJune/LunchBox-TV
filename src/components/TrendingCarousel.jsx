@@ -4,6 +4,9 @@ import { StarIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 
 const VISIBLE = 5;
 const HALF = Math.floor(VISIBLE / 2);
+const DOTS = 15;
+// Ask for the next page this many items before the end of what's loaded.
+const NEAR_END = 6;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -154,8 +157,16 @@ export default function TrendingCarousel({
   title,
   titleHighlight,
   ratingsMap = {},
+  // Endless rows: more pages exist; called when the user nears the end.
+  hasMore = false,
+  onNearEnd,
 }) {
   const count = items.length;
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
+  // Only the user's own navigation pages in more items; the idle auto-cycle
+  // loops over what's loaded instead of fetching forever.
+  const manualRef = useRef(false);
   const activeRef = useRef(0);
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -172,8 +183,15 @@ export default function TrendingCarousel({
   // ── Navigation ─────────────────────────────────────────────────────────────
 
   const go = useCallback(
-    (idx) => {
-      const next = ((idx % count) + count) % count;
+    (idx, { auto = false } = {}) => {
+      if (count === 0) return;
+      manualRef.current = !auto;
+      // With more pages to come, stepping past the loaded end waits there
+      // (the next page is already on its way) rather than wrapping to 0.
+      const next =
+        idx >= count && hasMoreRef.current && !auto
+          ? count - 1
+          : ((idx % count) + count) % count;
       const curr = activeRef.current;
       if (next === curr) return;
       const fwd = (next - curr + count) % count;
@@ -192,11 +210,29 @@ export default function TrendingCarousel({
 
   const startCycle = useCallback(() => {
     clearInterval(intervalRef.current);
-    intervalRef.current = setInterval(() => go(activeRef.current + 1), 4500);
+    intervalRef.current = setInterval(
+      () => go(activeRef.current + 1, { auto: true }),
+      4500,
+    );
   }, [go]);
 
   // resetInterval: always restarts cycle (used after manual interaction)
   const resetInterval = useCallback(() => startCycle(), [startCycle]);
+
+  // A replaced (shorter) list must not leave the active index past its end.
+  useEffect(() => {
+    if (count > 0 && activeRef.current >= count) {
+      activeRef.current = 0;
+      setActive(0);
+    }
+  }, [count]);
+
+  // ── Endless rows: load the next page as the user approaches the end ──────
+
+  useEffect(() => {
+    if (!hasMore || !onNearEnd || !manualRef.current) return;
+    if (count - 1 - active < NEAR_END) onNearEnd();
+  }, [active, count, hasMore, onNearEnd]);
 
   // ── Focus-aware auto-cycle ─────────────────────────────────────────────────
   // Only the carousel that is MOST visible in .main cycles automatically.
@@ -330,10 +366,13 @@ export default function TrendingCarousel({
     () =>
       Array.from({ length: VISIBLE }, (_, i) => {
         const offset = i - HALF;
+        // Nothing to the right of the last loaded item while more is coming
+        // (wrapping would show the first items as if they came next).
+        if (hasMore && active + offset >= count) return { offset, idx: -1 };
         const idx = (((active + offset) % count) + count) % count;
         return { offset, idx };
       }),
-    [active, count],
+    [active, count, hasMore],
   );
 
   // Stable per-slot onSelect/onFocus handlers — keyed by offset so memo works
@@ -366,7 +405,13 @@ export default function TrendingCarousel({
   const activeRatingKey = activeItem ? `${activeType}_${activeItem.id}` : null;
   const activeRating = activeRatingKey ? ratingsMap[activeRatingKey] || {} : {};
 
-  const dotCount = Math.min(count, 15);
+  // Long rows show a window of dots that follows the active item.
+  const dotCount = Math.min(count, DOTS);
+  const dotStart = Math.max(
+    0,
+    Math.min(active - Math.floor(DOTS / 2), count - DOTS),
+  );
+  const dotsAfter = count - dotStart - dotCount;
 
   if (!items || count === 0) return null;
 
@@ -407,14 +452,16 @@ export default function TrendingCarousel({
             return (
               <CarouselSlot
                 key={offset}
-                item={items[idx]}
+                item={idx < 0 ? null : items[idx]}
                 offset={offset}
                 onSelect={h.onSelect}
                 onFocus={h.onFocus}
                 animating={animating}
                 ageRating={isCenter ? ratingData.cert : null}
                 restricted={isCenter ? ratingData.restricted : false}
-                isAnime={isCenter ? isAnimeContent(items[idx]) : false}
+                isAnime={
+                  isCenter && idx >= 0 ? isAnimeContent(items[idx]) : false
+                }
               />
             );
           })}
@@ -430,16 +477,25 @@ export default function TrendingCarousel({
       </div>
 
       <div className="carousel-dots">
-        {Array.from({ length: dotCount }, (_, i) => (
-          <button
-            key={`dot-${i}`}
-            className={`carousel-dot${active === i ? " carousel-dot--active" : ""}`}
-            onClick={() => handleDot(i)}
-            aria-label={`Go to ${i + 1}`}
-          />
-        ))}
-        {count > 15 && (
-          <span className="carousel-dots__more">+{count - 15}</span>
+        {dotStart > 0 && (
+          <span className="carousel-dots__more">{dotStart}+</span>
+        )}
+        {Array.from({ length: dotCount }, (_, k) => {
+          const i = dotStart + k;
+          return (
+            <button
+              key={`dot-${i}`}
+              className={`carousel-dot${active === i ? " carousel-dot--active" : ""}`}
+              onClick={() => handleDot(i)}
+              aria-label={`Go to ${i + 1}`}
+            />
+          );
+        })}
+        {(dotsAfter > 0 || hasMore) && (
+          <span className="carousel-dots__more">
+            {dotsAfter > 0 ? `+${dotsAfter}` : ""}
+            {hasMore ? "…" : ""}
+          </span>
         )}
       </div>
     </div>

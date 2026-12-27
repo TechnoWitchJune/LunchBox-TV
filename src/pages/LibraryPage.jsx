@@ -6,6 +6,7 @@ import { EyeIcon, WatchedIcon } from "../components/Icons";
 import { useRatings, getRatingForItem } from "../utils/useRatings";
 import { isRestricted } from "../utils/ageRating";
 import { storage, STORAGE_KEYS } from "../utils/storage";
+import PlaylistsSection from "../components/playlists/PlaylistsSection";
 
 export default function LibraryPage({
   history,
@@ -17,6 +18,7 @@ export default function LibraryPage({
   onMarkWatched,
   onMarkUnwatched,
   onRemoveHistory,
+  onOpenPlaylist,
 }) {
   const { t, i18n } = useTranslation();
   const allItems = useMemo(
@@ -119,6 +121,8 @@ export default function LibraryPage({
           </div>
         </div>
       )}
+
+      <PlaylistsSection onOpen={onOpenPlaylist} />
 
       {history.length > 0 && (
         <div className="library-section">

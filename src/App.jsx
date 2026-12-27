@@ -43,6 +43,7 @@ const HomePage = lazy(() => import("./pages/HomePage"));
 const MoviePage = lazy(() => import("./pages/MoviePage"));
 const TVPage = lazy(() => import("./pages/TVPage"));
 const LibraryPage = lazy(() => import("./pages/LibraryPage"));
+const PlaylistPage = lazy(() => import("./pages/PlaylistPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
 import {
@@ -76,6 +77,7 @@ export default function App() {
   const progress = useLibrary((s) => s.progress);
   const history = useLibrary((s) => s.history);
   const watched = useLibrary((s) => s.watched);
+  const watchedTitles = useLibrary((s) => s.watchedTitles);
   const [toast, setToast] = useState(null);
   const [updateBanner, setUpdateBanner] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -119,7 +121,7 @@ export default function App() {
       try {
         const settings = await window.electron.getScheduledBackupSettings();
         if (!settings?.enabled || !settings?.path) return;
-        const data = collectBackupData();
+        const data = await collectBackupData();
         await window.electron.performScheduledBackup({ data, settings });
       } catch {
         // silently ignore errors on scheduled backup
@@ -837,12 +839,13 @@ export default function App() {
   // Filter by progress/watched
   const inProgress = useMemo(
     () =>
+      // Watched titles count again when a rewatch is under way (progress
+      // shows the rewatch; a finished title reads as 100).
       historyWithKeys.filter((h) => {
-        if (watched[h._pk]) return false;
         const pct = progress[h._pk];
         return pct != null && pct > 2 && pct < 98;
       }),
-    [historyWithKeys, progress, watched],
+    [historyWithKeys, progress],
   );
 
   // Memoized, avoids re-mapping on every download-progress event
@@ -950,6 +953,7 @@ export default function App() {
                 onMarkWatched={markWatched}
                 onMarkUnwatched={markUnwatched}
                 history={history}
+                watchedTitles={watchedTitles}
                 apiKey={apiKey}
               />
             )}
@@ -1010,6 +1014,18 @@ export default function App() {
                 onMarkWatched={markWatched}
                 onMarkUnwatched={markUnwatched}
                 onRemoveHistory={removeHistory}
+                onOpenPlaylist={(id) => navigate("playlist", { id })}
+              />
+            )}
+            {page === "playlist" && selected?.id && (
+              <PlaylistPage
+                id={selected.id}
+                onSelect={handleSelectResult}
+                onBack={navigateBack}
+                progress={progress}
+                watched={watched}
+                onMarkWatched={markWatched}
+                onMarkUnwatched={markUnwatched}
               />
             )}
             {page === "settings" && (

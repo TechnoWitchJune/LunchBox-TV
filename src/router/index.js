@@ -41,6 +41,11 @@ export function initRouter(initialName) {
   if (!router) router = createRouter(initialName);
   return router;
 }
+/** Replaces the router, e.g. on profile switch (the app remounts with it). */
+export function resetRouter(initialName) {
+  router = createRouter(initialName);
+  return router;
+}
 export const getRouter = () => {
   if (!router) throw new Error("initRouter() must be called first");
   return router;

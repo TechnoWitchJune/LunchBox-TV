@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   fetchMovieRating,
   fetchTVRating,
@@ -48,6 +48,9 @@ export function useRatings(items) {
   const [ageLimitSetting] = useState(() => getAgeLimitSetting(storage));
   const [ratingCountry] = useState(() => getRatingCountry(storage));
   const [apiKey] = useState(() => getApiKey());
+  // Keys already looked up this mount. Endless rows grow the item list a
+  // page at a time; only the new titles need fetching.
+  const resolvedRef = useRef(new Set());
 
   const itemsKey = useMemo(() => {
     if (!items?.length) return "";
@@ -69,6 +72,7 @@ export function useRatings(items) {
     const missing = [];
     for (const item of items) {
       const type = item.media_type === "tv" ? "tv" : "movie";
+      if (resolvedRef.current.has(`${type}_${item.id}`)) continue;
       const cacheKey = `${type}_${item.id}_${ratingCountry}`;
       const entry = cache[cacheKey];
       const isValid = entry && Date.now() - entry.ts <= CACHE_TTL;
@@ -77,6 +81,7 @@ export function useRatings(items) {
           cert: entry.cert,
           minAge: entry.minAge,
         };
+        resolvedRef.current.add(`${type}_${item.id}`);
       } else {
         missing.push(item);
       }
@@ -89,6 +94,14 @@ export function useRatings(items) {
     if (!missing.length) return;
 
     let cancelled = false;
+    const fetched = {};
+    // Merge into the stored cache (another run may have written since we
+    // read it), and keep what we got even if this run was superseded.
+    const flush = () => {
+      if (!cacheModified) return;
+      writeCache({ ...evictStale(readCache()), ...fetched });
+      cacheModified = false;
+    };
     (async () => {
       for (let i = 0; i < missing.length; i++) {
         if (cancelled) break;
@@ -101,25 +114,25 @@ export function useRatings(items) {
             type === "tv"
               ? await fetchTVRating(item.id, apiKey, ratingCountry)
               : await fetchMovieRating(item.id, apiKey, ratingCountry);
-          if (!cancelled) {
-            cache[cacheKey] = {
-              cert: result.cert,
-              minAge: result.minAge,
-              ts: Date.now(),
-            };
-            cacheModified = true;
-            setRatingsMap((prev) => ({ ...prev, [mapKey]: result }));
-          }
+          fetched[cacheKey] = {
+            cert: result.cert,
+            minAge: result.minAge,
+            ts: Date.now(),
+          };
+          cacheModified = true;
+          resolvedRef.current.add(mapKey);
+          setRatingsMap((prev) => ({ ...prev, [mapKey]: result }));
         } catch {}
         // Avoid "hammering" TMDB
         if (i < missing.length - 1) await new Promise((r) => setTimeout(r, 80));
       }
       // Write cache once at the end instead of after each item
-      if (cacheModified && !cancelled) writeCache(cache);
+      flush();
     })();
 
     return () => {
       cancelled = true;
+      flush();
     };
   }, [itemsKey, apiKey, ratingCountry]);
 
