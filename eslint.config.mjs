@@ -15,6 +15,7 @@ const MAIN_PROCESS_FILES = [
   "src/ipc/**/*.js",
   "src/sync/**/*.js",
   "src/db/**/*.js",
+  "src/registry/**/*.js",
   "scripts/**/*.cjs",
 ];
 

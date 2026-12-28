@@ -636,6 +636,10 @@ export default function MoviePage({
             stream={stream}
             directUrl={playerDirectUrl}
             streamKey={`${item.id}|${playerSource}|${dubMode}`}
+            chainKey={`movie:${item.id}`}
+            titleKey={`movie:${item.id}`}
+            tier5Media={{ type: "movie", tmdbId: item.id }}
+            isAnime={isAnime}
             srcId={srcId}
             title={item.title}
             loaderWhat="movie"

@@ -36,6 +36,9 @@ export function usePlayerStream({ playing, resetKey, resolve }) {
     () => storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub",
   );
   const [m3u8Url, setM3u8Url] = useState(null);
+  // A source picked by hand for what's playing now: the source chain
+  // (useSourceChain) leaves it alone. Cleared when the title/episode changes.
+  const [manualPick, setManualPick] = useState(false);
   const [interceptedSubs, setInterceptedSubs] = useState([]);
   const [resolvedPlayerUrl, setResolvedPlayerUrl] = useState(null);
   const [resolvingUrl, setResolvingUrl] = useState(false);
@@ -67,10 +70,12 @@ export function usePlayerStream({ playing, resetKey, resolve }) {
   useEffect(() => {
     resetStream();
   }, [resetKey, playerSource, dubMode, resetStream]);
+  useEffect(() => setManualPick(false), [resetKey]);
 
   /** Manual source choice: persisted, and wins over auto-failover. */
   const selectSource = useCallback(
     (id) => {
+      setManualPick(true);
       if (id === playerSource) return;
       if (failoverKey) clearFailoverSource(failoverKey);
       setPlayerSource(id);
@@ -204,6 +209,7 @@ export function usePlayerStream({ playing, resetKey, resolve }) {
     playerSource,
     setPlayerSource, // raw setter for automatic switches (anime, movie-only)
     selectSource,
+    manualPick,
     dubMode,
     toggleDub,
     isAsync,

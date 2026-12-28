@@ -785,6 +785,21 @@ export default function TVPage({
     return applyEpisodeMapping(item.id, rawSeason, rawEpisode, episodeGroupMap);
   }, [selectedEp, selectedSeason, item.id, episodeGroupMap]);
 
+  // TMDB season / episode ids, only when the episode plays under its own
+  // TMDB numbers (no episode-group / mapping rewrite). Aether and other
+  // P-Stream sites route by these.
+  const tmdbEpisodeIds = useMemo(
+    () =>
+      seasonData?.id &&
+      selectedEp?.id &&
+      seasonData.season_number === playerEp.season &&
+      selectedEp.season_number === playerEp.season &&
+      selectedEp.episode_number === playerEp.episode
+        ? { seasonId: seasonData.id, episodeId: selectedEp.id }
+        : null,
+    [seasonData, selectedEp, playerEp],
+  );
+
   // ── Direct (non-async) player URL ─────────────────────────────────────────
   // Anime-capable sources (Vidnest) use their anime route: AniList id of the
   // selected season + episode number inside that entry + sub/dub.
@@ -814,8 +829,10 @@ export default function TVPage({
       {},
       playerAccentColor,
       playerSubLang,
+      tmdbEpisodeIds,
     );
   }, [
+    tmdbEpisodeIds,
     isAnime,
     playerSource,
     anilistLoading,
@@ -1610,6 +1627,18 @@ export default function TVPage({
                 loaderWhat="episode"
                 resolveErrorTitle={t("tv.errors.episodeNotFound")}
                 sources={TV_SOURCES}
+                chainKey={
+                  selectedEp
+                    ? `tv:${item.id}:s${selectedSeason}e${selectedEp.episode_number}`
+                    : null
+                }
+                titleKey={`tv:${item.id}`}
+                tier5Media={{
+                  type: "tv",
+                  tmdbId: item.id,
+                  ...(tmdbEpisodeIds || {}),
+                }}
+                isAnime={isAnime}
                 showDubToggle={
                   isAsync || (isAnime && sourceSupportsAnime(playerSource))
                 }

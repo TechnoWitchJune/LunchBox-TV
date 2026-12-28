@@ -1014,7 +1014,26 @@
     "alreadyDownloadedViewInDownloads": "Already downloaded - view in Downloads",
     "download": "Download",
     "noTrackingTitle": "No automatic progress tracking for this source",
-    "noTracking": "⚠ no tracking"
+    "noTracking": "⚠ no tracking",
+    "chain": {
+      "trying": "Trying {{source}}… ({{n}} of {{total}})",
+      "next": "Next source",
+      "exhausted": "None of the sources could play this",
+      "exhaustedHint": "Try again, or pick a source from Source.",
+      "retry": "Try again"
+    },
+    "unsafe": {
+      "title": "{{site}} is on FMHY's unsafe list, so it was blocked",
+      "reason": "Why: {{reason}}",
+      "hint": "Pick another source from Source."
+    },
+    "sites": {
+      "title": "Watch on a site listed by FMHY",
+      "hint": "Opens the site in the player. Controller support is limited.",
+      "on": "On {{site}}",
+      "keys": "Stick: pointer · A: click · Right stick: scroll · X: back · B: leave",
+      "exit": "Leave site"
+    }
   },
   "movie": {
     "localPlayerFailed": "Failed to start local player",

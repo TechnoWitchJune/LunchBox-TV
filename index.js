@@ -42,6 +42,9 @@ const _bench = (label) =>
 // -- Sub-modules ---------------------------------------------------------------
 const blockStats = require("./src/ipc/blockStats");
 const siteTweaks = require("./src/ipc/siteTweaks");
+const { installNavGuard } = require("./src/ipc/navGuard");
+const adblock = require("./src/ipc/adblock");
+const registryIpc = require("./src/ipc/registry");
 const storageIpc = require("./src/ipc/storage");
 const downloadsIpc = require("./src/ipc/downloads");
 const downloaderInstall = require("./src/ipc/downloaderInstall");
@@ -387,6 +390,23 @@ function stripFrameHeaders(details, callback) {
 
 const blockDownloads = (event) => event.preventDefault();
 
+// Hostnames from BLOCKED_HOSTS ("*://*.x.com/*" → x.com and subdomains).
+const BLOCKED_HOSTNAMES = BLOCKED_HOSTS.map((pat) =>
+  pat
+    .replace(/^\*:\/\//, "")
+    .split("/")[0]
+    .replace(/^\*\./, ""),
+);
+function isBlockedHost(url) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return BLOCKED_HOSTNAMES.some((h) => host === h || host.endsWith("." + h));
+}
+
 function ensureTrailerSession() {
   const trailerSession = session.fromPartition("persist:trailer");
   if (trailerConfigured) return trailerSession;
@@ -397,9 +417,10 @@ function ensureTrailerSession() {
     stripFrameHeaders,
   );
   // Trailer: block ads only (no media intercept needed)
-  trailerSession.webRequest.onBeforeRequest({ urls: BLOCKED_HOSTS }, (_, cb) =>
-    cb({ cancel: true }),
+  trailerSession.webRequest.onBeforeRequest({ urls: ["<all_urls>"] }, (d, cb) =>
+    cb(isBlockedHost(d.url) ? { cancel: true } : adblock.check(d) || {}),
   );
+  adblock.attach(trailerSession);
   // YouTube consent cookie → suppress consent gate (trailer session only)
   setYoutubeConsentCookies(trailerSession);
   return trailerSession;
@@ -421,43 +442,54 @@ function setupPlayerSession(playerSession) {
   // which uses the player partition). Video/subtitle downloads go exclusively
   // through the app's own download manager, never through the webview.
   playerSession.on("will-download", blockDownloads);
+  adblock.attach(playerSession);
   playerSession.webRequest.onHeadersReceived(
     { urls: ["*://*/*"] },
     stripFrameHeaders,
   );
 
-  // Player session: block ads + intercept m3u8/vtt URLs for renderer
-  const MEDIA_URLS = [
-    "*://*/*.m3u8*",
-    "*://*/*.m3u8",
-    "*://*/*.vtt*",
-    "*://*/*.vtt",
-  ];
+  // Every request: the host list, then the filter lists (Phase 3), then
+  // m3u8 / subtitle capture for whatever is let through.
   playerSession.webRequest.onBeforeRequest(
-    { urls: [...BLOCKED_HOSTS, ...MEDIA_URLS] },
+    { urls: ["<all_urls>"] },
     (details, callback) => {
       const { url } = details;
-      const isMedia = url.includes(".m3u8") || url.includes(".vtt");
-      if (!isMedia) {
+      if (isBlockedHost(url)) {
         blockStats.recordBlockedRequest(url);
         callback({ cancel: true });
         return;
       }
-      // Media URL: check if it also happens to be on a blocked domain
-      try {
-        const host = new URL(url).hostname;
-        const blocked = BLOCKED_HOSTS.some((pat) => {
-          const hostPat = pat.replace(/^\*:\/\//, "").split("/")[0];
-          return hostPat.startsWith("*.")
-            ? host.endsWith(hostPat.slice(1))
-            : host === hostPat || host === hostPat.replace(/^\*\./, "");
-        });
-        if (blocked) {
+      // A site on FMHY's unsafe list (FMHYFilterlist) never loads in the
+      // player, as a page or a frame; the player shows why (Phase 3 WP3).
+      if (
+        details.resourceType === "mainFrame" ||
+        details.resourceType === "subFrame"
+      ) {
+        const unsafe = registryIpc.unsafeFor(url);
+        if (unsafe) {
           blockStats.recordBlockedRequest(url);
+          const mw = getMainWindow();
+          if (mw && !mw.isDestroyed())
+            mw.webContents.send("player-unsafe-blocked", {
+              url,
+              ...unsafe,
+              mainFrame: details.resourceType === "mainFrame",
+            });
           callback({ cancel: true });
           return;
         }
-      } catch {}
+      }
+      const verdict = adblock.check(details);
+      if (verdict) {
+        blockStats.recordBlockedRequest(url);
+        callback(verdict);
+        return;
+      }
+      const isMedia = url.includes(".m3u8") || url.includes(".vtt");
+      if (!isMedia) {
+        callback({});
+        return;
+      }
       // Pass through + notify renderer
       const mw = getMainWindow();
       if (mw && !mw.isDestroyed()) {
@@ -591,6 +623,10 @@ function createWindow() {
         wc.once("destroyed", () => playerWcIds.delete(wc.id));
         // Per-site CSS (e.g. show only the player on KinoHub)
         siteTweaks.attach(wc);
+        // An ad may not navigate the player to another site (Phase 3 WP0)
+        installNavGuard(wc, (from, to) =>
+          console.warn("[player] blocked off-site navigation", from, "→", to),
+        );
       }
     } catch {}
 
@@ -660,6 +696,7 @@ blockStats.init(getMainWindow);
 discordRpc.register(ipcMain);
 libraryIpc.register(getMainWindow);
 themesIpc.register(getMainWindow);
+registryIpc.register();
 windowPrefs.register(getMainWindow);
 
 // get-block-stats lives with its data
@@ -783,6 +820,9 @@ ipcMain.handle(
     // Block all popup windows from the streaming site and any nested frames
     installPopupHandler(pipWindow.webContents);
     siteTweaks.attach(pipWindow.webContents);
+    installNavGuard(pipWindow.webContents, (from, to) =>
+      console.warn("[pip] blocked off-site navigation", from, "→", to),
+    );
 
     // If the site uses <webview> elements (unlikely but safe), block there too
     pipWindow.webContents.on("did-attach-webview", (_, wc) => {
@@ -859,6 +899,10 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     _bench("app ready");
+    // Filter lists: cached engine now, background refresh when stale.
+    adblock.init();
+    // FMHY registry: sync now if stale, then every 12 h (Phase 3 WP2).
+    registryIpc.init();
     // Carry the shared pre-profiles player cookies (captcha clearances…)
     // into each profile once, before any player loads. Bounded so a slow
     // disk can't hold up startup.

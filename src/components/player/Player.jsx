@@ -46,6 +46,9 @@ import {
   initialProgressState,
   resumeTarget,
 } from "./progress";
+import { useSourceChain } from "./useSourceChain";
+import SitePadCursor from "./SitePadCursor";
+import { rankSites, siteUrl, siteHost, tier5Headings } from "../../utils/tier5";
 
 const overlayStyle = (zIndex, background) => ({
   position: "absolute",
@@ -105,6 +108,13 @@ function useGamepadEnabled() {
  * @param {(result) => void} [props.onSample]  every sample, before saving
  * @param {({remaining, duration}) => void} [props.onProgressSaved]
  * @param {React.RefObject} [props.webviewRef]
+ * @param {string|null} [props.chainKey]  what's playing (title + episode):
+ *   turns on the source chain (useSourceChain); null = off
+ * @param {string|null} [props.titleKey]  series-level key for the chain's
+ *   remembered winner
+ * @param {boolean} [props.isAnime]
+ * @param {object|null} [props.tier5Media]  { type, tmdbId, seasonId?,
+ *   episodeId? } for "Watch on ⟨site⟩" when no source plays (Tier 5)
  */
 export default function Player({
   stream,
@@ -132,6 +142,10 @@ export default function Player({
   onSample,
   onProgressSaved,
   webviewRef: externalWebviewRef,
+  chainKey = null,
+  titleKey = null,
+  isAnime = false,
+  tier5Media = null,
   children,
 }) {
   const { t } = useTranslation();
@@ -176,6 +190,20 @@ export default function Player({
   }, [filled]);
   // pipOpen: the main webview shows about:blank, the pop-out has the stream
   const [pipOpen, setPipOpen] = useState(false);
+  // Tier 5: an FMHY site open in the player ({ entry, url }), or null
+  const [site, setSite] = useState(null);
+  // Source chain: try the next source when this one doesn't play (§7.4).
+  const chain = useSourceChain({
+    webviewRef,
+    stream,
+    sources,
+    chainKey,
+    titleKey,
+    isAnime,
+    paused: pipOpen,
+  });
+  const chainLabel = (id) =>
+    PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
   const pipWebContentsIdRef = useRef(null);
 
   // Latest callbacks, read from intervals without restarting them
@@ -251,7 +279,7 @@ export default function Player({
 
   useEffect(() => {
     const wv = webviewRef.current;
-    if (!wv || !gamepadEnabled) return;
+    if (!wv || !gamepadEnabled || site) return;
     // Is the app window focused (the page, or the player inside it)? The
     // guest's pad loop only listens while it is (not while you're in a game).
     const appFocused = () =>
@@ -290,7 +318,7 @@ export default function Player({
       } catch {}
     };
     // playerSource: the webview is remounted when the UA mode changes
-  }, [gamepadEnabled, playerSource, webviewRef]);
+  }, [gamepadEnabled, playerSource, webviewRef, site]);
 
   // ── Fullscreen: keep the native Fullscreen API from taking the whole app
   // (vidsrc / 2embed). Other sources do fullscreen via CSS internally.
@@ -440,6 +468,44 @@ export default function Player({
     webviewRef,
   ]);
 
+  // A source page on FMHY's unsafe list is blocked in the main process; say
+  // so (the chain, if on, also moves on: the load fails).
+  const [unsafeBlock, setUnsafeBlock] = useState(null);
+  const currentUrl = isAsync ? resolvedPlayerUrl : directUrl;
+  useEffect(() => setUnsafeBlock(null), [currentUrl]);
+  // Another source or title leaves the site.
+  useEffect(() => setSite(null), [currentUrl]);
+
+  // Tier 5 candidates, read from the FMHY registry once nothing played.
+  const [sites, setSites] = useState(null);
+  const exhausted = chain.status === "exhausted";
+  useEffect(() => {
+    if (!exhausted || !window.electron?.registry) return;
+    let live = true;
+    (async () => {
+      const byHeading = {};
+      for (const h of tier5Headings({ isAnime }))
+        byHeading[h] = (await window.electron.registry.entries(h)) || [];
+      // Check the best 20 are up (parallel, a few seconds, cached), then
+      // offer the best 6 that are.
+      const top = rankSites(byHeading, { isAnime, limit: 20 });
+      const health =
+        (await window.electron.registry.health?.(top.map((e) => e.id))) || {};
+      if (live) setSites(rankSites(byHeading, { isAnime, health, limit: 6 }));
+    })().catch(() => live && setSites([]));
+    return () => {
+      live = false;
+    };
+  }, [exhausted, isAnime]);
+  const openSite = (entry) =>
+    setSite({ entry, url: siteUrl(entry, tier5Media) });
+  useEffect(() => {
+    const h = window.electron?.onPlayerUnsafeBlocked?.((d) => {
+      if (d?.mainFrame) setUnsafeBlock(d);
+    });
+    return () => h && window.electron.offPlayerUnsafeBlocked(h);
+  }, []);
+
   // ── Render ─────────────────────────────────────────────────────────────
   const activeUrl = isAsync ? resolvedPlayerUrl : directUrl;
   const awaitingUrl = isAsync && !resolvedPlayerUrl;
@@ -468,6 +534,128 @@ export default function Player({
               </span>
             </>
           )}
+        </div>
+      )}
+
+      {/* Source chain: which source it's trying, and a way to move on */}
+      {chain.status === "trying" && !pipOpen && (
+        <div className="player-chain" role="status" data-chain="trying">
+          <span>
+            {t("player.chain.trying", {
+              source: chainLabel(chain.source),
+              n: chain.index + 1,
+              total: chain.total,
+            })}
+          </span>
+          <button
+            type="button"
+            className="player-overlay-btn"
+            data-chain-next
+            onClick={chain.skip}
+          >
+            {t("player.chain.next")}
+          </button>
+        </div>
+      )}
+      {chain.status === "exhausted" && !pipOpen && !site && (
+        <div
+          className="player-chain-none"
+          data-chain="exhausted"
+          style={{ ...overlayStyle(12, "rgba(0,0,0,0.88)"), gap: "0.625rem" }}
+        >
+          <span style={{ fontSize: "1rem", color: "var(--text)" }}>
+            {t("player.chain.exhausted")}
+          </span>
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
+            {t("player.chain.exhaustedHint")}
+          </span>
+          <button
+            type="button"
+            className="player-overlay-btn"
+            data-chain-retry
+            onClick={chain.retry}
+          >
+            {t("player.chain.retry")}
+          </button>
+          {sites?.length > 0 && (
+            <div className="player-sites" data-tier5>
+              <span style={{ fontSize: "0.8125rem", color: "var(--text2)" }}>
+                {t("player.sites.title")}
+              </span>
+              <div className="player-sites__list">
+                {sites.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    className="player-overlay-btn player-sites__item"
+                    data-tier5-site={e.id}
+                    onClick={() => openSite(e)}
+                  >
+                    {e.tier === 2 ? "🌟 " : e.tier === 1 ? "⭐ " : ""}
+                    {e.name}
+                  </button>
+                ))}
+              </div>
+              <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
+                {t("player.sites.hint")}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tier 5: a website in the player, driven with a pad cursor */}
+      {site && !pipOpen && (
+        <>
+          <div className="player-site-bar" data-site-mode={siteHost(site.url)}>
+            <span>{t("player.sites.on", { site: siteHost(site.url) })}</span>
+            <span className="player-site-bar__keys">
+              {t("player.sites.keys")}
+            </span>
+            <button
+              type="button"
+              className="player-overlay-btn"
+              data-site-exit
+              onClick={() => setSite(null)}
+            >
+              {t("player.sites.exit")}
+            </button>
+          </div>
+          {gamepadEnabled && (
+            <SitePadCursor
+              webviewRef={webviewRef}
+              onExit={() => setSite(null)}
+            />
+          )}
+        </>
+      )}
+
+      {/* Blocked: the source is on FMHY's unsafe list */}
+      {unsafeBlock && chain.status !== "trying" && !pipOpen && (
+        <div
+          className="player-unsafe"
+          data-unsafe-block={unsafeBlock.domain}
+          role="alert"
+          style={{ ...overlayStyle(13, "rgba(0,0,0,0.97)"), gap: "0.625rem" }}
+        >
+          <span style={{ fontSize: "1rem", color: "var(--text)" }}>
+            {t("player.unsafe.title", { site: unsafeBlock.domain })}
+          </span>
+          {unsafeBlock.reason && (
+            <span
+              style={{
+                fontSize: "0.8125rem",
+                color: "var(--text3)",
+                maxWidth: "36rem",
+                textAlign: "center",
+              }}
+            >
+              {t("player.unsafe.reason", { reason: unsafeBlock.reason })}
+            </span>
+          )}
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
+            {t("player.unsafe.hint")}
+          </span>
         </div>
       )}
 
@@ -543,7 +731,7 @@ export default function Player({
         // to the WebContents, so it can't be unset on a reused webview.
         key={cleanUa ? "ua-clean" : "ua-default"}
         useragent={cleanUa ? CLEAN_USER_AGENT : undefined}
-        src={pipOpen ? "about:blank" : activeUrl || "about:blank"}
+        src={pipOpen ? "about:blank" : site?.url || activeUrl || "about:blank"}
         partition={partition}
         allowpopups="false"
         sandbox="allow-scripts allow-same-origin allow-forms"
