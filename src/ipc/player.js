@@ -950,10 +950,115 @@ function register(getMainWindow, { writeSecretMigration }) {
     }
   });
 
+  // ── Video state for the source chain (Phase 3 WP1) ────────────────────────
+  // The best <video> across every frame of a player webview: one that's
+  // playing, else one that knows its duration. `nudge`: press play on a
+  // video that's found but paused (players that don't autoplay). Only the
+  // app window may call it, and only on a player webview.
+  const FRAME_TIMEOUT_MS = 1000;
+  ipcMain.handle("player-video-state", async (event, webContentsId, opts) => {
+    try {
+      const mw = getMainWindow();
+      if (!mw || event.sender !== mw.webContents) return null;
+      const { webContents } = require("electron");
+      const { isPlayerSession } = require("./playerPartitions");
+      const wc = webContents.fromId(webContentsId);
+      if (!wc || wc.isDestroyed() || !isPlayerSession(wc.session)) return null;
+      const nudge = !!opts?.nudge;
+      const frames = [];
+      const collect = (frame) => {
+        frames.push(frame);
+        for (const child of frame.frames || []) collect(child);
+      };
+      collect(wc.mainFrame);
+      const JS = `(() => {
+        const vs = [...document.querySelectorAll('video')];
+        const ok = (v) => v.duration > 0 && v.duration !== Infinity;
+        const v = vs.find((x) => ok(x) && !x.paused) || vs.find(ok);
+        if (!v) return null;
+        if (${nudge} && v.paused) { try { v.play().catch(() => {}); } catch (e) {} }
+        return { duration: v.duration, currentTime: v.currentTime, paused: v.paused, readyState: v.readyState };
+      })()`;
+      // All frames at once, each with a time limit: a frame that never
+      // answers (a script stuck in a loop, a frame torn down mid-call) must
+      // not hold up the answer, or the source chain never moves on.
+      const results = await Promise.all(
+        frames.map((frame) =>
+          Promise.race([
+            frame.executeJavaScript(JS).catch(() => null),
+            new Promise((r) => setTimeout(() => r(null), FRAME_TIMEOUT_MS)),
+          ]),
+        ),
+      );
+      const found = results.filter(Boolean);
+      return found.find((r) => !r.paused) || found[0] || null;
+    } catch {
+      return null;
+    }
+  });
+
   // ── Seek the video in whichever frame holds it ────────────────────────────
   // Counterpart of query-video-progress, for resume and the reset guard on
   // players nested in cross-origin iframes. Only the app window may call it,
   // and only on a player webview.
+  // Tier 5 site mode (Phase 3 WP4): the app draws a pad cursor over the
+  // player and turns A / the right stick into real mouse input in the guest.
+  // { type: "move" | "click" | "wheel" | "back", x, y, dy } in guest CSS px.
+  ipcMain.handle("player-pointer", async (event, webContentsId, input) => {
+    try {
+      const mw = getMainWindow();
+      if (!mw || event.sender !== mw.webContents) return false;
+      const { webContents } = require("electron");
+      const { isPlayerSession } = require("./playerPartitions");
+      const wc = webContents.fromId(webContentsId);
+      if (!wc || wc.isDestroyed() || !isPlayerSession(wc.session)) return false;
+      const x = Math.round(Number(input?.x) || 0);
+      const y = Math.round(Number(input?.y) || 0);
+      switch (input?.type) {
+        case "move":
+          wc.sendInputEvent({ type: "mouseMove", x, y });
+          return true;
+        case "click":
+          wc.focus();
+          wc.sendInputEvent({ type: "mouseMove", x, y });
+          wc.sendInputEvent({
+            type: "mouseDown",
+            x,
+            y,
+            button: "left",
+            clickCount: 1,
+          });
+          wc.sendInputEvent({
+            type: "mouseUp",
+            x,
+            y,
+            button: "left",
+            clickCount: 1,
+          });
+          return true;
+        case "wheel": {
+          const dy = Math.max(-2000, Math.min(2000, Number(input?.dy) || 0));
+          wc.sendInputEvent({
+            type: "mouseWheel",
+            x,
+            y,
+            deltaX: 0,
+            deltaY: -dy,
+            canScroll: true,
+          });
+          return true;
+        }
+        case "back":
+          if (wc.navigationHistory?.canGoBack()) wc.navigationHistory.goBack();
+          return true;
+        default:
+          return false;
+      }
+    } catch {
+      return false;
+    }
+  });
+
   ipcMain.handle("seek-video", async (event, webContentsId, seconds) => {
     try {
       const mw = getMainWindow();

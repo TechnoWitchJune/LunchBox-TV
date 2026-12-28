@@ -116,7 +116,6 @@ export const tmdbFetch = async (path, apiKey) => {
 // https://vsembed.su/api/
 // https://peachify.top/
 // https://vidfast.vc
-// https://vidlove.cc/#embed
 // https://rentry.co/aetherdomains
 // https://vidrift.net/docs
 // https://vidnest.fun
@@ -166,25 +165,6 @@ export const PLAYER_SOURCES = [
     tvUrl: (id, season, ep) => `https://vidfast.vc/tv/${id}/${season}/${ep}`,
   },
   {
-    id: "vidlove",
-    label: "Vidlove",
-    tag: null,
-    note: null,
-    supportsProgress: true,
-    colorParam: "primarycolor", // hex without # → e.g. "e50914"
-    params: {
-      autoplay: "true",
-      autonext: "false",
-      tour: "true",
-      showNextEpisode: "false",
-      hideautonext: "true",
-      hidenextbutton: "true",
-    },
-    movieUrl: (id) => `https://player.vidlove.cc/embed/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://player.vidlove.cc/embed/tv/${id}/${season}/${ep}`,
-  },
-  {
     id: "aether",
     label: "Aether",
     tag: null,
@@ -193,9 +173,14 @@ export const PLAYER_SOURCES = [
     colorParam: null,
     langParam: null,
     params: {},
-    movieUrl: (id) => `https://aether.ist/media/tmdb-movie-${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://aether.ist/media/tmdb-tv-${id}/${season}/${ep}`,
+    movieUrl: (id) => `https://aether.st/media/tmdb-movie-${id}`,
+    // P-Stream route: TMDB *season and episode ids*, not numbers. Numbers
+    // silently open S1E1, so without the ids we open the show and let it
+    // resume / pick instead.
+    tvUrl: (id, _season, _ep, ids) =>
+      ids?.seasonId && ids?.episodeId
+        ? `https://aether.st/media/tmdb-tv-${id}/${ids.seasonId}/${ids.episodeId}`
+        : `https://aether.st/media/tmdb-tv-${id}`,
   },
   {
     id: "vidrift",
@@ -305,6 +290,8 @@ export const getSourceUrl = (
   // Optional: accent hex (with or without #) and subtitle ISO lang code
   accentColor = null,
   subtitleLang = null,
+  // TV only: TMDB { seasonId, episodeId } for sources that route by id
+  tvIds = null,
 ) => {
   const src =
     PLAYER_SOURCES.find((s) => s.id === sourceId) ?? PLAYER_SOURCES[0];
@@ -313,7 +300,7 @@ export const getSourceUrl = (
   // Movie-only source requested for a series -> no URL
   if (type !== "movie" && !src.tvUrl) return null;
   const baseUrl =
-    type === "movie" ? src.movieUrl(id) : src.tvUrl(id, season, ep);
+    type === "movie" ? src.movieUrl(id) : src.tvUrl(id, season, ep, tvIds);
   const url = new URL(baseUrl);
 
   Object.entries(src.params || {}).forEach(([key, value]) => {

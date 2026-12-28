@@ -12,6 +12,16 @@ contextBridge.exposeInMainWorld("electron", {
   },
   offM3u8Found: (h) => ipcRenderer.removeListener("m3u8-found", h),
 
+  // A player page or frame on FMHY's unsafe list was blocked:
+  // cb receives { url, domain, reason, mainFrame }
+  onPlayerUnsafeBlocked: (cb) => {
+    const h = (_, d) => cb(d);
+    ipcRenderer.on("player-unsafe-blocked", h);
+    return h;
+  },
+  offPlayerUnsafeBlocked: (h) =>
+    ipcRenderer.removeListener("player-unsafe-blocked", h),
+
   // subtitle capture (.vtt / .srt), cb receives { url, lang }
   onSubtitleFound: (cb) => {
     const h = (_, data) => cb(data);
@@ -151,6 +161,22 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
+  // FMHY registry (Phase 3)
+  registry: {
+    status: () => ipcRenderer.invoke("registry-status"),
+    syncNow: () => ipcRenderer.invoke("registry-sync-now"),
+    headings: (sectionId) => ipcRenderer.invoke("registry-headings", sectionId),
+    entries: (headingId, opts) =>
+      ipcRenderer.invoke("registry-entries", headingId, opts),
+    search: (q, opts) => ipcRenderer.invoke("registry-search", q, opts),
+    changes: (opts) => ipcRenderer.invoke("registry-changes", opts),
+    unsafe: (url) => ipcRenderer.invoke("registry-unsafe", url),
+    health: (ids) => ipcRenderer.invoke("registry-health", ids),
+  },
+  playerPointer: (webContentsId, input) =>
+    ipcRenderer.invoke("player-pointer", webContentsId, input),
+  playerVideoState: (webContentsId, opts) =>
+    ipcRenderer.invoke("player-video-state", webContentsId, opts),
   seekVideo: (webContentsId, seconds) =>
     ipcRenderer.invoke("seek-video", webContentsId, seconds),
   videoControl: (webContentsId, action) =>

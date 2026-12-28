@@ -26,11 +26,17 @@ export function unbindProfileSettings() {
 const copy = (v) =>
   v !== null && typeof v === "object" ? structuredClone(v) : v;
 
+// Sources that were removed (site gone): a saved pick falls back to the
+// default instead of pointing at nothing.
+const REMOVED_SOURCES = new Set(["vidlove"]);
+const savedSource = (v) =>
+  v === "allmanga" ? "hianime" : REMOVED_SOURCES.has(v) ? null : v;
+
 export const storage = {
   get(key) {
     if (isProfileKey(key)) {
       const v = profileBinding?.values[key];
-      if (key === "playerSource" && v === "allmanga") return "hianime";
+      if (key === "playerSource") return savedSource(v ?? null);
       return v === undefined ? null : copy(v);
     }
     try {
@@ -40,7 +46,7 @@ export const storage = {
         raw = localStorage.getItem(PREFIX + "allmangaDubMode");
       }
       const value = raw ? JSON.parse(raw) : null;
-      if (key === "playerSource" && value === "allmanga") return "hianime";
+      if (key === "playerSource") return savedSource(value);
       return value;
     } catch {
       return null;

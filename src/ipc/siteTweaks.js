@@ -3,7 +3,8 @@
 // window) to strip a streaming site down to just its player.
 //
 // Add a new entry to SITE_RULES to tweak another site. `hosts` matches the
-// hostname itself and all its subdomains.
+// hostname itself and all its subdomains. Optional `js` runs in the page's
+// main frame as soon as each navigation commits (site preferences etc.).
 
 // Builds the CSS that hides the whole page except `selector`, which then fills
 // the entire view on a black background.
@@ -42,6 +43,21 @@ function hideCss(...selectors) {
   return `${selectors.join(",\n")} { display: none !important; }`;
 }
 
+// movie-web / P-Stream forks (Aether) load their pop-under and fake-captcha
+// ad scripts only while the persisted `enableAds` preference is on (their own
+// /noads route turns it off). Turn it off before the app reads it; if the ads
+// already got in on this first load, reload once without them.
+const MW_NO_ADS_JS = `(() => {
+  try {
+    const key = "__MW::preferences";
+    const saved = JSON.parse(localStorage.getItem(key) || "null") || { state: {}, version: 0 };
+    if (saved.state && saved.state.enableAds === false) return;
+    saved.state = { ...(saved.state || {}), enableAds: false };
+    localStorage.setItem(key, JSON.stringify(saved));
+    if (document.getElementById("profiton-pops-script") || document.getElementById("shuffle-script")) location.reload();
+  } catch {}
+})()`;
+
 const SITE_RULES = [
   {
     // KinoHub: player picker + player only
@@ -49,7 +65,8 @@ const SITE_RULES = [
     css: onlyElementCss("section.player_section"),
   },
   {
-    hosts: ["aether.ist"],
+    hosts: ["aether.st", "aether.ist"],
+    js: MW_NO_ADS_JS,
     css: hideCss(
       "div:has(> .top-content)",
       // top bar
@@ -62,6 +79,13 @@ const SITE_RULES = [
       // Skip to next episode button
       'button.tabbable.p-2.rounded-full:has(> span.text-xl > svg[width="18"][height="18"])',
     ),
+  },
+
+  // VidSrc: an invisible full-page div at the top z-index swallows the first
+  // click for a pop-under (the window is denied, so the click just vanishes).
+  {
+    hosts: ["vsembed.su"],
+    css: hideCss("#dontfoid"),
   },
 
   // try to remove popup ads (doesnt really work)
@@ -102,7 +126,9 @@ function attach(wc) {
       const rule = findRule(wc.getURL());
       if (!rule) return;
       // "user" origin: !important beats the site's own !important rules
-      wc.insertCSS(rule.css, { cssOrigin: "user" }).catch(() => {});
+      if (rule.css)
+        wc.insertCSS(rule.css, { cssOrigin: "user" }).catch(() => {});
+      if (rule.js) wc.executeJavaScript(rule.js).catch(() => {});
     } catch {}
   };
 
@@ -115,4 +141,4 @@ function attach(wc) {
   wc.on("did-navigate-in-page", apply);
 }
 
-module.exports = { attach, findRule, SITE_RULES };
+module.exports = { attach, findRule, SITE_RULES, MW_NO_ADS_JS };

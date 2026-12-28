@@ -605,6 +605,18 @@
     },
     "about": {
       "tagline": "A controller-first TV app for your couch. Built on streambert."
+    },
+    "fmhy": {
+      "title": "FMHY site list",
+      "desc": "LunchBox TV downloads FMHY's list of streaming sites and its list of unsafe sites every 12 hours. It feeds the sites offered when no source plays and the block on unsafe sites.",
+      "status": "{{sites}} sites, {{unsafe}} unsafe domains · updated {{when}}",
+      "never": "never",
+      "notYet": "Not downloaded yet",
+      "updated": "Updated",
+      "upToDate": "Already up to date",
+      "failed": "Couldn't reach FMHY. Will try again later",
+      "syncNow": "Download now",
+      "syncing": "Downloading…"
     }
   },
   "closeConfirm": {
@@ -1014,7 +1026,25 @@
     "alreadyDownloadedViewInDownloads": "Already downloaded - view in Downloads",
     "download": "Download",
     "noTrackingTitle": "No automatic progress tracking for this source",
-    "noTracking": "⚠ no tracking"
+    "noTracking": "⚠ no tracking",
+    "chain": {
+      "trying": "Trying {{source}}… ({{n}} of {{total}})",
+      "exhausted": "None of the sources could play this",
+      "exhaustedHint": "Try again, or pick a source from Source.",
+      "retry": "Try again"
+    },
+    "unsafe": {
+      "title": "{{site}} is on FMHY's unsafe list, so it was blocked",
+      "reason": "Why: {{reason}}",
+      "hint": "Pick another source from Source."
+    },
+    "sites": {
+      "title": "Watch on a site listed by FMHY",
+      "hint": "Opens the site in the player. Controller support is limited.",
+      "on": "On {{site}}",
+      "keys": "Stick: pointer · A: click · Right stick: scroll · X: back · B: leave",
+      "exit": "Leave site"
+    }
   },
   "movie": {
     "localPlayerFailed": "Failed to start local player",

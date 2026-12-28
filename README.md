@@ -8,8 +8,9 @@ LunchBox TV is a fork of [Streambert](https://github.com/truelockmc/streambert) 
 documented-API stream sources, and builds a 10-foot controller UI, profiles and an
 FMHY-backed source registry on top. Huge thanks to the upstream author and contributors.
 
-> **Status:** early development. Phases 0–2 (foundation, profiles, library and home, controller
-> and TV UI, branding, theming) are done; Phase 2's on-a-real-TV check is still to come.
+> **Status:** early development. Phases 0–3 (foundation, profiles, library and home, controller
+> and TV UI, branding, theming, the FMHY registry and source fallback) are done; Phase 2's
+> on-a-real-TV check is still to come.
 
 ## Features
 
@@ -38,6 +39,15 @@ FMHY-backed source registry on top. Huge thanks to the upstream author and contr
   and a high-contrast theme.
 - **Appearance:** themes (built-in or JSON files, contrast-checked), accent presets or a custom
   colour, and a background image or gradient. The logo and highlights follow the accent.
+- **Source fallback:** if a source doesn't play what you picked, the player moves on to the next one
+  by itself (a source that's down is left within a couple of seconds), and remembers the one that
+  worked for that title. If none play, it offers FMHY-listed sites that are up, opened in the player
+  with an on-screen controller cursor. Kid profiles don't get those sites.
+- **Ad blocking and safety:** filter-list ad blocking (EasyList, EasyPrivacy, uBlock Origin lists)
+  in the player and trailers, ads can't navigate the player to another site, and sites on FMHY's
+  unsafe list are blocked with the reason.
+- **FMHY site list:** FMHY's streaming list and unsafe list download in the background every
+  12 hours (Settings › Sources & accounts shows the status, with Download now).
 - **Downloads** through vid-dl, with progress and subtitle fetching.
 - **Power menu** on the side menu: log out, exit, sleep, restart or shut down; all but Log out
   ask first.
@@ -98,11 +108,12 @@ pushing a `v*` tag publishes a GitHub release with `SHA256SUMS.txt`.
 ## License
 
 GPL-3.0, inherited from Streambert — see [LICENSE](LICENSE). Forks must stay open source.
+Third-party code and data are credited in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Privacy
 
 LunchBox TV collects no data and depends on no central service of ours. The streaming sources,
-TMDB, and GitHub (for update checks) may still collect data. Built-in ad/tracker blocking helps but is not perfect.
+TMDB, GitHub (for update checks and FMHY's lists) and jsDelivr (FMHY's fallback mirror) may still collect data. Built-in ad/tracker blocking helps but is not perfect.
 
 ## Legal
 
