@@ -415,11 +415,19 @@ export function useMpvPlayback(o) {
   useEffect(() => {
     if (!o.padEnabled || !o.mpvOpen) return;
     const reader = createPadReader();
+    const log = (line, fresh) => window.electron?.mpv?.padLog?.(line, fresh);
+    const seen = new Map();
+    log("mpv open: pad loop started", true);
     const timer = setInterval(() => {
       const raw = navigator.getGamepads ? navigator.getGamepads() : [];
       const pads = [];
       for (const p of raw) {
         if (!p) continue;
+        const sig = padSignature(p);
+        if (seen.get(p.index) !== sig) {
+          seen.set(p.index, sig);
+          log(`pad ${p.index} "${p.id}" mapping="${p.mapping}" ${sig}`);
+        }
         const { pad, unmapped } = normalizePad(p);
         pads.push(pad);
         for (const b of unmapped) {
@@ -452,8 +460,14 @@ export function useMpvPlayback(o) {
           prompt: prompt.current ? "skip" : null,
           hasEpisodes: !!c.episodes?.seasons?.length,
         });
+        log(
+          `  → ${JSON.stringify(input)} menu=${!!st.current.menu} ⇒ ${JSON.stringify(a)}`,
+        );
         if (a.app) act(a.app);
-        for (const args of a.mpv || []) run(args);
+        for (const args of a.mpv || [])
+          Promise.resolve(run(args)).then((r) =>
+            log(`  mpv ${JSON.stringify(args)} → ${JSON.stringify(r)}`),
+          );
       }
     }, PAD_POLL_MS);
     return () => clearInterval(timer);
@@ -461,4 +475,16 @@ export function useMpvPlayback(o) {
   }, [o.padEnabled, o.mpvOpen]);
 
   return st;
+}
+
+// What a pad sends right now, for the controller log: pressed buttons (with
+// analog values) and every axis off its rest position.
+function padSignature(p) {
+  const b = [];
+  (p.buttons || []).forEach((x, i) => {
+    if (x && (x.pressed || x.value > 0.05))
+      b.push(x.value && x.value < 0.99 ? `${i}:${x.value.toFixed(2)}` : i);
+  });
+  const a = (p.axes || []).map((v) => (Math.abs(v) < 0.2 ? 0 : +v.toFixed(2)));
+  return `buttons=[${b.join(",")}] (${p.buttons?.length}) axes=[${a.join(",")}]`;
 }

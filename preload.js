@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld("electron", {
     get: (name) => ipcRenderer.invoke("mpv-get", name),
     stop: () => ipcRenderer.invoke("mpv-stop"),
     running: () => ipcRenderer.invoke("mpv-running"),
+    padLog: (line, fresh) =>
+      ipcRenderer.send("mpv-pad-log", String(line), !!fresh),
     onEvent: (cb) => {
       const h = (_, ev) => cb(ev);
       ipcRenderer.on("mpv-event", h);

@@ -648,6 +648,18 @@ function register(getMainWindow, { relayUrlBase }) {
   ipcMain.handle("mpv-stop", () => stop());
   ipcMain.handle("mpv-running", () => !!proc);
 
+  // Controller diagnostics while mpv is in front: what the pad really sends
+  // (raw layout, ids) goes to <tmp>/lunchbox-tv-pad.log, fresh per mpv run.
+  ipcMain.on("mpv-pad-log", (_, line, fresh) => {
+    try {
+      const f = path.join(os.tmpdir(), "lunchbox-tv-pad.log");
+      const text = `${new Date().toISOString()} ${String(line).slice(0, 600)}\n`;
+      if (fresh) fs.writeFileSync(f, text);
+      else if (!fs.existsSync(f) || fs.statSync(f).size < 2_000_000)
+        fs.appendFileSync(f, text);
+    } catch {}
+  });
+
   app.on("before-quit", () => {
     try {
       proc?.kill();
