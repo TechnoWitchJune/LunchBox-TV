@@ -955,6 +955,7 @@ function register(getMainWindow, { writeSecretMigration }) {
   // playing, else one that knows its duration. `nudge`: press play on a
   // video that's found but paused (players that don't autoplay). Only the
   // app window may call it, and only on a player webview.
+  const FRAME_TIMEOUT_MS = 1000;
   ipcMain.handle("player-video-state", async (event, webContentsId, opts) => {
     try {
       const mw = getMainWindow();
@@ -978,16 +979,19 @@ function register(getMainWindow, { writeSecretMigration }) {
         if (${nudge} && v.paused) { try { v.play().catch(() => {}); } catch (e) {} }
         return { duration: v.duration, currentTime: v.currentTime, paused: v.paused, readyState: v.readyState };
       })()`;
-      let best = null;
-      for (const frame of frames) {
-        try {
-          const r = await frame.executeJavaScript(JS);
-          if (!r) continue;
-          if (!r.paused) return r;
-          best = best || r;
-        } catch {}
-      }
-      return best;
+      // All frames at once, each with a time limit: a frame that never
+      // answers (a script stuck in a loop, a frame torn down mid-call) must
+      // not hold up the answer, or the source chain never moves on.
+      const results = await Promise.all(
+        frames.map((frame) =>
+          Promise.race([
+            frame.executeJavaScript(JS).catch(() => null),
+            new Promise((r) => setTimeout(() => r(null), FRAME_TIMEOUT_MS)),
+          ]),
+        ),
+      );
+      const found = results.filter(Boolean);
+      return found.find((r) => !r.paused) || found[0] || null;
     } catch {
       return null;
     }

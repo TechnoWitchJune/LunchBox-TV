@@ -11,6 +11,14 @@ import { chainOrder, judge, newAttempt } from "../../utils/sourceChain";
 import { getFailoverSource, setFailoverSource } from "../../utils/storage";
 
 const SAMPLE_MS = 1000;
+// A sample that takes longer counts as "nothing found", so the clock (and
+// the move to the next source) never waits on a page that doesn't answer.
+const SAMPLE_TIMEOUT_MS = 2000;
+const withTimeout = (p) =>
+  Promise.race([
+    Promise.resolve(p).catch(() => null),
+    new Promise((r) => setTimeout(() => r(null), SAMPLE_TIMEOUT_MS)),
+  ]);
 const memoryKey = (chainKey) => `chain:${chainKey}`;
 
 /**
@@ -72,6 +80,30 @@ export function useSourceChain({
     loadFailedFor.current = null;
   }, [playerSource]);
 
+  // The page didn't load at all (DNS failure, refused, offline…). Listen
+  // from the moment the webview exists (checked after every render): a
+  // refused connection fails in milliseconds, before the first sample.
+  useEffect(() => {
+    const wv = webviewRef.current;
+    if (!wv || watched.current === wv) return;
+    watched.current = wv;
+    wv.addEventListener("did-fail-load", (e) => {
+      // -3 is an aborted load (we switched source), not a failure.
+      if (!e.isMainFrame || e.errorCode === -3) return;
+      // Only the page we're on now; a late event from the previous
+      // source's aborted load must not fail this one.
+      const host = (u) => {
+        try {
+          return new URL(u).host;
+        } catch {
+          return "";
+        }
+      };
+      if (host(e.validatedURL) !== host(wv.getAttribute("src"))) return;
+      loadFailedFor.current = live.current.playerSource;
+    });
+  });
+
   const advance = useCallback(() => {
     const { state: s } = live.current;
     const next = s.index + 1;
@@ -90,30 +122,11 @@ export function useSourceChain({
       const wv = webviewRef.current;
       const a = attempt.current;
       if (!wv || !a || nudging.current) return;
-      if (watched.current !== wv) {
-        // The page didn't load at all (DNS failure, refused, offline…).
-        // -3 is an aborted load (we switched source), not a failure.
-        watched.current = wv;
-        wv.addEventListener("did-fail-load", (e) => {
-          if (!e.isMainFrame || e.errorCode === -3) return;
-          // Only the page we're on now; a late event from the previous
-          // source's aborted load must not fail this one.
-          const host = (u) => {
-            try {
-              return new URL(u).host;
-            } catch {
-              return "";
-            }
-          };
-          if (host(e.validatedURL) !== host(wv.getAttribute("src"))) return;
-          loadFailedFor.current = live.current.playerSource;
-        });
-      }
       const loadFailed = loadFailedFor.current === live.current.playerSource;
       let video = null;
       try {
-        video = await window.electron?.playerVideoState?.(
-          wv.getWebContentsId(),
+        video = await withTimeout(
+          window.electron?.playerVideoState?.(wv.getWebContentsId()),
         );
       } catch {}
       const { verdict, attempt: nextAttempt } = judge(
@@ -132,9 +145,11 @@ export function useSourceChain({
       } else if (verdict === "nudge") {
         nudging.current = true;
         try {
-          await window.electron?.playerVideoState?.(wv.getWebContentsId(), {
-            nudge: true,
-          });
+          await withTimeout(
+            window.electron?.playerVideoState?.(wv.getWebContentsId(), {
+              nudge: true,
+            }),
+          );
         } catch {}
         nudging.current = false;
       }
