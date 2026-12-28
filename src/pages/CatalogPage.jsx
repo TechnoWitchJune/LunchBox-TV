@@ -1,30 +1,21 @@
-// Catalog (design §6.5 "Catalog", Phase 3 WP6): what TMDB can't reach,
-// from the FMHY registry: Live TV, Live Sports, Sports Replays, Film
-// Archives, Classics / Public Domain. Each entry opens its site in the
-// SiteViewer. Sites are FMHY's picks, ranked as FMHY ranks them (🌟, ⭐,
-// then page order); FMHY's notes for a section show above it.
+// Live TV, interim (Phase 3 WP6): FMHY's Live TV sites from the registry,
+// each opened in the SiteViewer, ranked as FMHY ranks them (🌟, ⭐, then
+// page order). Phase 4.5 replaces this with channels played in our own
+// player (design §15.2); the other catalogue sections were dropped.
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { siteHost } from "../utils/tier5";
 
-export const CATALOG_TABS = [
-  { id: "liveTv", heading: "video/live-tv" },
-  { id: "liveSports", heading: "video/live-sports" },
-  { id: "sportsReplays", heading: "video/sports-replays" },
-  { id: "archives", heading: "video/film-archives" },
-  { id: "classics", heading: "video/classics-public-domain" },
-];
+const HEADING = "video/live-tv";
 
 const isSite = (e) => e.kind === 0 && /^https?:\/\//i.test(e.url || "");
 
 export default function CatalogPage({ onOpenSite }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState(CATALOG_TABS[0].id);
   const [entries, setEntries] = useState(null);
   const [status, setStatus] = useState(null);
   const [syncing, setSyncing] = useState(false);
-  const heading = CATALOG_TABS.find((x) => x.id === tab).heading;
 
   const loadStatus = () =>
     window.electron?.registry
@@ -39,13 +30,13 @@ export default function CatalogPage({ onOpenSite }) {
     let live = true;
     setEntries(null);
     window.electron?.registry
-      ?.entries(heading)
+      ?.entries(HEADING)
       .then((rows) => live && setEntries((rows || []).filter(isSite)))
       .catch(() => live && setEntries([]));
     return () => {
       live = false;
     };
-  }, [heading, status?.entries]);
+  }, [status?.entries]);
 
   const syncNow = async () => {
     setSyncing(true);
@@ -108,31 +99,8 @@ export default function CatalogPage({ onOpenSite }) {
       <div className="library-header">
         <div className="library-title">{t("catalog.title")}</div>
       </div>
-      <div
-        className="library-tabs"
-        data-tab-bar
-        role="tablist"
-        aria-label={t("catalog.title")}
-      >
-        {CATALOG_TABS.map(({ id }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={`library-tab${tab === id ? " active" : ""}`}
-            data-tab={id}
-            onClick={() => setTab(id)}
-          >
-            {t(`catalog.tabs.${id}`)}
-          </button>
-        ))}
-        <span className="library-tabs-hint">{t("library.tabsHint")}</span>
-      </div>
       <div className="catalog-note">{t("catalog.note")}</div>
-      <div className="library-panel" role="tabpanel" data-panel={tab}>
-        {body}
-      </div>
+      <div className="library-panel">{body}</div>
     </div>
   );
 }

@@ -6639,7 +6639,7 @@ button.search-result {
     white-space: nowrap;
 }
 
-/* Site viewer (Catalog, §7.6): a full-screen FMHY site in the player session. */
+/* Site viewer (Live TV, interim): a full-screen FMHY site in the player session. */
 
 .site-viewer {
     position: fixed;
@@ -6677,7 +6677,7 @@ button.search-result {
     color: var(--text3);
 }
 
-/* Catalog page: FMHY live TV, sports and archive sites. */
+/* Live TV page, interim: FMHY's Live TV sites. */
 
 .catalog-note {
     padding: 0.75rem 3rem 0;

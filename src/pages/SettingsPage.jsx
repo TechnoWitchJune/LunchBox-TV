@@ -647,7 +647,7 @@ function AboutBrand() {
 }
 
 // FMHY site list (Phase 3): when it last synced, how much it holds, Sync now.
-// Feeds Catalog, the "no source played" site list and the unsafe-site block.
+// Feeds Live TV, the "no source played" site list and the unsafe-site block.
 function FmhySection() {
   const { t } = useTranslation();
   const [st, setSt] = useState(null);

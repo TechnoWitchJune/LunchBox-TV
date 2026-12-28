@@ -1,4 +1,4 @@
-// A website from the FMHY catalog (Live TV, archives…), full screen in the
+// An FMHY Live TV site (the interim Live TV page), full screen in the
 // player's session: the same ad blocking, unsafe-site block, off-site
 // navigation guard and popup denial as the player (Phase 3 WP6). Driven
 // with the pad cursor (SitePadCursor); B, Escape or "Leave site" closes it.

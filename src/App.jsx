@@ -223,7 +223,7 @@ export default function App() {
   const [highlightDownload, setHighlightDownload] = useState(null);
   const [closeConfirm, setCloseConfirm] = useState(null); // { count }
   const [powerMenu, setPowerMenu] = useState(null); // { el } the Power button
-  // Catalog: an FMHY site open full screen ({ url, name }), or null
+  // Live TV: an FMHY site open full screen ({ url, name }), or null
   const [openSite, setOpenSite] = useState(null);
 
   // ── Load API key from secure storage on startup ──

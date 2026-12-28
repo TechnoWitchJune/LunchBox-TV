@@ -180,7 +180,7 @@ export const TVIcon = () => (
     <polyline points="17 2 12 7 7 2" />
   </svg>
 );
-// Catalog: a broadcast mast
+// Live TV: a broadcast mast
 export const LiveIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
     <circle cx="12" cy="11" r="2" />
