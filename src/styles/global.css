@@ -59,14 +59,19 @@
         color-mix(in srgb, var(--accent) 30%, transparent);
     --gold: #c8a84b;
     /* WP7 semantic tokens (§10.3). Themes set these; see utils/themeSchema.js. */
-    --focus-ring: #ffffff;
+    --focus-ring: var(--accent); /* a theme may set its own */
     --app-bg-image: none;
     --app-bg-dim: 0.6;
     --text: #f0f0f0;
     --text2: #c0c0c0;
     --text3: #909090;
-    --sidebar: 4.5rem;
-    --topbar: 3.5rem;
+    /* The side rail, slimmed like the header and footer (feedback): its
+       buttons are the header's height, inset by the same gap the avatar has
+       in the header. */
+    --rail-btn: 2.25rem;
+    --rail-inset: 0.375rem;
+    --sidebar: calc(var(--rail-btn) + 2 * var(--rail-inset));
+    --topbar: 2.25rem;
     --radius: 0.5rem;
     --font-display: "Bebas Neue", sans-serif;
     --font-body: "DM Sans", sans-serif;
@@ -117,6 +122,11 @@ body.has-app-bg::after {
     background: var(--bg);
     opacity: var(--app-bg-dim);
 }
+/* In the app (not the profile picker) it starts under the header. */
+body.has-app-bg:has(.topbar)::before,
+body.has-app-bg:has(.topbar)::after {
+    top: calc(var(--safe-y) + var(--topbar));
+}
 
 ::-webkit-scrollbar {
     width: 0.25rem;
@@ -148,27 +158,39 @@ body.has-app-bg::after {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 1rem 0;
-    gap: 0.375rem;
+    padding: var(--rail-inset) 0;
+    gap: 0.25rem;
     z-index: 100;
 }
 
 .sidebar-logo {
-    width: 2.75rem;
-    height: 2.75rem;
-    margin-bottom: 0.75rem;
-    cursor: pointer;
-    transition: filter 0.2s;
+    /* A rail button's size: the rail's inset all round it. */
+    width: var(--rail-btn);
+    height: var(--rail-btn);
+    margin-bottom: 0.5rem;
     flex-shrink: 0;
     overflow: visible;
 }
 
-/* The mark (AppLogo): branding/logo.png as a mask, filled with the accent. */
+/* The mark (AppLogo, feedback.md): a rounded square of the accent with
+   branding/logo.png on it as a mask in the text colour. The square is the
+   size the rail logo's highlight used to be (logo + the accent band round
+   it), so the mark sits inset by about that band. */
 .app-logo {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 6%;
+    border-radius: 22%;
+    background: var(--accent);
+}
+
+.app-logo-mark {
     display: block;
     width: 100%;
     height: 100%;
-    background-color: var(--accent);
+    background-color: var(--text);
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-position: center;
@@ -178,16 +200,11 @@ body.has-app-bg::after {
 }
 
 .sidebar-logo {
-    transition: filter 0.2s;
-    filter: drop-shadow(0 0 0.375rem var(--accent-glow, color-mix(in srgb, var(--accent) 45%, transparent)));
-}
-
-.sidebar-logo:hover {
-    filter: drop-shadow(0 0 0.75rem var(--accent-glow, color-mix(in srgb, var(--accent) 70%, transparent)));
+    cursor: default;
 }
 
 .sidebar-sep {
-    width: 2rem;
+    width: 1.5rem;
     height: 1px;
     background: var(--border);
     margin: 0.375rem 0;
@@ -197,18 +214,27 @@ body.has-app-bg::after {
 .sidebar {
     /* Expands over the page (labels) when hovered or focused (§17.5 WP3). */
     align-items: stretch;
-    padding-left: 0.875rem;
-    padding-right: 0.875rem;
+    padding-left: var(--rail-inset);
+    padding-right: var(--rail-inset);
     overflow: hidden;
     transition:
         width 0.18s ease,
-        box-shadow 0.18s ease;
+        box-shadow 0.18s ease,
+        z-index 0s linear 0.18s; /* drops back once it has folded */
 }
 
+/* Expanded, it covers the hint footer too (feedback.md): the footer sits
+   above dialogs, so the open menu goes just above it. Only while hovered
+   or focused, which a dialog's backdrop or focus trap rules out. */
 .sidebar:hover,
 .sidebar:focus-within {
-    width: 12.5rem;
+    width: 11rem;
     box-shadow: 0.5rem 0 2rem rgba(0, 0, 0, 0.45);
+    z-index: 15001;
+    transition:
+        width 0.18s ease,
+        box-shadow 0.18s ease,
+        z-index 0s;
 }
 
 .sidebar .sidebar-brand {
@@ -217,13 +243,14 @@ body.has-app-bg::after {
 
 .sidebar-btn {
     width: 100%;
-    min-width: 2.75rem;
-    height: 2.75rem;
+    min-width: var(--rail-btn);
+    height: var(--rail-btn);
     border-radius: var(--radius);
     display: flex;
     align-items: center;
-    gap: 0.875rem;
-    padding: 0 0.75rem;
+    gap: 0.75rem;
+    /* The icon centred in the folded button. */
+    padding: 0 calc((var(--rail-btn) - 1.125rem) / 2);
     border: none;
     background: transparent;
     color: var(--text3);
@@ -243,12 +270,12 @@ body.has-app-bg::after {
 }
 
 .sidebar-btn svg {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.125rem;
+    height: 1.125rem;
 }
 
 .sidebar-btn-label {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 600;
     opacity: 0;
     transition: opacity 0.15s;
@@ -270,18 +297,18 @@ body.has-app-bg::after {
 
 .sidebar-badge {
     position: absolute;
-    top: 0.25rem;
-    left: 1.75rem;
-    min-width: 1rem;
-    height: 1rem;
-    border-radius: 0.5rem;
+    top: 0.125rem;
+    left: 1.25rem;
+    min-width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 0.4375rem;
     background: var(--accent);
     color: white;
-    font-size: 0.625rem;
+    font-size: 0.5625rem;
     font-weight: 700;
-    line-height: 1rem;
+    line-height: 0.875rem;
     text-align: center;
-    padding: 0 0.25rem;
+    padding: 0 0.1875rem;
 }
 
 /* ── Top bar (§17.5 WP3) ───────────────────────────────────────────────── */
@@ -295,13 +322,17 @@ body.has-app-bg::after {
     align-items: center;
     justify-content: flex-end;
     gap: 0.875rem;
-    padding: 0 1.5rem;
-    background: linear-gradient(to bottom, var(--bg) 55%, transparent);
-    pointer-events: none;
-}
-
-.topbar > * {
-    pointer-events: auto;
+    /* The avatar sits as far from the right edge as from the top and
+       bottom (feedback.md): the right padding is its vertical gap. */
+    /* Search box and avatar about the title's letter height (1.26rem). */
+    --topbar-avatar: 1.5rem;
+    /* (Less the 1px bottom border, which the height includes.) */
+    padding: 0 calc((var(--topbar) - 1px - var(--topbar-avatar)) / 2) 0
+        1.25rem;
+    /* A solid header (feedback.md), the twin of the hint footer: the page,
+       and the app background picture / gradient, start below it. */
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
 }
 
 .topbar-search {
@@ -311,21 +342,21 @@ body.has-app-bg::after {
     /* Fills the bar from the rail to the clock. */
     flex: 1;
     min-width: 0;
-    height: 2.25rem;
-    padding: 0 0.875rem;
-    border-radius: 1.125rem;
+    height: var(--topbar-avatar);
+    padding: 0 0.75rem;
+    border-radius: calc(var(--topbar-avatar) / 2);
     border: 1px solid var(--border);
     background: var(--surface2);
     color: var(--text3);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: 0.75rem;
     cursor: text;
     text-align: left;
 }
 
 .topbar-search svg {
-    width: 1rem;
-    height: 1rem;
+    width: 0.875rem;
+    height: 0.875rem;
     flex-shrink: 0;
 }
 
@@ -350,12 +381,14 @@ body.has-app-bg::after {
     white-space: nowrap;
 }
 
+/* A rounded square like the picture itself, which fills it edge to edge;
+   the focus ring / hover outline follow its corners. */
 .topbar-avatar {
-    width: 2.375rem;
-    height: 2.375rem;
+    width: var(--topbar-avatar);
+    height: var(--topbar-avatar);
     padding: 0;
-    border-radius: 50%;
-    border: 0.125rem solid transparent;
+    border-radius: calc(var(--topbar-avatar) * 0.26);
+    border: 0;
     background: transparent;
     cursor: pointer;
     display: flex;
@@ -364,11 +397,17 @@ body.has-app-bg::after {
     overflow: hidden;
 }
 
+.topbar-avatar .profile-avatar {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: inherit;
+}
+
 .topbar-avatar:hover,
 .topbar-avatar:focus-visible,
 .topbar-avatar[aria-expanded="true"] {
-    border-color: var(--accent);
-    outline: none;
+    outline: 0.125rem solid var(--accent);
+    outline-offset: 0.125rem;
 }
 
 .qa-item-icon {
@@ -409,6 +448,59 @@ body.has-app-bg::after {
     height: calc(100vh - 2 * var(--safe-y));
     overflow-y: auto;
     overflow-x: hidden;
+    /* The ring scrolls things into view clear of the sticky header and the
+       hint footer, never under them (where up/down can't find past them). */
+    scroll-padding-top: var(--topbar);
+    scroll-padding-bottom: var(--hint-footer-h, 0px);
+}
+
+/* No native scrollbar on the page: the header, banners and rows
+   use its strip. PageScrollbar draws one over the content that peeks in when
+   the mouse hugs the right edge. */
+.main {
+    scrollbar-width: none;
+}
+
+.main::-webkit-scrollbar {
+    display: none;
+}
+
+.page-scrollbar {
+    position: fixed;
+    z-index: 85; /* over the page and its sticky heads, under dialogs */
+    width: 0.75rem;
+    opacity: 0;
+    transform: translateX(100%);
+    pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.page-scrollbar.is-shown {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+}
+
+.page-scrollbar__thumb {
+    position: absolute;
+    right: 0.1875rem;
+    width: 0.3125rem;
+    border-radius: 0.25rem;
+    background: var(--text3);
+    opacity: 0.7;
+    cursor: default;
+    transition: width 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+
+.page-scrollbar:hover .page-scrollbar__thumb,
+.page-scrollbar__thumb:active {
+    width: 0.5rem;
+    background: var(--accent);
+    opacity: 1;
+}
+
+html[data-player-filled] .page-scrollbar {
+    display: none;
 }
 
 /* ── Hero ──────────────────────────────────────────────────────────────── */
@@ -416,8 +508,12 @@ body.has-app-bg::after {
 .hero {
     position: relative;
     /* At most 60% of the screen, so the first row peeks in below it on a
-       TV (31.25rem alone is ~79% of the height at the Auto size). */
-    height: min(31.25rem, 60vh);
+       TV (31.25rem alone is ~79% of the height at the Auto size). A long
+       title (three lines) makes it taller rather than running up under the
+       header (feedback): the content is in the flow, at the bottom. */
+    min-height: min(31.25rem, 60vh);
+    display: flex;
+    align-items: flex-end;
     overflow: hidden;
     background: var(--surface);
 }
@@ -450,9 +546,7 @@ body.has-app-bg::after {
 }
 
 .hero-content {
-    position: absolute;
-    bottom: 0;
-    left: 0;
+    position: relative;
     padding: 3rem;
     max-width: 37.5rem;
 }
@@ -606,23 +700,37 @@ body.has-app-bg::after {
 
 .paged-grid {
     position: relative;
-    padding: 0 2.75rem;
+    /* The arrows (2.125rem, inset by the ring) plus a clear gap. */
+    padding: 0 3.75rem;
+    --pg-gap: 1rem;
+    /* Cards as wide as the width allows, but no wider than lets the shelf
+       (its heading, the cards with their titles, the dots: ~10.5rem besides
+       the posters) fit between the header and the hint footer. Narrower than
+       the width: the grid is centred, the arrows beside it. */
+    --pg-card-max: calc(
+        (100vh - 2 * var(--safe-y) - var(--topbar) -
+                var(--hint-footer-h, 0px) - 10.5rem) / 1.5
+    );
+    max-width: calc(5 * var(--pg-card-max) + 4 * var(--pg-gap) + 7.5rem);
+    margin-inline: auto;
 }
 
-/* Level with the first row of cards (a page can be several rows tall) */
+body.compact-mode .paged-grid {
+    --pg-gap: 0.625rem;
+}
 
+/* Level with the posters (above the card titles). */
 .paged-grid > .carousel-btn {
-    top: 10rem;
+    top: 40%;
 }
 
-body.compact-mode .paged-grid > .carousel-btn {
-    top: 6.875rem;
-}
-
-/* Home rows on a TV: ~6 tiles a line (§17.7 rail density). The general
-   9.375rem minimum gives 4 big posters at the Auto size on a 1080p TV. */
-.paged-grid > .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+/* Home rows in grid view: one line of 5 large cards a page (feedback), the
+   cards sized to fill the width. (Compact mode too: its .cards-grid rule would
+   otherwise win.) */
+.paged-grid > .cards-grid,
+body.compact-mode .paged-grid > .cards-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--pg-gap);
 }
 
 .paged-grid > .carousel-btn:disabled {
@@ -1083,6 +1191,27 @@ body.no-anim *::after {
     align-items: flex-end;
 }
 
+/* Description expanded (heroFreeze.js): the backdrop and its gradient keep
+   their collapsed height, the poster and info their collapsed places; the
+   text grows down into the gradient's dark end colour. */
+.detail-hero.is-frozen {
+    background: var(--bg);
+}
+
+.detail-hero.is-frozen .detail-bg,
+.detail-hero.is-frozen .detail-gradient {
+    bottom: auto;
+    height: var(--hero-h);
+}
+
+.detail-hero.is-frozen .detail-content {
+    align-items: flex-start;
+}
+
+.detail-hero.is-frozen .detail-content > * {
+    margin-top: var(--frozen-top, 0px);
+}
+
 .detail-poster {
     width: 12.5rem;
     flex-shrink: 0;
@@ -1193,6 +1322,30 @@ body.no-anim *::after {
     z-index: 9999;
     border-radius: 0 !important;
     border: none !important;
+}
+
+/* The player as it opens: over the whole app (rail and top bar too),
+   inside the TV-overscan margin and above the hint footer. */
+.player-wrap--filled {
+    position: fixed !important;
+    top: var(--safe-y) !important;
+    left: var(--safe-x) !important;
+    right: var(--safe-x) !important;
+    bottom: var(--safe-y) !important;
+    z-index: 9999;
+    border-radius: 0 !important;
+    border: none !important;
+    background: #000;
+}
+
+/* Watching is full screen (feedback.md): no hint footer over the player.
+   (Beats body:has(.sidebar) .hint-bar: same weight, later in the file.) */
+html[data-player-filled] body .hint-bar {
+    display: none;
+}
+
+[data-player-filled] .window-titlebar {
+    display: none !important;
 }
 
 .player-wrap--fullscreen .player-overlay-group,
@@ -1658,6 +1811,43 @@ body.no-anim *::after {
 .history-remove-btn:hover {
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Library › New Episodes (§16.3): New, Coming up, Following. */
+
+.news-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+}
+
+.news-section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text2);
+    margin: 0 0 0.75rem;
+}
+
+.news-empty {
+    color: var(--text3);
+    font-size: 0.875rem;
+    margin: 0;
+}
+
+.follow-row.is-muted .history-row-title {
+    color: var(--text3);
+}
+
+.follow-row-btn {
+    flex-shrink: 0;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.8125rem;
+}
+
+.follow-row-btn svg {
+    width: 1rem;
+    height: 1rem;
 }
 
 /* ── API Key Setup ───────────────────────────────────────────────────────── */
@@ -2537,25 +2727,151 @@ kbd {
 
 /* Controller navigation focus ring — added/removed by focusEngine.js */
 
-.gamepad-focused {
-    /* High contrast over any poster (§9.3): accent band, a --focus-ring
-       ring (white; yellow in High contrast) and a dark halo. */
-    outline: 0.1875rem solid var(--focus-ring) !important;
-    outline-offset: 0.1875rem;
-    box-shadow:
-        0 0 0 0.1875rem var(--accent),
-        0 0 0 0.6875rem rgba(0, 0, 0, 0.55) !important;
-    border-radius: var(--radius, 0.375rem);
-    transition: outline-offset 0.12s ease;
+/* Focus (where the controller / keyboard is), one rule everywhere:
+   - every focused control gets a flush ring in --focus-ring (the accent; a
+     theme may set its own, High contrast is yellow), no gap;
+   - button-like controls (text / icons) also fill with it, text in
+     --on-focus. On a control that's already accent (Play, the current tab)
+     the ring and fill merge, so it reads as the control growing.
+   Pictures, switches and text fields only get the ring: a fill would hide
+   the poster, or make an "off" switch look on.
+   Selected (the current tab, chosen option, on switch) stays the control's
+   own accent fill / tint; focus is this. */
+:root {
+    --ring-width: 0.25rem;
+    --on-focus: #fff;
 }
-
+.gamepad-focused {
+    outline: none !important;
+    box-shadow: 0 0 0 var(--ring-width) var(--focus-ring) !important;
+    border-radius: var(--radius, 0.375rem);
+    transition:
+        box-shadow 0.12s ease,
+        background-color 0.12s ease,
+        color 0.12s ease;
+}
+:is(
+        .btn,
+        .icon-btn,
+        .carousel-btn,
+        .player-overlay-btn,
+        .qa-item,
+        .context-menu-item,
+        .add-to-list-item,
+        .source-dropdown__item,
+        .sidebar-btn,
+        .topbar-search,
+        .library-tab,
+        .library-chip,
+        .settings-rail-item,
+        .settings-scope-option,
+        .settings-search-result,
+        [data-theme-choice],
+        .search-tab,
+        .search-chip,
+        .search-choice,
+        .search-filter-btn,
+        .search-filter-pill,
+        .search-sort-btn,
+        .search-history-item,
+        .search-result,
+        .season-btn,
+        .row-see-all,
+        .row-page-more,
+        .reorder-btn,
+        .playlist-entry-btn,
+        .history-remove-btn,
+        .library-remove,
+        .watched-btn,
+        .dl-btn--sm,
+        .osk-key,
+        .pinpad-key,
+        .power-option,
+        .cast-close-btn,
+        .trailer-close-btn,
+        .api-status-btn,
+        .gradient-angle-arrow,
+        [data-gamepad-close],
+        [data-focus-fill]
+    ).gamepad-focused {
+    background: var(--focus-ring) !important;
+    border-color: var(--focus-ring) !important;
+    color: var(--on-focus) !important;
+}
+/* Its icons, labels and counts follow (they often set their own colour). */
+:is(
+        .btn,
+        .icon-btn,
+        .carousel-btn,
+        .player-overlay-btn,
+        .qa-item,
+        .context-menu-item,
+        .add-to-list-item,
+        .source-dropdown__item,
+        .sidebar-btn,
+        .topbar-search,
+        .library-tab,
+        .library-chip,
+        .settings-rail-item,
+        .settings-scope-option,
+        .settings-search-result,
+        [data-theme-choice],
+        .search-tab,
+        .search-chip,
+        .search-choice,
+        .search-filter-btn,
+        .search-filter-pill,
+        .search-sort-btn,
+        .search-history-item,
+        .search-result,
+        .season-btn,
+        .row-see-all,
+        .row-page-more,
+        .reorder-btn,
+        .playlist-entry-btn,
+        .history-remove-btn,
+        .library-remove,
+        .watched-btn,
+        .dl-btn--sm,
+        .osk-key,
+        .pinpad-key,
+        .power-option,
+        .cast-close-btn,
+        .trailer-close-btn,
+        .api-status-btn,
+        .gradient-angle-arrow,
+        [data-gamepad-close],
+        [data-focus-fill]
+    ).gamepad-focused
+    :where(:not(img, video, [class*="badge"], [class*="avatar"])) {
+    color: var(--on-focus) !important;
+}
 .card.gamepad-focused {
     transform: translateY(-0.25rem) scale(1.02);
 }
+/* Posters (grid cards, carousel tiles): the ring goes round the art only,
+   not the title under it, like a playlist tile. A card clips its poster
+   (overflow: hidden), so its ring is drawn inside the art. */
+.card.gamepad-focused,
+.carousel-item.gamepad-focused {
+    box-shadow: none !important;
+}
+.card.gamepad-focused .card-poster::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 var(--ring-width) var(--focus-ring);
+}
+.carousel-item.gamepad-focused .carousel-poster-wrap {
+    box-shadow: 0 0 0 var(--ring-width) var(--focus-ring) !important;
+}
 
-.theme-high-contrast .gamepad-focused {
-    outline-width: 0.3125rem !important;
-    outline-offset: 0.25rem;
+.theme-high-contrast {
+    --ring-width: 0.3125rem;
+    --on-focus: #000; /* on the yellow */
 }
 
 .trailer-overlay {
@@ -3784,6 +4100,15 @@ kbd {
 
 .carousel-section {
     padding: 0.875rem 3rem 1.125rem;
+    /* Five equal cards across, sized to the row (room kept for ‹ ›). */
+    container-type: inline-size;
+    --carousel-gap: 1.25rem;
+    --carousel-card: clamp(
+        6rem,
+        calc((100cqw - 8rem - 4 * var(--carousel-gap)) / 5),
+        9.5rem
+    );
+    --carousel-step: calc(var(--carousel-card) + var(--carousel-gap));
 }
 
 .carousel-wrapper {
@@ -3791,7 +4116,7 @@ kbd {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 19.5rem;
+    height: calc(var(--carousel-card) * 1.5 + 3.75rem);
     overflow: hidden;
     user-select: none;
 }
@@ -3833,6 +4158,8 @@ kbd {
 
 .carousel-item {
     position: absolute;
+    /* Posters on one line (the centre one's title hangs below it). */
+    top: 0.75rem;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3874,8 +4201,8 @@ kbd {
 }
 
 .carousel-poster {
-    width: 10.625rem;
-    height: 15.9375rem;
+    width: var(--carousel-card);
+    height: calc(var(--carousel-card) * 1.5);
     object-fit: cover;
     border-radius: 0.625rem;
     display: block;
@@ -3883,8 +4210,8 @@ kbd {
 }
 
 .carousel-poster--placeholder {
-    width: 10.625rem;
-    height: 15.9375rem;
+    width: var(--carousel-card);
+    height: calc(var(--carousel-card) * 1.5);
     background: var(--surface2);
     border-radius: 0.625rem;
     display: flex;
@@ -3996,7 +4323,7 @@ kbd {
 
 .carousel-info {
     text-align: center;
-    max-width: 11.875rem;
+    max-width: calc(var(--carousel-card) + var(--carousel-gap));
 }
 
 .carousel-info__title {
@@ -4056,17 +4383,18 @@ kbd {
 }
 
 .carousel-btn:hover {
-    background: rgba(220, 38, 38, 0.85);
+    background: color-mix(in srgb, var(--accent) 85%, transparent);
     border-color: var(--accent);
     color: #fff;
 }
 
+/* Inset by the focus ring, so the row's edge doesn't clip it. */
 .carousel-btn--left {
-    left: 0;
+    left: var(--ring-width);
 }
 
 .carousel-btn--right {
-    right: 0;
+    right: var(--ring-width);
 }
 
 .carousel-dots {
@@ -4791,6 +5119,18 @@ html[data-win-titlebar][data-maximized] .main {
     outline: none;
 }
 
+/* The ring goes round the artwork only (the part that grows on hover),
+   not the name and count under it. */
+.playlist-tile.gamepad-focused {
+    box-shadow: none !important;
+}
+
+.playlist-tile.gamepad-focused .playlist-tile-art {
+    box-shadow: 0 0 0 var(--ring-width) var(--focus-ring);
+    border-color: var(--focus-ring);
+    transform: scale(1.03);
+}
+
 .playlist-tile-empty {
     display: flex;
     align-items: center;
@@ -5016,6 +5356,48 @@ html[data-win-titlebar][data-maximized] .main {
     justify-content: flex-start;
 }
 
+/* Settings → Profile: one column of rows (Kid profile, PIN, Name, Picture),
+   each separated by a rule, with room to breathe. */
+.profile-editor--stack {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    width: min(45rem, 100%);
+}
+
+.profile-editor--stack > * {
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.profile-editor--stack > :first-child {
+    padding-top: 0.25rem;
+}
+
+.profile-editor--stack > .profile-error {
+    border-bottom: 0;
+}
+
+.profile-editor--stack .profile-field-row > span {
+    gap: 0.25rem;
+}
+
+.profile-editor--stack .apikey-input {
+    max-width: 28rem;
+}
+
+.profile-picture-row {
+    gap: 0.875rem;
+}
+
+.profile-editor--stack .profile-editor-avatar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.25rem;
+}
+
 .guard-pad {
     display: flex;
     flex-direction: column;
@@ -5121,12 +5503,27 @@ html[data-win-titlebar][data-maximized] .main {
     padding: 0.5rem 3rem 5rem;
 }
 
+/* Title, scope and search stay put under the top bar while the panes
+   scroll (feedback.md). Full width (over the page's side padding), on a
+   frosted backdrop so an app background picture still shows through. Its
+   height is measured into --settings-head (SettingsPage). */
 .settings-head {
+    position: sticky;
+    top: var(--topbar);
+    z-index: 80;
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 1rem 1.75rem;
-    margin-bottom: 1.75rem;
+    margin: -0.5rem -3rem 1.75rem;
+    padding: 0.75rem 3rem;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(0.75rem);
+    border-bottom: 1px solid var(--border);
+}
+
+.main:has(> * .settings-head) {
+    scroll-padding-top: calc(var(--topbar) + var(--settings-head, 4.5rem));
 }
 
 .settings-page-title {
@@ -5275,7 +5672,7 @@ html[data-win-titlebar][data-maximized] .main {
 
 .settings-rail {
     position: sticky;
-    top: calc(var(--topbar) + 0.5rem);
+    top: calc(var(--topbar) + var(--settings-head, 4.5rem) + 0.5rem);
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
@@ -5698,10 +6095,10 @@ button.search-result {
     cursor: pointer;
 }
 
-.search-tab.active {
-    background: var(--accent);
+/* Selected: the accent tint ("Selected = accent tint", end of file). */
+.search-tab:hover {
     border-color: var(--accent);
-    color: #fff;
+    color: var(--text);
 }
 
 .search-page-filter {
@@ -6074,9 +6471,8 @@ button.search-result {
 .color-cell:hover,
 .color-cell:focus-visible,
 .color-cell.gamepad-focused {
-    border-color: var(--text);
-    outline: none;
-    transform: scale(1.12);
+    position: relative;
+    z-index: 2;
 }
 
 .color-cell.active {
@@ -6164,22 +6560,17 @@ button.search-result {
     margin-top: 0.625rem;
 }
 
-/* Like (thumbs up) on the details pages: icon only, accent when liked. */
+/* Add to Library / Notify me on the details pages: icon only, accent when on. */
 
-.btn-like {
+.btn-library {
     padding-left: 0.875rem;
     padding-right: 0.875rem;
 }
 
-.btn-like.is-liked {
+.btn-library.is-on {
     color: var(--accent);
 }
 
-.search-chip.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-}
 
 /* App title in the top bar, just past the rail and centred on the search
    box's line, in the display (title) font. */
@@ -6236,15 +6627,6 @@ button.search-result {
 .expandable-text-toggle:focus-visible {
     text-decoration: underline;
     outline: none;
-}
-
-/* Rail: Settings and Power sit at the bottom. */
-
-.sidebar-end {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
 }
 
 /* Power menu: a small pop-up in the middle of the screen. */
@@ -6328,10 +6710,6 @@ button.search-result {
     cursor: pointer;
 }
 
-.search-filter-btn.is-on {
-    border-color: var(--accent);
-    color: var(--text);
-}
 
 .search-filter-btn:hover,
 .search-filter-btn:focus-visible {
@@ -6355,10 +6733,10 @@ button.search-result {
     cursor: pointer;
 }
 
-.search-filter-pill:hover,
-.search-filter-pill:focus-visible {
-    background: var(--accent);
-    color: #fff;
+/* A pill is already the tint (an active filter): hover outlines it.
+   Solid accent is only ever the focus ring's. */
+.search-filter-pill:hover {
+    box-shadow: inset 0 0 0 1px var(--accent);
     outline: none;
 }
 
@@ -6443,23 +6821,52 @@ button.search-result {
 }
 
 /* ── Button-hint bar (Phase 2 WP4) ─────────────────────────────────────── */
+/* The button hints: a slim footer along the bottom of the app (feedback.md),
+   full width minus the side rail, hints on the right. Only there while a
+   controller / keyboard is in use (HintBar renders nothing for the mouse);
+   html[data-hint-footer] then makes room for it under the page. */
+:root {
+    --hint-footer-h: 1.75rem;
+    /* Glyphs as tall as the hint text's line (0.8125rem text). */
+    --hint-glyph: 1rem;
+}
+
 .hint-bar {
     position: fixed;
-    right: calc(1.5rem + var(--safe-x));
-    bottom: calc(1.125rem + var(--safe-y));
+    left: var(--safe-x);
+    right: var(--safe-x);
+    bottom: var(--safe-y);
+    height: var(--hint-footer-h);
+    box-sizing: border-box;
     z-index: 15000; /* above dialogs (they're what it describes), below toasts */
     display: flex;
-    gap: 1.125rem;
+    gap: 1.25rem;
     align-items: center;
-    padding: 0.5rem 1rem;
-    border-radius: 62.4375rem;
-    background: color-mix(in srgb, var(--surface2) 88%, transparent);
-    border: 1px solid var(--border);
-    box-shadow: 0 0.375rem 1.5rem rgba(0, 0, 0, 0.45);
-    font-size: 0.875rem;
+    justify-content: flex-end;
+    padding: 0 1.25rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    font-size: 0.8125rem;
     color: var(--text2);
     pointer-events: none;
     user-select: none;
+}
+
+/* With the rail (inside a profile), the footer starts where the rail ends. */
+body:has(.sidebar) .hint-bar {
+    left: calc(var(--safe-x) + var(--sidebar));
+}
+
+html[data-hint-footer] .main {
+    height: calc(100vh - 2 * var(--safe-y) - var(--hint-footer-h));
+}
+
+html[data-hint-footer] .toast {
+    bottom: calc(1.5rem + var(--safe-y) + var(--hint-footer-h));
+}
+
+html[data-hint-footer] .settings-saved-toast {
+    bottom: calc(1.75rem + var(--safe-y) + var(--hint-footer-h));
 }
 
 .hint {
@@ -6473,14 +6880,15 @@ button.search-result {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.5rem;
-    height: 1.5rem;
-    padding: 0 0.4375rem;
-    border-radius: 0.375rem;
+    box-sizing: border-box;
+    min-width: var(--hint-glyph);
+    height: var(--hint-glyph);
+    padding: 0 0.3125rem;
+    border-radius: 0.25rem;
     border: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--surface2);
     color: var(--text);
-    font: 700 0.75rem/1 inherit;
+    font: 700 0.625rem/1 inherit;
     font-family: inherit;
 }
 
@@ -6494,7 +6902,7 @@ button.search-result {
 .hint-glyph--nintendo[data-glyph="A"],
 .hint-glyph--nintendo[data-glyph="B"],
 .hint-glyph--nintendo[data-glyph="X"] {
-    width: 1.5rem;
+    width: var(--hint-glyph);
     padding: 0;
     border-radius: 50%;
 }
@@ -6601,8 +7009,8 @@ button.search-result {
 }
 
 .osk-key.gamepad-focused {
-    background: var(--accent);
-    color: #fff;
+    position: relative;
+    z-index: 2;
 }
 
 /* Settings: a labelled row of choice buttons (Phase 2 WP6). */
@@ -6668,8 +7076,8 @@ button.search-result {
 .gradient-preset:hover,
 .gradient-preset:focus-visible,
 .gradient-preset.gamepad-focused {
-    border-color: var(--text2);
-    outline: none;
+    position: relative;
+    z-index: 2;
 }
 
 .gradient-preset.active {
@@ -6868,22 +7276,22 @@ button.search-result {
    page and lets UP leave the rail). */
 .sidebar-brand {
     position: relative;
-    width: 2.75rem;
-    margin-bottom: 0.75rem;
+    /* The rail buttons' size, in line with them. */
+    width: var(--rail-btn);
+    margin-bottom: 0.5rem;
     flex-shrink: 0;
-    cursor: pointer;
-    border-radius: var(--radius);
+    cursor: default;
 }
 .sidebar-brand .sidebar-logo {
     margin-bottom: 0;
 }
 .sidebar-wordmark {
     position: absolute;
-    left: calc(100% + 0.75rem);
+    left: calc(100% + 0.625rem);
     top: 50%;
     transform: translateY(-50%);
     font-family: var(--font-display);
-    font-size: 1.375rem;
+    font-size: 1.25rem;
     letter-spacing: 0.06em;
     color: var(--text);
     white-space: nowrap;
@@ -6909,4 +7317,47 @@ button.search-result {
 }
 .titlebar-brand {
     color: var(--text3);
+}
+
+/* ── Selected = accent tint ─────────────────────────────────────────────────
+   The chosen item in a group (a tab, a chip, a segmented option) is an
+   accent tint with accent text, so solid accent only ever means "focused"
+   (the .gamepad-focused fill above wins: it's !important). Primary actions
+   (Play) stay solid. Watched seasons keep their green. */
+.library-tab.active,
+.search-tab.active,
+.search-chip.active,
+.search-filter-btn.is-on,
+.settings-scope-option.active,
+.season-btn.active,
+.season-btn.season-partial.active,
+.dl-toolbar__sort-btn--active,
+.btn.btn-chosen {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: var(--accent);
+}
+.btn.btn-chosen:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+}
+.source-dropdown__item--active,
+.search-choice.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+}
+.avatar-picker-tile[aria-pressed="true"] {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+}
+
+/* A tab bar stepped with LB/RB (or Tab/arrows) while the ring is out in the
+   content: the bar has no focused item, so the current tab carries the
+   focus look itself: solid accent, as before the tint. */
+html:is([data-input="pad"], [data-input="keyboard"])
+    [data-tab-bar]:not(:has(.gamepad-focused, :focus-visible))
+    :is(.active, [aria-selected="true"]):not(.season-watched) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-focus);
 }

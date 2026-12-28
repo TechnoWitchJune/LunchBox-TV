@@ -257,7 +257,7 @@ export default function SearchPage({
             </button>
           )}
         </div>
-        <div className="search-tabs" role="tablist">
+        <div className="search-tabs" role="tablist" data-tab-bar>
           {SEARCH_TYPES.map((id) => (
             <button
               key={id}

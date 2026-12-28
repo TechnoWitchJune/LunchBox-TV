@@ -45,7 +45,6 @@ export const DEFAULT_COLORS = {
   text2: "#c0c0c0",
   text3: "#909090",
   accent: "#e50914",
-  "focus-ring": "#ffffff",
   rating: "#c8a84b",
 };
 
@@ -111,6 +110,8 @@ export function blend(top, alpha, under) {
  */
 export function checkContrast(colors) {
   const c = { ...DEFAULT_COLORS, ...colors };
+  // No focus-ring of its own: the ring is the accent.
+  c["focus-ring"] ||= c.accent;
   const errors = [];
   const warnings = [];
   const need = (list, fg, bg, min, what) => {

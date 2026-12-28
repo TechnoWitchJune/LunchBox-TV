@@ -3,7 +3,7 @@ import { pressable } from "../utils/pressable";
 import { useDialog } from "../utils/useDialog";
 import { useTabStep } from "../utils/tabStep";
 import DetailsError from "../components/DetailsError";
-import LikeButton from "../components/LikeButton";
+import LibraryButton from "../components/LibraryButton";
 import ExpandableText from "../components/ExpandableText";
 import { useTranslation, Trans } from "react-i18next";
 import i18n from "../i18n";
@@ -120,14 +120,26 @@ function EpisodeDesc({ overview, episodeName }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const dialogRef = useDialog(() => setOpen(false), { enabled: open });
+  const wrapRef = useRef(null);
+  // View/Select (−) or Shift+F10 on the episode card opens it (the card's
+  // data-select-hint; feedback.md): More itself is mouse-only.
+  useEffect(() => {
+    const card = wrapRef.current?.closest(".episode-card");
+    if (!card) return;
+    const onSelect = () => setOpen(true);
+    card.addEventListener("lbx:select", onSelect);
+    return () => card.removeEventListener("lbx:select", onSelect);
+  }, [overview]);
   if (!overview) return <div className="episode-desc" />;
 
   return (
     <>
-      <div className="episode-desc-wrap">
+      <div className="episode-desc-wrap" ref={wrapRef}>
         <div className="episode-desc">{overview}</div>
         <button
           className="episode-desc-toggle"
+          tabIndex={-1}
+          data-gamepad-ignore
           onClick={(e) => {
             e.stopPropagation();
             setOpen(true);
@@ -1380,7 +1392,7 @@ export default function TVPage({
       )}
       {!loading && (
         <>
-          <div className="detail-hero">
+          <div className="detail-hero" data-focus-shelf="top">
             <div
               className="detail-bg"
               style={{
@@ -1482,7 +1494,7 @@ export default function TVPage({
                       <PlayIcon /> {actionLabel(primary, t)}
                     </button>
                   )}
-                  <LikeButton item={item} mediaType="tv" />
+                  <LibraryButton item={item} mediaType="tv" details={details} />
                   <button
                     className="btn btn-secondary"
                     onClick={onSave}
@@ -1928,7 +1940,7 @@ export default function TVPage({
           <div className="section">
             <div className="section-title">{t("tv.episodes.title")}</div>
             {seasons.length > 0 && (
-              <div className="season-selector">
+              <div className="season-selector" data-tab-bar>
                 {seasons.map((s) => {
                   const sw = seasonWatchedMap[s.season_number] ?? "none";
                   return (
@@ -2221,6 +2233,7 @@ const EpisodeCard = memo(function EpisodeCard({
     <div
       className={`episode-card ${isPlaying ? "playing" : ""} ${epWatched ? "ep-watched" : ""} ${restricted ? "episode-card--restricted" : ""} ${epUnreleased ? "episode-card--unreleased" : ""}`}
       {...pressable(() => (restricted || epUnreleased ? null : onPlay(ep)))}
+      data-select-hint={ep.overview ? t("tv.episodes.more") : undefined}
       onContextMenu={(e) => {
         e.preventDefault();
         e.stopPropagation();

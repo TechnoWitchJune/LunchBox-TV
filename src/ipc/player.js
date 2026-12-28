@@ -987,6 +987,42 @@ function register(getMainWindow, { writeSecretMigration }) {
       return false;
     }
   });
+
+  // ── Controller actions on a nested player's video ─────────────────────────
+  // The injected pad loop runs in the guest's top frame; when the <video> is
+  // in a cross-origin iframe it queues the action and the app forwards it
+  // here (play/pause, seek, volume, fullscreen). Same guards as seek-video.
+  ipcMain.handle("video-control", async (event, webContentsId, action) => {
+    try {
+      const mw = getMainWindow();
+      if (!mw || event.sender !== mw.webContents) return false;
+      const a = action?.a;
+      const v = Number(action?.v) || 0;
+      if (!require("./videoActions").VIDEO_ACTIONS.has(a) || Math.abs(v) > 600)
+        return false;
+      const { webContents } = require("electron");
+      const { isPlayerSession } = require("./playerPartitions");
+      const wc = webContents.fromId(webContentsId);
+      if (!wc || wc.isDestroyed() || !isPlayerSession(wc.session)) return false;
+      const { videoActionJs } = require("./videoActions");
+      const JS = videoActionJs(a, v);
+      const frames = [];
+      const collect = (frame) => {
+        frames.push(frame);
+        for (const child of frame.frames || []) collect(child);
+      };
+      collect(wc.mainFrame);
+      for (const frame of frames) {
+        try {
+          // userGesture: fullscreen needs one.
+          if (await frame.executeJavaScript(JS, true)) return true;
+        } catch {}
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  });
 }
 
 // ── Central audio-device-change recovery (macOS HDMI/TV fix) ─────────────────

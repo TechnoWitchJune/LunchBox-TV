@@ -8,7 +8,10 @@
 //   - recency: weight halves every HALF_LIFE (old favourites still count);
 //   - something you gave up on and removed from Continue Watching counts
 //     little;
-//   - ratings, once they exist: liked = full, neutral = 0.3, disliked = 0,
+//   - your Library (the "liked" rating, utils/ratings.js) drives it: a
+//     title in it outweighs anything inferred from history (1.5 against at
+//     most 1.2), and a non-empty Library shows the row on its own;
+//   - ratings, once they exist: neutral = 0.3, disliked = 0,
 //     and a disliked title is ignored entirely: never a seed, never
 //     suggested. It doesn't penalise similar titles (§16.2).
 // The heaviest titles seed the row; their suggestions are merged by score
@@ -17,7 +20,7 @@
 
 const DAY = 24 * 60 * 60 * 1000;
 export const HALF_LIFE_MS = 45 * DAY;
-export const RATING_WEIGHT = { liked: 1, neutral: 0.3, disliked: 0 };
+export const RATING_WEIGHT = { liked: 1.5, neutral: 0.3, disliked: 0 };
 const DISMISSED_FACTOR = 0.3;
 
 /** Series-level title key: "movie_603", "tv_1396". */
@@ -85,13 +88,10 @@ export function recommendationInputs(
     byTitle.get(k).push(w);
   }
   const weighted = [];
-  // The row exists only while something in history is watched (user
-  // request 2026-12-26): ratings alone don't start it, so going back to
-  // nothing watched hides it until you watch something again.
-  let watchedAny = false;
+  // The row exists while something in history is watched or your Library
+  // has something in it (user requests 2026-12-26, 2026-12-27).
   for (const [k, rows] of byTitle) {
     const base = tasteWeight(rows, { now });
-    if (base > 0) watchedAny = true;
     const weight = ratings[k]
       ? tasteWeight(rows, { now, rating: ratings[k] })
       : base;
@@ -102,7 +102,7 @@ export function recommendationInputs(
         weight,
       });
   }
-  // Rated titles you never watched here seed alongside the watched ones.
+  // Library titles you never watched here seed alongside the watched ones.
   for (const [k, rating] of Object.entries(ratings)) {
     if (byTitle.has(k) || !(RATING_WEIGHT[rating] > 0)) continue;
     const [type, id] = k.split("_");
@@ -120,5 +120,5 @@ export function recommendationInputs(
   const exclude = new Set(Object.keys(ratings));
   for (const [k, rows] of byTitle)
     if (rows.some((w) => w.in_history || w.completed)) exclude.add(k);
-  return { seeds: watchedAny ? weighted.slice(0, count) : [], exclude };
+  return { seeds: weighted.slice(0, count), exclude };
 }

@@ -32,11 +32,13 @@
       "year": "Newest first"
     },
     "tabs": {
+      "all": "All",
       "watchLater": "Watch Later",
       "continue": "Continue Watching",
       "history": "History",
       "playlists": "Playlists",
-      "downloaded": "Downloaded"
+      "downloaded": "Downloaded",
+      "newEpisodes": "New Episodes"
     },
     "tabsHint": "LB / RB",
     "sortLabel": "Sort",
@@ -49,7 +51,8 @@
       "recent": "Most recent",
       "oldest": "Oldest first",
       "name": "A–Z",
-      "size": "Most titles"
+      "size": "Most titles",
+      "added": "Recently added"
     },
     "filters": {
       "all": "All",
@@ -63,7 +66,42 @@
     "removeContinue": "Remove from Continue Watching",
     "emptyWatchLater": "Save titles with Watch Later on any card or details page.",
     "emptyContinue": "Anything you start and don't finish shows up here.",
-    "emptyDownloaded": "Downloaded titles show up here."
+    "emptyDownloaded": "Downloaded titles show up here.",
+    "news": {
+      "new": "New",
+      "upcoming": "Coming up",
+      "following": "Following",
+      "emptyNew": "You're all caught up.",
+      "emptyFollowing": "Add a series to your Library, or turn on Notify me for something that isn't out yet, and its news shows up here.",
+      "tba": "TBA",
+      "today": "today",
+      "yesterday": "yesterday",
+      "daysAgo_one": "{{count}} day ago",
+      "daysAgo_other": "{{count}} days ago",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more",
+      "nowAvailable": "Now available",
+      "episodeOn": "{{code}} on {{date}}",
+      "releases": "Releases {{date}}",
+      "remove": "Dismiss",
+      "removed": "Dismissed",
+      "viaNotify": "Notify me",
+      "viaLiked": "In Library",
+      "viaMuted": "In Library · muted",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "mutedToast": "Muted. Its new episodes won't show up",
+      "unmutedToast": "Unmuted",
+      "toastOne": "New episode of {{title}}: {{code}}",
+      "toastMovie": "{{title}} is out now",
+      "toastMany_one": "{{count}} new release, including {{title}}",
+      "toastMany_other": "{{count}} new releases, including {{title}}",
+      "view": "View",
+      "suggestLike": "Add {{title}} to your Library to get its new episodes?",
+      "like": "Add to Library"
+    },
+    "emptyAll": "Titles you add to your Library show up here. Use Add to Library on a details page or in quick options.",
+    "removeAll": "Remove from Library"
   },
   "blocked": {
     "title": "Ads & Trackers Blocked",
@@ -212,7 +250,7 @@
       "notifications": {
         "title": "Notifications",
         "subtitle": "Desktop alerts for downloads and new episode releases",
-        "profileSubtitle": "Desktop alerts when shows in this profile's Watch Later or history get new episodes"
+        "profileSubtitle": "Desktop alerts when series in your Library or titles you asked to be notified about have something new"
       },
       "discordRpc": {
         "title": "Discord Rich Presence",
@@ -347,8 +385,8 @@
       "description": "Control which events trigger a desktop notification.",
       "downloadLabel": "Notify when a download completes",
       "downloadDesc": "Shows a desktop notification when an item finishes downloading.",
-      "episodeLabel": "Notify about new episodes on startup",
-      "episodeDesc": "On startup, checks every TV series you have saved for newly released episodes and notifies you if any aired since the last check.",
+      "episodeLabel": "Desktop alert for new episodes and releases",
+      "episodeDesc": "Followed titles (series in your Library, and Notify me) are checked at startup and every few hours. New episodes and releases always show in Library › New Episodes and a toast; this adds a desktop alert.",
       "downloadsTitle": "Download alerts"
     },
     "discord": {
@@ -512,8 +550,8 @@
       "sortOrderDesc": "How titles in Watch Later are sorted, everywhere they appear. \"Custom order\" keeps the order you set with Reorder in the Library.",
       "recordHistory": "Record watch history",
       "recordHistoryDesc": "When off, nothing you watch will be added to history or \"Continue Watching\".",
-      "historyFeedsRecommended": "Recommended on Home is built on your watch history. With it off, Recommended won't work properly (it won't appear).",
-      "historyDisabled": "⚠ Watch history is disabled. Progress tracking, \"Continue Watching\" and \"Recommended\" will not work."
+      "historyFeedsRecommended": "Recommended on Home is built on your Library and your watch history. With history off, it's built on your Library alone.",
+      "historyDisabled": "⚠ Watch history is disabled. Progress tracking and \"Continue Watching\" will not work, and \"Recommended\" uses only your Library."
     },
     "startPage": {
       "title": "Start Page",
@@ -658,9 +696,6 @@
     "loading": "Laden…",
     "dismiss": "Dismiss",
     "notify": {
-      "newEpisodeSingle": "{{name}} has a new episode.",
-      "newEpisodesMulti": "{{names}} have new episodes.",
-      "newEpisodesMultiMore": "{{names}} and {{more}} more have new episodes.",
       "newEpisodesTitle": "New episodes available",
       "downloadComplete": "Download complete",
       "downloadFinished": "Your download has finished."
@@ -928,13 +963,14 @@
     "settingsLocked": "{{name}}'s settings are protected by its PIN.",
     "undo": "Undo changes",
     "keepGenerated": "Keep this generated picture",
+    "picture": "Picture",
     "choosePicture": "Choose picture",
     "customPhoto": "Custom photo"
   },
   "playlists": {
     "title": "Playlists",
     "watchlist": "Watch Later",
-    "liked": "Liked",
+    "liked": "My Library",
     "newList": "New playlist",
     "create": "Create",
     "namePlaceholder": "Playlist name",
@@ -956,6 +992,8 @@
     "deleted": "Deleted “{{name}}”"
   },
   "player": {
+    "fill": "Full screen",
+    "exitFill": "Exit full screen",
     "loadingSource": "Loading {{source}}…",
     "sourceFallback": "source",
     "tryDifferentSourceOrDub": "Try a different source, or switch sub/dub.",
@@ -1035,8 +1073,7 @@
       "trendingMovies": "Trending Movies",
       "trendingTV": "Trending Series",
       "topRated": "Top Rated",
-      "watchLater": "Watch Later",
-      "newEpisodes": "New Episodes"
+      "watchLater": "Watch Later"
     },
     "offline": {
       "title": "No internet connection",
@@ -1048,7 +1085,6 @@
     "moreInfo": "More Info",
     "seeAll": "See all",
     "newEpisodeBadge": "New episode",
-    "newEpisodeCaption": "New: {{code}}",
     "rowError": "Couldn't load this row.",
     "seasons_one": "{{count}} season",
     "seasons_other": "{{count}} seasons",
@@ -1143,7 +1179,17 @@
     "needHelp": "Need help or found a bug?",
     "openIssue": "Open an issue or browse the README on GitHub",
     "pressToClose": "Press <kbd>?</kbd> or <kbd>Esc</kbd> to close",
-    "quickActions": "Quick actions for the focused title (also right-click)"
+    "padPressToClose": "Press <kbd>{{b}}</kbd> to close",
+    "quickActions": "Quick actions for the focused title (also right-click)",
+    "controllerTitle": "CONTROLLER SHORTCUTS",
+    "leftStick": "D-Pad / Left stick",
+    "rightStick": "Right stick",
+    "sideMenu": "Open / close the side menu",
+    "quickActionsPad": "Quick actions for the focused title",
+    "tabs": "Previous / next tab",
+    "scroll": "Scroll the page or list",
+    "keyboardSection": "On-screen keyboard",
+    "oskDone": "Done (in search: search)"
   },
   "subtitleModal": {
     "searchFailed": "Search failed",
@@ -1293,12 +1339,12 @@
     "watchLaterAdd": "Add to Watch Later",
     "watchLaterRemove": "Remove from Watch Later",
     "watchLater": "Watch Later",
-    "likeAdd": "Add to Liked",
-    "likeRemove": "Remove from Liked",
-    "like": "Like",
-    "liked": "Liked",
-    "addedLiked": "Added to Liked",
-    "removedLiked": "Removed from Liked",
+    "libraryAdd": "Add to Library",
+    "libraryRemove": "Remove from Library",
+    "library": "Add to Library",
+    "inLibrary": "In Library",
+    "addedLibrary": "Added to your Library",
+    "removedLibrary": "Removed from your Library",
     "addToPlaylist": "Add to playlist",
     "markWatched": "Mark as watched",
     "markUnwatched": "Mark as unwatched",
@@ -1326,7 +1372,11 @@
     "minutesLeft_one": "{{count}} min left",
     "minutesLeft_other": "{{count}} min left",
     "quickActionsFor": "Quick actions for {{title}}",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "notifyAdd": "Notify me",
+    "notifyRemove": "Stop notifying",
+    "notifyOn": "We'll let you know when it's out",
+    "notifyOff": "Notifications off"
   },
   "downloadsSetup": {
     "title": "Set up downloads",
@@ -1510,18 +1560,24 @@
     "tabs": "Tabs",
     "search": "Search",
     "profile": "Profile",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
+    "scrollRow": "Scroll row",
     "playPause": "Play / pause",
     "exitPlayer": "Exit player",
     "key": "Key",
     "backspace": "Delete",
     "space": "Space",
     "cursor": "Move cursor",
-    "done": "Done"
+    "done": "Done",
+    "shift": "Shift",
+    "caps": "Caps lock"
   },
   "osk": {
     "label": "On-screen keyboard",
     "placeholder": "Type…",
     "shift": "⇧ Shift",
+    "caps": "⇪ Caps",
     "symbols": "&123",
     "letters": "ABC",
     "space": "Space",

@@ -133,7 +133,8 @@ it("themeVars fills in the defaults", () => {
   const v = themeVars({ accent: "#00ff00" });
   expect(v["--accent"]).toBe("#00ff00");
   expect(v["--bg"]).toBe("#0a0a0a");
-  expect(v["--focus-ring"]).toBe("#ffffff");
+  // No --focus-ring unless the theme sets one: the CSS default is the accent.
+  expect(v["--focus-ring"]).toBe(undefined);
 });
 
 describe("gradient backgrounds", () => {

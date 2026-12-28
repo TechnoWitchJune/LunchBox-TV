@@ -8,28 +8,39 @@ LunchBox TV is a fork of [Streambert](https://github.com/truelockmc/streambert) 
 documented-API stream sources, and builds a 10-foot controller UI, profiles and an
 FMHY-backed source registry on top. Huge thanks to the upstream author and contributors.
 
-> **Status:** early development. Phases 0–1.5 (foundation, profiles, library and home) are done;
-> Phase 2 (controller and TV UI, branding, theming) is in progress.
+> **Status:** early development. Phases 0–2 (foundation, profiles, library and home, controller
+> and TV UI, branding, theming) are done; Phase 2's on-a-real-TV check is still to come.
 
 ## Features
 
 - **Profiles:** several profiles, each with its own history, lists and settings. Adult PINs, kid
   profiles and age limits. A first-run setup covers the TMDB token, downloads and subtitles.
-- **Home:** trending, Continue Watching, Watch Later, and a Recommended row built from what you've
-  watched. It updates as you watch or remove titles, and hides until you've watched something.
-- **Library:** history, Watch Later, Liked (👍 on any details page) and your own playlists. Every
-  removal can be undone.
+- **Home:** Continue Watching, Watch Later, Recommended, trending and top rated, as carousels or a
+  paged grid, all styled the same. Recommended is driven by your Library and what you've watched.
+- **Library:** **Add to Library** (the shelf button on any details page) collects titles in
+  Library › All, its first tab. Also Watch Later, Continue Watching, New Episodes, History, your own
+  playlists and Downloaded, each with its own sort and filter. Every removal can be undone.
+- **New episodes and releases:** series in your Library are followed automatically, and a
+  **Notify me** bell does the same for titles that aren't out yet. Library › New Episodes lists
+  what's new and coming up. One toast at startup sums it up, and a desktop alert can too.
 - **Search:** results open as a grid straight away. Filters and sorts can be combined freely:
   genre, year, rating, language, cast or crew, and hiding watched titles; sort by popularity,
   rating, date or title.
 - **Details pages:** expandable descriptions, cast, trailers, seasons and episodes, and resume where
   you left off.
-- **Controller:** D-pad/stick navigation everywhere, with A to select, B to go back, View for quick
-  actions and Y for search. The stick has a deadzone, a held direction repeats, every pad works
-  (the last one used steers), and input is ignored while another app is in front.
+- **Controller first:** D-pad/stick navigation everywhere, with a focus engine that remembers
+  where you were. A selects, B goes back, View opens quick actions, Y searches, Start opens the side
+  menu, LB/RB switch tabs and page shelves, and the right stick scrolls. A footer shows the buttons
+  for what's on screen, with glyphs for Xbox, PlayStation or Nintendo pads. An on-screen keyboard
+  types into any text field. Every pad works (the last one used steers), and input is ignored while
+  another app is in front.
+- **TV ready:** Interface size (Auto picks one for the screen), TV overscan, fullscreen by default,
+  and a high-contrast theme.
+- **Appearance:** themes (built-in or JSON files, contrast-checked), accent presets or a custom
+  colour, and a background image or gradient. The logo and highlights follow the accent.
 - **Downloads** through vid-dl, with progress and subtitle fetching.
-- **Appearance:** accent presets or a custom colour. The logo and highlights follow it.
-- **Power menu** on the side rail: exit, sleep, restart or shut down, each with a confirmation.
+- **Power menu** on the side menu: log out, exit, sleep, restart or shut down; all but Log out
+  ask first.
 
 ## Requirements
 

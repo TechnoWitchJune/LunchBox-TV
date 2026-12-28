@@ -22,10 +22,12 @@ export const GLYPHS = {
     back: "B",
     x: "X",
     y: "Y",
-    options: "⧉",
-    menu: "≡",
+    options: "−",
+    menu: "+",
     search: "Y",
     tabs: "LB RB",
+    shift: "LT",
+    caps: "L3",
   },
   ps: {
     select: "✕",
@@ -36,6 +38,8 @@ export const GLYPHS = {
     menu: "Options",
     search: "△",
     tabs: "L1 R1",
+    shift: "L2",
+    caps: "L3",
   },
   nintendo: {
     select: "B",
@@ -46,6 +50,8 @@ export const GLYPHS = {
     menu: "+",
     search: "X",
     tabs: "L R",
+    shift: "ZL",
+    caps: "L3",
   },
   keyboard: {
     select: "Enter",
@@ -65,6 +71,9 @@ export const GLYPHS = {
  *   focus: null | { select?: string, options?: boolean },
  *   dialog: boolean, canGoBack: boolean, tabs: boolean, player: boolean,
  *   osk: boolean (the on-screen keyboard is open),
+ *   oskSearch: boolean (…into a search box: Start searches),
+ *   rowPages: boolean (the ring's row has ‹ ›: LB / RB page it),
+ *   rail: boolean (the ring is in the side menu),
  * }
  * @param t  i18n t()
  * @returns [{ action, glyph, label }] in display order; [] hides the bar.
@@ -83,7 +92,9 @@ export function hintsFor(ctx, t = (k) => k) {
     add("y", t("hints.space"));
     if (ctx.device === "pad") {
       add("tabs", t("hints.cursor"));
-      add("menu", t("hints.done"));
+      add("shift", t("hints.shift"));
+      add("caps", t("hints.caps"));
+      add("menu", ctx.oskSearch ? t("hints.search") : t("hints.done"));
     }
     add("back", t("hints.close"));
     return out;
@@ -94,13 +105,18 @@ export function hintsFor(ctx, t = (k) => k) {
     return out;
   }
   if (ctx.focus) add("select", ctx.focus.select || t("hints.select"));
-  if (ctx.focus?.options && !ctx.dialog) add("options", t("hints.options"));
+  if (ctx.focus?.options && !ctx.dialog)
+    add("options", ctx.focus.optionsLabel || t("hints.options"));
   if (ctx.dialog) add("back", t("hints.close"));
+  else if (ctx.rail) add("back", t("hints.closeMenu"));
   else if (ctx.canGoBack) add("back", t("hints.back"));
-  if (ctx.tabs && !ctx.dialog) add("tabs", t("hints.tabs"));
+  if (ctx.rowPages && ctx.device === "pad" && !ctx.dialog)
+    add("tabs", t("hints.scrollRow"));
+  else if (ctx.tabs && !ctx.dialog) add("tabs", t("hints.tabs"));
   if (!ctx.dialog) {
     add("search", t("hints.search"));
-    add("menu", t("hints.profile"));
+    // Start opens the side menu; in it, B already says how to leave.
+    if (!ctx.rail) add("menu", t("hints.menu"));
   }
   return out;
 }
@@ -109,7 +125,9 @@ export function hintsFor(ctx, t = (k) => k) {
 export function describeFocus(el, t = (k) => k) {
   if (!el) return null;
   const explicit = el.closest("[data-hint]")?.dataset.hint;
-  const options = !!el.closest("[data-qa]");
+  // An element's own Select action (data-select-hint) wins over the menu.
+  const optionsLabel = el.closest("[data-select-hint]")?.dataset.selectHint;
+  const options = !!optionsLabel || !!el.closest("[data-qa]");
   let select = explicit || null;
   if (!select) {
     const tag = el.tagName;
@@ -121,5 +139,5 @@ export function describeFocus(el, t = (k) => k) {
       select = (el.innerText || "").trim() || t("hints.play");
     else if (options) select = t("hints.open");
   }
-  return { select, options };
+  return optionsLabel ? { select, options, optionsLabel } : { select, options };
 }

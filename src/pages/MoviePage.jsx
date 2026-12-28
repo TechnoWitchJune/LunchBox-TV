@@ -49,7 +49,7 @@ import { movieAction, actionLabel } from "../utils/primaryAction";
 import { isElectron } from "../utils/storage";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import DetailsError from "../components/DetailsError";
-import LikeButton from "../components/LikeButton";
+import LibraryButton from "../components/LibraryButton";
 import ExpandableText from "../components/ExpandableText";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -429,7 +429,7 @@ export default function MoviePage({
       {detailsError && (
         <DetailsError onRetry={() => setDetailsAttempt((n) => n + 1)} />
       )}
-      <div className="detail-hero">
+      <div className="detail-hero" data-focus-shelf="top">
         <div
           className="detail-bg"
           style={{
@@ -553,7 +553,7 @@ export default function MoviePage({
                   {playing ? t("movie.restart") : actionLabel(primary, t)}
                 </button>
               )}
-              <LikeButton item={item} mediaType="movie" />
+              <LibraryButton item={item} mediaType="movie" details={details} />
               <button
                 className="btn btn-secondary"
                 onClick={onSave}

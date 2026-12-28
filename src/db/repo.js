@@ -101,7 +101,12 @@ const watchlistIdFor = (profileId) => `wl_${profileId}`;
 // with a deterministic id so devices merge it. Membership IS the profile's
 // "liked" rating (§16.2); see src/utils/ratings.js.
 const likedIdFor = (profileId) => `liked_${profileId}`;
-const SYSTEM_KINDS = new Set(["watchlist", "liked"]);
+// Follows (§16.3), hidden lists: "Notify me" titles (unreleased when added)
+// and liked series muted for new-episode news. An item's `added` is when it
+// was followed: only what airs / releases after that is news.
+const followIdFor = (profileId) => `follow_${profileId}`;
+const muteIdFor = (profileId) => `mute_${profileId}`;
+const SYSTEM_KINDS = new Set(["watchlist", "liked", "follow", "mute"]);
 
 function createRepo(db, { now = Date.now } = {}) {
   const stmtCache = new Map();
@@ -240,6 +245,8 @@ function createRepo(db, { now = Date.now } = {}) {
       });
       ensureWatchlist(p.id);
       ensureLiked(p.id);
+      ensureFollow(p.id);
+      ensureMute(p.id);
       return publicProfile(p);
     });
   }
@@ -501,6 +508,22 @@ function createRepo(db, { now = Date.now } = {}) {
       created: now(),
     });
   }
+
+  function ensureSystem(id, profileId, kind, name) {
+    const existing = get("SELECT * FROM playlists WHERE id=?", id);
+    if (existing) return existing;
+    return put("playlists", {
+      id,
+      profile_id: profileId,
+      name,
+      kind,
+      created: now(),
+    });
+  }
+  const ensureFollow = (profileId) =>
+    ensureSystem(followIdFor(profileId), profileId, "follow", "Notify me");
+  const ensureMute = (profileId) =>
+    ensureSystem(muteIdFor(profileId), profileId, "mute", "Muted");
 
   const listPlaylists = (profileId) =>
     all(
@@ -1107,6 +1130,8 @@ function createRepo(db, { now = Date.now } = {}) {
     if (!profile) return null;
     ensureWatchlist(profileId);
     ensureLiked(profileId);
+    ensureFollow(profileId);
+    ensureMute(profileId);
     const playlists = listPlaylists(profileId);
     const items = {};
     for (const pl of playlists) items[pl.id] = listItems(pl.id);
@@ -1147,6 +1172,10 @@ function createRepo(db, { now = Date.now } = {}) {
     ensureWatchlist,
     likedIdFor,
     ensureLiked,
+    followIdFor,
+    muteIdFor,
+    ensureFollow,
+    ensureMute,
     listPlaylists,
     createPlaylist,
     renamePlaylist,
@@ -1206,4 +1235,6 @@ module.exports = {
   HISTORY_LIMIT,
   watchlistIdFor,
   likedIdFor,
+  followIdFor,
+  muteIdFor,
 };

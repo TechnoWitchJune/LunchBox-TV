@@ -6,8 +6,11 @@
 // inputs, and anything with role="button"/tabindex, see `pressable()`).
 //
 // Markup the engine understands:
-//   data-focus-row="id"      a rail/row: moving along it stays inside it, and
-//                            coming back to it lands on the item you left.
+//   data-focus-row="id"      a rail/row: moving along it stays inside it (in
+//                            line: a header's "See all" is up, not along).
+//                            Coming back to it from the side lands on the
+//                            item you left; up / down go straight to the
+//                            item above / below.
 //   data-focus-axis="y"      the row runs vertically (the side rail); default x.
 //   data-focus-key="…"       a stable id for an item, so focus can be found
 //                            again after a re-render or a Back.
@@ -17,10 +20,24 @@
 //                            carousel's centre tile), and where a page starts
 //                            if that row is the first thing on it.
 //   data-focus-noinitial     never start here (the rail, the top bar).
+//   data-focus-fallback      up/down reach this (the top bar) only when
+//                            nothing else lies that way: the page above a
+//                            row comes first, even when it's scrolled away.
 //   data-gamepad-ignore      skip this subtree entirely.
+//   data-focus-end="prev|next"  a row's ‹ › button: reached only by moving
+//                            along the row past its last item (never from
+//                            above or below); LB / RB press it (pageRow).
+//   data-focus-shelf         a home shelf (row): focusing anything in it
+//                            centres the whole shelf in the view; ="top"
+//                            (the hero) scrolls to the very top. The last
+//                            shelf ends at the bottom (centring is clamped).
 //   data-focus-clip          a clipping container (carousel): items whose
 //                            centre it cuts off aren't focusable.
 //   data-gamepad-close       a dialog's close button (not auto-focused).
+//   data-select-hint="…"     View/Select (−) does this element's own thing
+//                            (the label is its footer hint): it gets a
+//                            "lbx:select" event (triggerSelect). Else the
+//                            button opens the quick-actions menu.
 //   "lbx:activate" event     fired (cancelable) on A before the click.
 //
 // Focus is remembered per route visit (router entry `key`): Back returns the
@@ -42,6 +59,9 @@ const FOCUSABLE_SELECTOR = [
 const FOCUS_CLASS = "gamepad-focused";
 // A page's starting point: explicit, or its primary action (Play).
 const INITIAL = "[data-focus-initial], [data-primary-action]";
+const RAIL = '[data-focus-row="rail"]';
+const FALLBACK = "[data-focus-fallback]";
+const SHELF = "[data-focus-shelf]";
 
 // ── Pure geometry ────────────────────────────────────────────────────────────
 
@@ -140,6 +160,8 @@ function getCandidates(root = getScopeRoot()) {
   );
 }
 
+const isEnd = (el) => !!el?.hasAttribute?.("data-focus-end");
+
 const rowOf = (el) => el?.closest?.("[data-focus-row]") || null;
 const rowAxis = (row) => (row?.dataset.focusAxis === "y" ? "y" : "x");
 const dirAxis = (dir) => (dir === "left" || dir === "right" ? "x" : "y");
@@ -186,6 +208,7 @@ function resolve(desc) {
 // ── State ────────────────────────────────────────────────────────────────────
 
 let currentEl = null;
+let currentDesc = null;
 let routeKey = null;
 // routeKey → descriptor of the last focused element on that visit.
 const routeFocus = new Map();
@@ -201,7 +224,23 @@ export function subscribeFocus(fn) {
 }
 const notifyFocus = () => focusSubs.forEach((f) => f(currentEl));
 
+// A control that restyles itself when pressed (React rewrites its className:
+// "active", "is-on") drops the ring's class. Put it back in the same
+// microtask, before the browser paints, so the ring never blinks off (and
+// its fill doesn't fade back in: feedback.md, the search page's buttons).
+const classKeeper =
+  typeof MutationObserver === "function"
+    ? new MutationObserver(() => {
+        if (
+          currentEl?.isConnected &&
+          !currentEl.classList.contains(FOCUS_CLASS)
+        )
+          currentEl.classList.add(FOCUS_CLASS);
+      })
+    : null;
+
 function clearHighlight() {
+  classKeeper?.disconnect();
   currentEl?.classList.remove(FOCUS_CLASS);
 }
 
@@ -216,19 +255,111 @@ export function setGamepadFocus(el, { scroll = true } = {}) {
   notifyFocus();
   if (!currentEl) return;
   currentEl.classList.add(FOCUS_CLASS);
+  classKeeper?.observe(currentEl, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
   try {
     currentEl.focus?.({ preventScroll: true });
   } catch {}
+  // Something that can't take DOM focus (a [role=button] without tabindex)
+  // leaves it where it was: if that's the side menu, it would stay open
+  // (:focus-within) and dialogs would hand focus back to it. Let it go.
+  const active = document.activeElement;
+  if (
+    active !== currentEl &&
+    active?.closest?.(RAIL) &&
+    !currentEl.closest(RAIL)
+  )
+    active.blur();
   const desc = describe(currentEl);
-  routeFocus.set(routeKey, desc);
-  if (desc.row) rowMemory.set(`${routeKey}|${desc.row}`, desc);
-  if (scroll) {
-    currentEl.scrollIntoView?.({
+  currentDesc = desc;
+  // The side menu isn't a place to come back to: a page remembers the last
+  // thing focused in its content, so returning to it (or leaving the menu)
+  // lands there and the menu folds away.
+  if (!currentEl.closest(RAIL)) routeFocus.set(routeKey, desc);
+  if (desc.row && !isEnd(currentEl))
+    rowMemory.set(`${routeKey}|${desc.row}`, desc);
+  if (scroll) scrollToRing(currentEl);
+}
+
+// Shelf scrolling is animated here, not by the browser's smooth scroll
+// (whose speed can't be set): quicker, so moving between shelves is snappy.
+const SHELF_SCROLL_MS = 280;
+let shelfAnim = 0;
+
+function animateScroll(sc, top) {
+  if (shelfAnim) cancelAnimationFrame(shelfAnim);
+  shelfAnim = 0;
+  const max = sc.scrollHeight - sc.clientHeight;
+  const to = Math.max(0, Math.min(max, Math.round(top)));
+  const from = sc.scrollTop;
+  if (Math.abs(to - from) < 1) return;
+  const instant =
+    document.body.classList.contains("no-anim") ||
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (instant || typeof requestAnimationFrame !== "function") {
+    sc.scrollTop = to;
+    return;
+  }
+  const t0 = performance.now();
+  const ease = (t) => 1 - Math.pow(1 - t, 3); // ease-out
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / SHELF_SCROLL_MS);
+    sc.scrollTop = from + (to - from) * ease(t);
+    shelfAnim = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  shelfAnim = requestAnimationFrame(step);
+}
+
+/** A shelf's drawn extent: its first child's top to its last child's
+ *  bottom (title to dots), without the section's own spacing. */
+function shelfExtent(shelf) {
+  const kids = Array.from(shelf.children).filter(
+    (c) => c.getBoundingClientRect().height > 0,
+  );
+  const r = shelf.getBoundingClientRect();
+  if (!kids.length) return { top: r.top, bottom: r.bottom };
+  return {
+    top: Math.min(...kids.map((c) => c.getBoundingClientRect().top)),
+    bottom: Math.max(...kids.map((c) => c.getBoundingClientRect().bottom)),
+  };
+}
+
+/** Bring the ring's element into view: its whole shelf, in one place for
+ *  every item in it (centred, or under the header if it's too tall), so
+ *  moving along / within a shelf doesn't move the page. */
+function scrollToRing(el) {
+  const shelf = el.closest("[data-focus-shelf]");
+  const nearest = () =>
+    el.scrollIntoView?.({
       block: "nearest",
       inline: "nearest",
       behavior: "smooth",
     });
+  if (!shelf) return nearest();
+  let sc = shelf.parentElement;
+  while (sc && !scrollsY(sc)) sc = sc.parentElement;
+  if (!sc) return nearest();
+  if (shelf.dataset.focusShelf === "top") return animateScroll(sc, 0);
+  // What the sticky header and the hint footer leave visible (scroll-padding).
+  const cs = getComputedStyle(sc);
+  const box = sc.getBoundingClientRect();
+  const visTop = box.top + (parseFloat(cs.scrollPaddingTop) || 0);
+  const visBottom =
+    box.top + sc.clientHeight - (parseFloat(cs.scrollPaddingBottom) || 0);
+  const ext = shelfExtent(shelf);
+  let delta;
+  if (ext.bottom - ext.top <= visBottom - visTop) {
+    delta = (ext.top + ext.bottom) / 2 - (visTop + visBottom) / 2;
+  } else {
+    // Taller than the view: its top under the header, unless that hides
+    // the item itself (then just enough to show it).
+    delta = ext.top - visTop;
+    const r = el.getBoundingClientRect();
+    if (r.bottom - delta > visBottom) delta = r.bottom - visBottom;
   }
+  animateScroll(sc, sc.scrollTop + delta);
 }
 
 /** The ring's element if it's on screen, without side effects (renders). */
@@ -240,7 +371,7 @@ export function peekGamepadFocus() {
 export function getGamepadFocus() {
   if (currentEl && document.contains(currentEl)) return currentEl;
   if (!currentEl) return null;
-  const again = resolve(routeFocus.get(routeKey));
+  const again = resolve(currentDesc);
   if (again) setGamepadFocus(again, { scroll: false });
   else currentEl = null;
   return currentEl;
@@ -263,18 +394,19 @@ export function confirmGamepadFocus() {
   if (!el) return false;
   const ev = new CustomEvent("lbx:activate", { cancelable: true });
   if (el.dispatchEvent(ev)) el.click();
-  // A button that restyles itself when pressed (React rewrites its
-  // className: "active", btn-ghost → btn-primary) drops the ring's class.
-  // Put it back, now and after any later render.
-  const keep = () => {
-    if (currentEl === el && el.isConnected) el.classList.add(FOCUS_CLASS);
-  };
-  keep();
-  if (typeof requestAnimationFrame === "function")
-    requestAnimationFrame(() => {
-      keep();
-      requestAnimationFrame(keep);
-    });
+  // If it restyled itself synchronously, the class keeper (above) has
+  // queued the fix; this covers no-MutationObserver environments.
+  if (currentEl === el && el.isConnected) el.classList.add(FOCUS_CLASS);
+  return true;
+}
+
+/** View/Select (−) or Shift+F10 on an element with its own select action
+ *  (data-select-hint): fire "lbx:select" on it. False if it has none. */
+export function triggerSelect() {
+  const el = getGamepadFocus() || document.activeElement;
+  const host = el?.closest?.("[data-select-hint]");
+  if (!host) return false;
+  host.dispatchEvent(new CustomEvent("lbx:select"));
   return true;
 }
 
@@ -308,7 +440,9 @@ export function restoreFocus(snap) {
 function pickInitial(candidates) {
   const marked = candidates.find((el) => el.closest(INITIAL));
   if (marked) return marked;
-  const pool = candidates.filter((el) => !el.closest("[data-focus-noinitial]"));
+  const pool = candidates.filter(
+    (el) => !el.closest("[data-focus-noinitial]") && !isEnd(el),
+  );
   let best = null;
   let bestScore = Infinity;
   for (const el of pool.length ? pool : candidates) {
@@ -339,13 +473,51 @@ const withRects = (els) =>
 function nextTarget(from, dir, candidates) {
   const fromRect = from.getBoundingClientRect();
   const row = rowOf(from);
-  const others = candidates.filter((c) => c !== from);
+  // A row's ‹ › buttons are only for moving along it, past its end.
+  const others = candidates.filter((c) => c !== from && !isEnd(c));
 
   if (row && rowAxis(row) === dirAxis(dir)) {
     // Along a row: stay in it while there's somewhere to go.
     const inRow = others.filter((c) => row.contains(c));
-    const hit = spatialTarget(fromRect, withRects(inRow), dir);
+    const end = isEnd(from) ? from.dataset.focusEnd : null;
+    const want = dir === "right" ? "next" : dir === "left" ? "prev" : null;
+    // Along the row means in line with us: a header control (a row's
+    // "See all", above its tiles) is reached with up, never sideways.
+    const lined = inRow.filter((c) =>
+      inBand(fromRect, c.getBoundingClientRect(), dir),
+    );
+    if (end && end !== want) {
+      // On an arrow, back the other way: the row's nearest item.
+      const r = withRects(inRow);
+      const hit =
+        spatialTarget(fromRect, withRects(lined), dir) ||
+        spatialTarget(fromRect, r, dir);
+      if (hit) return hit.el;
+      const edge = r.sort((a, b) =>
+        want === "next"
+          ? a.rect.left - b.rect.left
+          : b.rect.right - a.rect.right,
+      )[0];
+      return edge?.el || null;
+    }
+    // On past an arrow: leave the row, as from its end (‹ → the rail).
+    const hit = end ? null : spatialTarget(fromRect, withRects(lined), dir);
     if (hit) return hit.el;
+    // At the end of the row: its ‹ / › button, if it has one (not from a
+    // header above it: the arrows go with the tiles).
+    const arrow =
+      !end &&
+      want &&
+      candidates.find(
+        (c) =>
+          row.contains(c) &&
+          c.dataset.focusEnd === want &&
+          fromRect.bottom > c.getBoundingClientRect().top,
+      );
+    if (arrow) return arrow;
+    // A column (the side rail) stops at its ends: up from its top item
+    // would otherwise find the page beside it, under the expanded menu.
+    if (rowAxis(row) === "y") return null;
     // At its end: leave only for something in line with us and outside any
     // parallel row (the rail beside a home row). Never diagonally into the
     // next row or up to the top bar. "In line" is judged on the target's
@@ -362,20 +534,51 @@ function nextTarget(from, dir, candidates) {
 
   // Across rows (or a 2-D grid): plain geometry, which may stay in a
   // wrapped row. A row that runs the same way as the press (the side rail,
-  // for up/down) is only entered from its side, so it isn't a target here
-  // unless there's nothing else that way: otherwise a tall tile low on the
-  // screen finds the rail's last button "below" it before the next row.
+  // for up/down) is only ever entered from its side: never a target here,
+  // or a tall tile low on the screen (or the page's last control) finds
+  // the rail's buttons "below" it.
   const sideways = (c) => {
     const r = rowOf(c);
     return !!r && r !== row && rowAxis(r) === dirAxis(dir);
   };
-  const hit =
-    spatialTarget(
-      fromRect,
-      withRects(others.filter((c) => !sideways(c))),
-      dir,
-    ) || spatialTarget(fromRect, withRects(others), dir);
-  return hit ? enter(hit.el, row, candidates) : null;
+  // The top bar is a last resort: up from a row finds the row (or hero)
+  // above it first, even scrolled out of view, not the bar fixed over it.
+  const fallback = (c) => !from.closest(FALLBACK) && !!c.closest(FALLBACK);
+  // Up / down never moves along our own line: a focused tile is lifted a
+  // little, so its neighbours read as just "below" it, and down on the last
+  // shelf would step sideways. (A wrapped grid's next line still counts.)
+  const sameLine = (c) => {
+    if (dirAxis(dir) !== "y" || !row || !row.contains(c)) return false;
+    const r = c.getBoundingClientRect();
+    const overlap =
+      Math.min(r.bottom, fromRect.bottom) - Math.max(r.top, fromRect.top);
+    return overlap > 0.5 * Math.min(r.height, fromRect.height);
+  };
+  const ahead = others.filter((c) => !sideways(c) && !sameLine(c));
+  const tiers = [ahead.filter((c) => !fallback(c)), ahead];
+  let hit = null;
+  for (const t of tiers)
+    if ((hit = spatialTarget(fromRect, withRects(t), dir))) break;
+  if (!hit) return null;
+  // Down into the next shelf lands on its tiles, not the See all in its
+  // header ("See all" is up from its own tiles): it can sit straight below
+  // a tile when the shelf above is narrower, and would knock the column
+  // off. Aimed within that shelf, so a short shelf is never skipped.
+  if (dir === "down" && hit.el.closest("[data-see-all]")) {
+    const shelf = hit.el.closest(SHELF);
+    if (shelf && !shelf.contains(from)) {
+      const tiles = ahead.filter(
+        (c) => shelf.contains(c) && !c.closest("[data-see-all]"),
+      );
+      const inShelf = spatialTarget(fromRect, withRects(tiles), dir);
+      if (inShelf) hit = inShelf;
+    }
+  }
+  // Straight up or down into a row lands on what's above or below us, not
+  // where that row was last left (or its centre tile).
+  const into = rowOf(hit.el);
+  if (dirAxis(dir) === "y" && into && rowAxis(into) === "x") return hit.el;
+  return enter(hit.el, row, candidates);
 }
 
 /** Moving onto `el` from `fromRow`: entering a new row lands where you were
@@ -427,6 +630,138 @@ export function syncRingToDomFocus(el) {
   if (getCandidates().includes(el)) setGamepadFocus(el, { scroll: false });
 }
 
+const scrollsY = (el) => {
+  if (!el || el.scrollHeight <= el.clientHeight + 1) return false;
+  const o = getComputedStyle(el).overflowY;
+  return o === "auto" || o === "scroll";
+};
+
+/**
+ * What the right stick scrolls: the scrollable box around the ring (a
+ * dialog's list, the page), else the top dialog's scroll body, else the
+ * page. Null when nothing there scrolls.
+ */
+export function scrollTarget() {
+  const root = topDialogRoot();
+  const el = peekGamepadFocus();
+  if (el && (!root || root.contains(el))) {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (scrollsY(p)) return p;
+      if (p === root) break;
+    }
+  }
+  const scope = root || document;
+  for (const c of scope.querySelectorAll("[data-scroll-body]"))
+    if (scrollsY(c)) return c;
+  if (!root)
+    return scrollsY(document.querySelector(".main"))
+      ? document.querySelector(".main")
+      : null;
+  if (scrollsY(root)) return root;
+  for (const c of root.querySelectorAll("*")) if (scrollsY(c)) return c;
+  return null;
+}
+
+// Sub-pixel steps add up here: scrollTop rounds what it's given.
+let scrollCarry = 0;
+let scrollCarryEl = null;
+/** Right stick: scroll by `dy` pixels (no smooth: it runs every frame). */
+export function scrollByStick(dy) {
+  const t = scrollTarget();
+  if (!t) return false;
+  if (t !== scrollCarryEl) {
+    scrollCarryEl = t;
+    scrollCarry = 0;
+  }
+  scrollCarry += dy;
+  const whole = Math.trunc(scrollCarry);
+  if (whole) {
+    t.scrollTop += whole;
+    scrollCarry -= whole;
+  }
+  return true;
+}
+
+/** The ring's row's ‹ › button for `dir` (-1 prev, 1 next), if it has
+ *  them; null otherwise (LB / RB then switch tabs). */
+export function rowArrow(dir) {
+  const row = rowOf(peekGamepadFocus());
+  if (!row) return null;
+  const b = row.querySelector(
+    `[data-focus-end="${dir < 0 ? "prev" : "next"}"]`,
+  );
+  return b && isVisible(b) ? b : null;
+}
+
+/** Does the ring's row page with LB / RB? */
+export const ringRowPages = () => !!(rowArrow(-1) || rowArrow(1));
+
+/** LB / RB in a row with ‹ ›: press it; the ring stays in the row (on the
+ *  same position, or on the arrow it was on). False if there's no row. */
+export function pageRow(dir) {
+  if (!ringRowPages()) return false;
+  const b = rowArrow(dir);
+  if (b && !b.disabled) b.click();
+  // The row re-renders its items (a new page, a carousel turning): put the
+  // ring back on the same position once it has settled.
+  const settle = () => {
+    if (!currentEl) return;
+    if (!currentEl.isConnected) getGamepadFocus();
+    else currentEl.classList.add(FOCUS_CLASS);
+  };
+  for (const ms of [0, 120, 450, 900]) setTimeout(settle, ms);
+  return true;
+}
+
+/** LB / RB switched tabs: if the ring was in that tab bar, it moves to the
+ *  new current tab (once the page has re-rendered), so focused and
+ *  selected stay the same tab. */
+export function followTabStep() {
+  const bar = peekGamepadFocus()?.closest("[data-tab-bar]");
+  if (!bar) return;
+  const go = () => {
+    if (!currentEl || !bar.contains(currentEl) || !bar.isConnected) return;
+    const cur = bar.querySelector('.active, [aria-selected="true"]');
+    if (cur && cur !== currentEl && isVisible(cur))
+      setGamepadFocus(cur, { scroll: false });
+  };
+  for (const ms of [0, 60, 200]) setTimeout(go, ms);
+}
+
+/** Is the ring in the side menu? */
+export function ringInRail() {
+  return !!peekGamepadFocus()?.closest(RAIL);
+}
+
+/** Start: put the ring on the side menu (on the current page's item). */
+export function enterRail() {
+  const rail = document.querySelector(RAIL);
+  if (!rail) return false;
+  const el =
+    rail.querySelector(".sidebar-btn.active") ||
+    rail.querySelector('[data-rail="home"]') ||
+    getCandidates(rail)[0];
+  if (!el) return false;
+  cancelRestore();
+  setGamepadFocus(el);
+  return true;
+}
+
+/** Leave the side menu for the page: where the ring last was on it, or
+ *  the page's starting point. False if the ring wasn't in the menu. */
+export function leaveRail() {
+  if (!ringInRail()) return false;
+  const saved = resolve(routeFocus.get(routeKey));
+  const el =
+    saved && !saved.closest(RAIL)
+      ? saved
+      : pickInitial(getCandidates().filter((c) => !c.closest(RAIL)));
+  if (!el) return false;
+  cancelRestore();
+  setGamepadFocus(el);
+  return true;
+}
+
 export function ensureInitialFocus() {
   if (getGamepadFocus()) return;
   cancelRestore();
@@ -454,6 +789,8 @@ export function setFocusRoute(key, liveKeys = null) {
       if (!live.has(Number(k.split("|")[0]))) rowMemory.delete(k);
   }
   if (!padInUse) return;
+  // Picked from the side menu: fold it now, not when the page has loaded.
+  if (document.activeElement?.closest?.(RAIL)) document.activeElement.blur();
   const saved = routeFocus.get(key);
   const start = performance.now();
   const attempt = () => {

@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { useSeasonalEvent } from "../components/seasonalEvents.jsx";
-import { pressable } from "../utils/pressable";
 import {
   AppLogo,
   HomeIcon,
@@ -37,13 +36,13 @@ export default function Sidebar({
       data-focus-axis="y"
       data-focus-noinitial
     >
-      {/* The mark; the wordmark appears beside it when the rail expands. */}
+      {/* The mark (the wordmark appears beside it when the rail expands).
+          Just the brand: not a button and not focusable. */}
       <div
         className="sidebar-brand"
-        {...pressable(() => onNavigate("home"))}
+        role="img"
         title={brand.name}
         aria-label={brand.name}
-        data-rail="brand"
       >
         <div className="sidebar-logo" style={{ position: "relative" }}>
           <AppLogo decorative />
@@ -93,15 +92,13 @@ export default function Sidebar({
         label={t("rail.settings")}
         dataId="settings"
       />
-
-      <div className="sidebar-end">
-        <SideBtn
-          onClick={(e) => onPower?.(e.currentTarget)}
-          icon={<PowerIcon />}
-          label={t("rail.power")}
-          dataId="power"
-        />
-      </div>
+      {/* Right under Settings (feedback), not pinned to the bottom. */}
+      <SideBtn
+        onClick={(e) => onPower?.(e.currentTarget)}
+        icon={<PowerIcon />}
+        label={t("rail.power")}
+        dataId="power"
+      />
     </nav>
   );
 }

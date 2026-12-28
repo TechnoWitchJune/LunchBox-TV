@@ -18,6 +18,9 @@ export function setInputDevice(next, fam = family) {
   device = next;
   family = fam;
   snapshot = { device, family };
+  // For CSS: html[data-input="pad" | "keyboard" | "mouse"].
+  if (typeof document !== "undefined")
+    document.documentElement.dataset.input = device;
   subs.forEach((f) => f(device));
 }
 
@@ -37,6 +40,7 @@ let installed = false;
 export function installInputDeviceListeners() {
   if (installed) return;
   installed = true;
+  document.documentElement.dataset.input = device;
   window.addEventListener(
     "pointerdown",
     (e) => e.isTrusted && setInputDevice("mouse"),

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getGamepadFocus, setGamepadFocus } from "../../utils/focusEngine";
 import { useDialog } from "../../utils/useDialog";
-import { getInputDevice } from "../../utils/inputDevice";
+import { getInputDevice, subscribeInputDevice } from "../../utils/inputDevice";
 
 /**
  * The one pop-up menu for titles (design §17.5 WP1), also used for the
@@ -13,7 +13,11 @@ import { getInputDevice } from "../../utils/inputDevice";
  *   row (a flyout would be awkward on a TV).
  *
  * The backdrop is a full-screen fixed "overlay", so controller navigation
- * stays inside the menu and B closes it ([data-gamepad-close]).
+ * stays inside the menu. There's no ✕: Esc / B, or a click outside, close it.
+ *
+ * placement: "center" (title menus: the middle of the screen) or "anchor"
+ * (at `anchor`, e.g. the profile menu under the avatar). Either way it stays
+ * above the hint footer, scrolling if it's taller than the room there.
  */
 export default function QuickActionsMenu({
   anchor,
@@ -22,10 +26,14 @@ export default function QuickActionsMenu({
   onSelect,
   onClose,
   returnFocus,
+  placement = "center",
 }) {
   const { t } = useTranslation();
   const ref = useRef(null);
-  const [pos, setPos] = useState({ left: anchor.x, top: anchor.y });
+  const [pos, setPos] = useState({
+    left: anchor.x,
+    top: anchor.y,
+  });
   const [sub, setSub] = useState(null); // { label, render }
   const gamepad = useRef(getInputDevice() === "pad" && !!getGamepadFocus());
   // Esc / B: out of a submenu first, then close. Focus (and the ring) go
@@ -34,17 +42,53 @@ export default function QuickActionsMenu({
     returnFocus,
   });
 
-  // Keep the menu on screen.
+  // Place the menu, on screen and clear of the hint footer. Measured
+  // untransformed (offset*), as the pop-in animation scales it.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const m = 8;
-    setPos({
-      left: Math.max(m, Math.min(anchor.x, window.innerWidth - r.width - m)),
-      top: Math.max(m, Math.min(anchor.y, window.innerHeight - r.height - m)),
-    });
-  }, [anchor.x, anchor.y, sub, groups]);
+    const place = () => {
+      const m = 8;
+      const bar = document.querySelector(".hint-bar");
+      const bottom = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+      const maxHeight = Math.max(0, bottom - 2 * m);
+      // Its natural height: measure without the cap.
+      const prev = el.style.maxHeight;
+      el.style.maxHeight = "none";
+      const w = el.offsetWidth;
+      const h = Math.min(el.offsetHeight, maxHeight);
+      el.style.maxHeight = prev;
+      const next =
+        placement === "center"
+          ? {
+              left: Math.max(m, (window.innerWidth - w) / 2),
+              top: m + (maxHeight - h) / 2,
+            }
+          : {
+              left: Math.max(m, Math.min(anchor.x, window.innerWidth - w - m)),
+              top: Math.max(m, Math.min(anchor.y, bottom - h - m)),
+            };
+      setPos({ ...next, maxHeight });
+    };
+    place();
+    // The footer comes and goes with the input device; the window resizes.
+    let raf = 0;
+    const later = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(place);
+    };
+    const off = subscribeInputDevice(later);
+    window.addEventListener("resize", later);
+    // …and when focus moving into the menu brings the footer up.
+    const footer = new MutationObserver(later);
+    footer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      off();
+      footer.disconnect();
+      window.removeEventListener("resize", later);
+    };
+  }, [anchor.x, anchor.y, sub, groups, placement]);
 
   const items = () =>
     Array.from(
@@ -115,15 +159,6 @@ export default function QuickActionsMenu({
       >
         <div className="qa-menu-head">
           <span className="qa-menu-title">{sub ? sub.label : title}</span>
-          <button
-            type="button"
-            className="qa-menu-close"
-            data-gamepad-close
-            aria-label={t("actions.close")}
-            onClick={onClose}
-          >
-            ✕
-          </button>
         </div>
         {sub ? (
           <>

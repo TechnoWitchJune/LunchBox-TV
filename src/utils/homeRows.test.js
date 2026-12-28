@@ -1,10 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  pickSpotlight,
-  newEpisodeItems,
-  continueLabel,
-  matchRows,
-} from "./homeRows";
+import { pickSpotlight, continueLabel, matchRows } from "./homeRows";
 
 const t = (k, o = {}) => {
   const m = {
@@ -35,25 +30,6 @@ describe("pickSpotlight", () => {
   });
 });
 
-describe("newEpisodeItems", () => {
-  const now = new Date(2026, 11, 26, 12).getTime();
-  const cache = {
-    1: { lastEp: { season: 2, episode: 3, airDate: "2026-12-20" } },
-    2: { lastEp: { season: 1, episode: 8, airDate: "2026-10-01" } }, // too old
-    3: { lastEp: { season: 4, episode: 1, airDate: "2026-12-25" } }, // watched
-    4: { lastEp: { season: 1, episode: 1, airDate: "2026-12-30" } }, // future
-    5: { lastEp: { season: 3, episode: 2, airDate: "2026-12-24" } },
-  };
-  const watch = { "tv:3:s4e1": { completed: 1 } };
-  it("recent, aired, unwatched only; newest first; no duplicates", () => {
-    const series = [1, 2, 3, 4, 5, 1].map((id) => ({ id, name: `S${id}` }));
-    const out = newEpisodeItems(series, cache, watch, now);
-    expect(out.map((s) => s.id)).toEqual([5, 1]);
-    expect(out[1].newEpisode).toEqual({ season: 2, episode: 3 });
-    expect(out[0].media_type).toBe("tv");
-  });
-});
-
 it("continue labels", () => {
   expect(
     continueLabel(
@@ -78,7 +54,6 @@ describe("matchRows", () => {
     expect(matchRows("trend")).toEqual(["trendingMovies", "trendingTV"]);
     expect(matchRows("saved")).toEqual(["watchLater"]);
     expect(matchRows("best")).toEqual(["topRated"]);
-    expect(matchRows("new")).toEqual(["newEpisodes"]);
     expect(matchRows("because")).toEqual(["recommended"]);
     expect(matchRows("x")).toEqual([]);
     expect(matchRows("matrix")).toEqual([]);

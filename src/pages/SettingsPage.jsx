@@ -773,9 +773,10 @@ function VersionSection() {
                   cursor: checking ? "not-allowed" : "pointer",
                   background:
                     updateSource === src.id
-                      ? "var(--accent)"
+                      ? "var(--accent-dim)"
                       : "var(--surface2)",
-                  color: updateSource === src.id ? "#fff" : "var(--text3)",
+                  color:
+                    updateSource === src.id ? "var(--accent)" : "var(--text3)",
                 }}
               >
                 {src.label}
@@ -995,9 +996,7 @@ function HomeLayoutSection() {
                 borderRadius: "0.5rem",
                 border: `2px solid ${viewMode === value ? "var(--accent)" : "var(--border)"}`,
                 background:
-                  viewMode === value
-                    ? "color-mix(in srgb, var(--accent) 12%, var(--surface))"
-                    : "var(--surface)",
+                  viewMode === value ? "var(--accent-dim)" : "var(--surface)",
                 color: viewMode === value ? "var(--text)" : "var(--text2)",
                 cursor: "pointer",
                 textAlign: "left",
@@ -1763,7 +1762,9 @@ function AppearanceSection() {
             type="button"
             data-bg-none
             aria-pressed={bgMode === "none"}
-            className={bgMode === "none" ? "btn btn-primary" : "btn btn-ghost"}
+            className={
+              bgMode === "none" ? "btn btn-ghost btn-chosen" : "btn btn-ghost"
+            }
             onClick={() => setBackgroundLive(null)}
           >
             {t("settings.appearance.backgroundNone")}
@@ -1772,7 +1773,9 @@ function AppearanceSection() {
             type="button"
             data-bg-choose
             aria-pressed={bgMode === "image"}
-            className={bgMode === "image" ? "btn btn-primary" : "btn btn-ghost"}
+            className={
+              bgMode === "image" ? "btn btn-ghost btn-chosen" : "btn btn-ghost"
+            }
             onClick={chooseBackground}
           >
             {background?.image
@@ -1784,7 +1787,9 @@ function AppearanceSection() {
             data-bg-gradient
             aria-pressed={bgMode === "gradient"}
             className={
-              bgMode === "gradient" ? "btn btn-primary" : "btn btn-ghost"
+              bgMode === "gradient"
+                ? "btn btn-ghost btn-chosen"
+                : "btn btn-ghost"
             }
             onClick={chooseGradient}
           >
@@ -1818,7 +1823,9 @@ function AppearanceSection() {
                     type="button"
                     data-bg-dim={v}
                     aria-pressed={cur === v}
-                    className={cur === v ? "btn btn-primary" : "btn btn-ghost"}
+                    className={
+                      cur === v ? "btn btn-ghost btn-chosen" : "btn btn-ghost"
+                    }
                     onClick={() => setBackgroundLive({ ...background, dim: v })}
                     disabled={bgMode === "none"}
                   >
@@ -2127,7 +2134,9 @@ function AppearanceSection() {
                 setOverscan(v);
                 applyOverscan(v);
               }}
-              className={overscan === v ? "btn btn-primary" : "btn btn-ghost"}
+              className={
+                overscan === v ? "btn btn-ghost btn-chosen" : "btn btn-ghost"
+              }
             >
               {`${v}%`}
             </button>
@@ -3438,7 +3447,11 @@ function ScopeSwitch({ scope, onChange }) {
 function CategoryRail({ view, onPick }) {
   const { t } = useTranslation();
   return (
-    <nav className="settings-rail" aria-label={t("settings.categoriesLabel")}>
+    <nav
+      className="settings-rail"
+      aria-label={t("settings.categoriesLabel")}
+      data-tab-bar
+    >
       {catsFor(view.scope).map((cat) => (
         <button
           key={cat}
@@ -3690,6 +3703,25 @@ export default function SettingsPage({
   );
   const panesRef = useRef(null);
   const contentRef = useRef(null);
+  const headRef = useRef(null);
+  // The header (title, scope, search) sticks under the top bar: its height
+  // feeds the category rail's sticky offset and the page's scroll padding
+  // (so the focus ring never scrolls a control in under it).
+  useEffect(() => {
+    const head = headRef.current;
+    const main = head?.closest(".main");
+    if (!head || !main) return;
+    const measure = () =>
+      main.style.setProperty("--settings-head", `${head.offsetHeight}px`);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(head);
+    return () => {
+      ro.disconnect();
+      main.style.removeProperty("--settings-head");
+    };
+  }, []);
   const openView = useCallback((scope, cat, focusText) => {
     const next = { scope, cat: firstCat(scope, cat) };
     setView(next);
@@ -3916,7 +3948,7 @@ export default function SettingsPage({
 
       <SavedToast />
       <div ref={contentRef} className="fade-in settings-page">
-        <div className="settings-head">
+        <div className="settings-head" ref={headRef}>
           <h1 className="settings-page-title">{t("settings.page.title")}</h1>
           <ScopeSwitch
             scope={view.scope}

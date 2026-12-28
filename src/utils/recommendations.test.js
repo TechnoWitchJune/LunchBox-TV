@@ -67,7 +67,7 @@ describe("tasteWeight (the one weighting function)", () => {
     expect(tasteWeight([movieRow(1)], { now: NOW, rating: "disliked" })).toBe(
       0,
     );
-    expect(tasteWeight([], { now: NOW, rating: "liked" })).toBe(1);
+    expect(tasteWeight([], { now: NOW, rating: "liked" })).toBe(1.5);
     expect(tasteWeight([], { now: NOW, rating: "neutral" })).toBe(0.3);
   });
   it("rows removed from history and never finished say nothing", () => {
@@ -138,10 +138,20 @@ describe("recommendationInputs", () => {
     expect(seeds.map((s) => s.id).sort()).toEqual([1, 42]);
   });
 
-  it("nothing watched → no seeds (the row hides), even with likes", () => {
+  it("nothing watched, but a Library → the Library seeds the row", () => {
     expect(
       recommendationInputs({}, { now: NOW, ratings: { tv_42: "liked" } }).seeds,
-    ).toEqual([]);
+    ).toEqual([{ id: 42, media_type: "tv", weight: 1.5 }]);
+    expect(recommendationInputs({}, { now: NOW }).seeds).toEqual([]);
+  });
+
+  it("the Library drives it: its titles outrank anything watched", () => {
+    const binged = movieRow(1, { play_count: 3 }); // rewatched: 1.2
+    const { seeds } = recommendationInputs(watchOf(binged), {
+      now: NOW,
+      ratings: { tv_42: "liked" },
+    });
+    expect(seeds.map((s) => s.id)).toEqual([42, 1]);
   });
 
   it("removing a watched title from history drops it at once", () => {
@@ -164,14 +174,14 @@ describe("recommendationInputs", () => {
     expect(r.exclude.has("movie_1")).toBe(true); // still in history
   });
 
-  it("a liked title removed from history doesn't keep the row alive", () => {
+  it("a Library title removed from history still seeds (it's in your Library)", () => {
     const gone = movieRow(1, { in_history: 0 });
     expect(
       recommendationInputs(watchOf(gone), {
         now: NOW,
         ratings: { movie_1: "liked" },
-      }).seeds,
-    ).toEqual([]);
+      }).seeds.map((s) => s.id),
+    ).toEqual([1]);
   });
 });
 

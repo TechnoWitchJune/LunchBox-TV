@@ -28,8 +28,7 @@ import {
 import { storage, STORAGE_KEYS } from "../../utils/storage";
 import {
   GAMEPAD_PLAYER_SCRIPT,
-  GAMEPAD_EXIT_CHECK_JS,
-  GAMEPAD_EXIT_RESET_JS,
+  gamepadPollJs,
   GAMEPAD_CLEANUP_JS,
 } from "../../utils/playerGamepadScript";
 import { setPlayerGamepadActive } from "../../utils/gamepadPlayerState";
@@ -165,6 +164,16 @@ export default function Player({
   });
   const [menuPos, setMenuPos] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
+  // Play opens the player filling the app window (user request 2026-12-27:
+  // on the page it starts below the fold, out of the controller's reach).
+  // "Exit full screen" puts it back on the page.
+  const [filled, setFilled] = useState(true);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (filled) root.setAttribute("data-player-filled", "1");
+    else root.removeAttribute("data-player-filled");
+    return () => root.removeAttribute("data-player-filled");
+  }, [filled]);
   // pipOpen: the main webview shows about:blank, the pop-out has the stream
   const [pipOpen, setPipOpen] = useState(false);
   const pipWebContentsIdRef = useRef(null);
@@ -243,8 +252,15 @@ export default function Player({
   useEffect(() => {
     const wv = webviewRef.current;
     if (!wv || !gamepadEnabled) return;
+    // Is the app window focused (the page, or the player inside it)? The
+    // guest's pad loop only listens while it is (not while you're in a game).
+    const appFocused = () =>
+      document.visibilityState !== "hidden" &&
+      (document.hasFocus() || document.activeElement === wv);
     const inject = () => {
-      wv.executeJavaScript(GAMEPAD_PLAYER_SCRIPT).catch(() => {});
+      wv.executeJavaScript(GAMEPAD_PLAYER_SCRIPT)
+        .then(() => wv.executeJavaScript(gamepadPollJs(appFocused())))
+        .catch(() => {});
     };
     wv.addEventListener("dom-ready", inject);
     try {
@@ -252,13 +268,20 @@ export default function Player({
     } catch {}
     const exitPoll = setInterval(async () => {
       try {
-        const requested = await wv.executeJavaScript(GAMEPAD_EXIT_CHECK_JS);
-        if (requested) {
-          wv.executeJavaScript(GAMEPAD_EXIT_RESET_JS).catch(() => {});
+        const { exit, queue } =
+          (await wv.executeJavaScript(gamepadPollJs(appFocused()))) || {};
+        if (exit) {
           cb.current.onExit?.();
+          return;
+        }
+        // Actions the guest couldn't do (its video is in a nested frame).
+        if (queue?.length && window.electron?.videoControl) {
+          const id = wv.getWebContentsId();
+          for (const action of queue.slice(0, 8))
+            await window.electron.videoControl(id, action);
         }
       } catch {}
-    }, 250);
+    }, 120); // also the latency of a nested player's pad actions
     return () => {
       wv.removeEventListener("dom-ready", inject);
       clearInterval(exitPoll);
@@ -423,7 +446,7 @@ export default function Player({
 
   return (
     <div
-      className={`player-wrap${fullscreen ? " player-wrap--fullscreen" : ""}`}
+      className={`player-wrap${fullscreen ? " player-wrap--fullscreen" : filled ? " player-wrap--filled" : ""}`}
     >
       {/* Source-loading overlay, shown instantly on every switch */}
       {loading && !resolveError && (
@@ -540,6 +563,15 @@ export default function Player({
 
       {/* Left-side overlay button group */}
       <div className="player-overlay-group">
+        <button
+          className="player-overlay-btn"
+          data-player-fill
+          onClick={() => setFilled((f) => !f)}
+          title={filled ? t("player.exitFill") : t("player.fill")}
+          aria-label={filled ? t("player.exitFill") : t("player.fill")}
+        >
+          {filled ? "⤡" : "⤢"}
+        </button>
         <button
           ref={sourceBtnRef}
           className="player-overlay-btn"

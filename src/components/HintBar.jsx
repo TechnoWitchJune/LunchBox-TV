@@ -1,4 +1,4 @@
-// The persistent button-hint bar (Phase 2 WP4, design §9.2): what each
+// The persistent button-hint footer (Phase 2 WP4, design §9.2): what each
 // button does right now, from the focused element against the §17.3
 // contract, in the glyphs of the device in use (Xbox / PlayStation /
 // Nintendo / keyboard). Hidden while the mouse is in use.
@@ -14,7 +14,7 @@ import {
 import { tabStepActive, subscribeTabStep } from "../utils/tabStep";
 import { useCanGoBack, useRoute } from "../router";
 import { hintsFor, describeFocus } from "../utils/hints";
-import { useOsk } from "../utils/osk";
+import { useOsk, isSearchField } from "../utils/osk";
 
 /** Re-renders whenever the ring moves, a dialog opens/closes, or the player
  *  takes over the pad. */
@@ -30,6 +30,17 @@ function useTick() {
     ];
     return () => offs.forEach((off) => off());
   }, []);
+}
+
+/** While the footer shows, html[data-hint-footer] makes room for it. */
+function useFooterRoom(showing) {
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-hint-footer", showing);
+  }, [showing]);
+  useEffect(
+    () => () => document.documentElement.removeAttribute("data-hint-footer"),
+    [],
+  );
 }
 
 export default function HintBar() {
@@ -54,10 +65,17 @@ export default function HintBar() {
       tabs: tabStepActive(),
       player: isPlayerGamepadActive(),
       osk: !!osk,
+      oskSearch: !!osk && isSearchField(osk.target),
+      rail: !!el?.closest('[data-focus-row="rail"]'),
+      rowPages: !!el
+        ?.closest("[data-focus-row]")
+        ?.querySelector("[data-focus-end]"),
     },
     t,
   );
-  if (hints.length === 0) return null;
+  const showing = hints.length > 0;
+  useFooterRoom(showing);
+  if (!showing) return null;
   return (
     <div className="hint-bar" role="status" aria-label={t("hints.label")}>
       {hints.map((h) => (

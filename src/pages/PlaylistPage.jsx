@@ -142,7 +142,7 @@ export default function PlaylistPage({
           <div className="playlist-actions">
             <button
               type="button"
-              className={`btn ${reorder ? "btn-primary" : "btn-secondary"} library-reorder-toggle`}
+              className={`btn ${reorder ? "btn-secondary btn-chosen" : "btn-secondary"} library-reorder-toggle`}
               aria-pressed={reorder}
               onClick={() => setReorder((r) => !r)}
             >

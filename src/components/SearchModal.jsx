@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { pressable } from "../utils/pressable";
 import { useDialog } from "../utils/useDialog";
 import { getInputDevice } from "../utils/inputDevice";
-import { openOsk } from "../utils/osk";
+import { openOsk, OSK_CANCEL_EVENT } from "../utils/osk";
 import { tmdbFetch, imgUrl } from "../utils/api";
 import { SearchIcon, CloseIcon } from "./Icons";
 import { qaProps } from "./quickActions/triggers";
@@ -53,6 +53,18 @@ export default function SearchModal({
       }
     }, 50);
     return () => clearTimeout(tid);
+  }, []);
+
+  // Close on the on-screen keyboard (B) leaves the search altogether,
+  // rather than stranding the ring on the field.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const close = () => onCloseRef.current?.();
+    el.addEventListener(OSK_CANCEL_EVENT, close);
+    return () => el.removeEventListener(OSK_CANCEL_EVENT, close);
   }, []);
 
   useEffect(() => {

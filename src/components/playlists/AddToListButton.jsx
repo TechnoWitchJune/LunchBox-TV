@@ -20,7 +20,7 @@ export default function AddToListButton({ item }) {
   const mediaKey = legacyToMediaKey(savedKeyOf(item));
   // Watch Later and Liked have their own toggles.
   const userLists = playlists.filter(
-    (p) => p.kind !== "watchlist" && p.kind !== "liked",
+    (p) => p.kind === "user", // not the built-in lists (§16.3 adds hidden ones)
   );
   const inList = (id) =>
     (items[id] || []).some((i) => i.media_key === mediaKey);

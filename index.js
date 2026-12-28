@@ -523,8 +523,10 @@ function createWindow() {
     // until the first paint is ready.
     backgroundColor: themesIpc.windowBackground(),
     show: false,
-    // Fullscreen by default (Settings → Appearance → Fullscreen).
-    fullscreen: windowPrefs.startFullscreen(),
+    // Fullscreen by default (Settings → Appearance → Fullscreen). Only ever
+    // pass `true`: an explicit `false` makes the window un-fullscreenable
+    // on macOS, so the setting / F11 couldn't switch it on later.
+    ...(windowPrefs.startFullscreen() ? { fullscreen: true } : {}),
     icon:
       process.platform === "linux"
         ? path.join(__dirname, "public/sized/256x256.png")

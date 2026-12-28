@@ -85,16 +85,8 @@ export default function PowerMenu({ onClose, returnFocus }) {
         onKeyDown={onKeyDown}
       >
         <div className="qa-menu-head">
+          {/* No ✕ (feedback.md): Esc / B or a click outside close it. */}
           <span className="qa-menu-title">{t("power.title")}</span>
-          <button
-            type="button"
-            className="qa-menu-close"
-            data-gamepad-close
-            aria-label={t("actions.close")}
-            onClick={onClose}
-          >
-            ✕
-          </button>
         </div>
         {POWER_OPTIONS.map((id) => (
           <button

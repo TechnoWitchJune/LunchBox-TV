@@ -4,7 +4,10 @@
 //
 //   D-pad / stick  move between keys      A  press the key
 //   X  backspace   Y  space               LB / RB  move the caret
+//   LT  shift (next letter)                L3 (stick click)  caps lock
 //   Start  done    B  close (keeps what you typed)
+// Into a search box, Done / Start search and B leaves the search too.
+// LT / L3 follow Steam's on-screen keyboard (trigger = shift, stick = caps).
 //
 // A physical keyboard types into it too. Layouts: text, base32 (§16.1).
 import { useRef, useState } from "react";
@@ -13,7 +16,14 @@ import { useDialog } from "../../utils/useDialog";
 import { moveGamepadFocus } from "../../utils/focusEngine";
 import { BTN } from "../../utils/gamepad";
 import { applyKey } from "../../utils/oskEdit";
-import { useOsk, closeOsk, writeField, submitField } from "../../utils/osk";
+import {
+  useOsk,
+  closeOsk,
+  writeField,
+  submitField,
+  isSearchField,
+  OSK_CANCEL_EVENT,
+} from "../../utils/osk";
 import { LAYOUTS } from "./layouts";
 
 export default function OnScreenKeyboard() {
@@ -36,6 +46,7 @@ function Keyboard({ target, layout }) {
   const { t } = useTranslation();
   const L = LAYOUTS[layout] || LAYOUTS.text;
   const [page, setPage] = useState("letters");
+  // false, "once" (the next letter), or "caps" (until turned off).
   const [shift, setShift] = useState(false);
   const [st, setSt] = useState(() => ({
     value: target.value || "",
@@ -44,10 +55,7 @@ function Keyboard({ target, layout }) {
   }));
   const stRef = useRef(st);
   const maxLength = target.maxLength > 0 ? target.maxLength : undefined;
-  const isSearch =
-    target.type === "search" ||
-    target.enterKeyHint === "search" ||
-    target.classList.contains("search-input");
+  const isSearch = isSearchField(target);
 
   const apply = (key) => {
     const next = applyKey(stRef.current, key, { filter: L.filter, maxLength });
@@ -56,31 +64,43 @@ function Keyboard({ target, layout }) {
     writeField(target, next.value, next.caret);
   };
 
+  const submit = () => {
+    closeOsk();
+    submitField(target);
+  };
+  // Done: a search searches; anything else just closes, keeping the text.
+  const done = () => (isSearch ? submit() : closeOsk());
+  // B / Esc: close; a search pop-up closes with it.
+  const cancel = () => {
+    closeOsk();
+    if (isSearch) target.dispatchEvent(new CustomEvent(OSK_CANCEL_EVENT));
+  };
+  const toggleShift = () => setShift((s) => (s ? false : "once"));
+  const toggleCaps = () => setShift((s) => (s === "caps" ? false : "caps"));
+
   const press = (k) => {
-    if (k === "shift") return setShift((s) => !s);
+    if (k === "shift") return toggleShift();
     if (k === "symbols" || k === "letters") return setPage(k);
-    if (k === "done") return closeOsk();
-    if (k === "enter") {
-      closeOsk();
-      submitField(target);
-      return;
-    }
+    if (k === "done") return done();
+    if (k === "enter") return submit();
     if (k.length === 1) {
       apply(shift ? k.toUpperCase() : k);
-      if (shift) setShift(false);
+      if (shift === "once") setShift(false);
       return;
     }
     apply(k); // space, backspace, left, right
   };
 
-  const dialogRef = useDialog(closeOsk, {
+  const dialogRef = useDialog(cancel, {
     returnFocus: target,
     onPadButton: (i) => {
       if (i === BTN.X) apply("backspace");
       else if (i === BTN.Y) apply("space");
       else if (i === BTN.LB) apply("left");
       else if (i === BTN.RB) apply("right");
-      else if (i === BTN.START) closeOsk();
+      else if (i === BTN.LT) toggleShift();
+      else if (i === BTN.LS) toggleCaps();
+      else if (i === BTN.START) done();
       else return i === BTN.BACK; // View does nothing here
       return true;
     },
@@ -117,6 +137,7 @@ function Keyboard({ target, layout }) {
   const label = (k) => {
     if (k.length === 1) return shift ? k.toUpperCase() : k;
     if (k === "enter") return isSearch ? t("osk.search") : t("osk.enter");
+    if (k === "shift" && shift === "caps") return t("osk.caps");
     return t(`osk.${k}`);
   };
 
@@ -155,7 +176,8 @@ function Keyboard({ target, layout }) {
                 style={{ flexGrow: WIDE[k] || 1 }}
                 data-osk-key={k}
                 data-autofocus={r === 1 && c === 0 ? "" : undefined}
-                aria-pressed={k === "shift" ? shift : undefined}
+                aria-pressed={k === "shift" ? !!shift : undefined}
+                data-caps={k === "shift" && shift === "caps" ? "" : undefined}
                 onClick={() => press(k)}
               >
                 {label(k)}

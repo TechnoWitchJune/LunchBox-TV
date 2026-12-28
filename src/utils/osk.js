@@ -21,6 +21,20 @@ export function isTextField(el) {
   return TEXTY.has((el.getAttribute("type") || "").toLowerCase());
 }
 
+/** A search box: the OSK's Done searches, and Close leaves the search. */
+export function isSearchField(el) {
+  return (
+    !!el &&
+    (el.type === "search" ||
+      el.enterKeyHint === "search" ||
+      el.classList?.contains("search-input"))
+  );
+}
+
+/** Fired on the field when the OSK is closed without finishing (B / Esc):
+ *  the search pop-up closes with it. */
+export const OSK_CANCEL_EVENT = "lbx:osk-cancel";
+
 let state = null; // { target, layout }
 const subs = new Set();
 const notify = () => subs.forEach((f) => f());

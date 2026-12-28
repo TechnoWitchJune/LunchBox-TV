@@ -286,7 +286,6 @@ describe("matchRows (spec examples)", () => {
     ["continue", ["continue"]],
     ["watch later", ["watchLater"]],
     ["saved", ["watchLater"]],
-    ["new", ["newEpisodes"]],
     ["best", ["topRated"]],
     ["because", ["recommended"]],
   ])("%s", (q, ids) => {

@@ -30,7 +30,7 @@ describe("ratings", () => {
     const r = recommendationInputs(watched, {
       ratings: ratingsFor([{ media_type: "tv", tmdb_id: 5 }]),
     });
-    expect(r.seeds).toContainEqual({ id: 5, media_type: "tv", weight: 1 });
+    expect(r.seeds[0]).toEqual({ id: 5, media_type: "tv", weight: 1.5 });
     expect(r.exclude.has("tv_5")).toBe(true);
   });
 });

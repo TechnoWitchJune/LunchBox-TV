@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { useTranslation } from "react-i18next";
 import { qaProps } from "./quickActions/triggers";
 import { pressable } from "../utils/pressable";
-import { rem } from "../utils/rem";
 import { ringActive } from "../utils/focusEngine";
 import { imgUrl, isAnimeContent } from "../utils/api";
 import { StarIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
@@ -102,16 +101,16 @@ const CarouselSlot = memo(function CarouselSlot({
   const year = (item.release_date || item.first_air_date || "").slice(0, 4);
   const poster = imgUrl(item.poster_path, "w342");
 
-  const scale = isCenter ? 1 : abs === 1 ? 0.75 : 0.54;
-  const opacity = isCenter ? 1 : abs === 1 ? 0.65 : 0.35;
-  const tx = offset * 230;
+  // Every card the same size, side by side (feedback.md): the row's five
+  // fit its width (--carousel-step, global.css).
+  const tx = `calc(${offset} * var(--carousel-step))`;
 
   return (
     <div
       className={`carousel-item${isCenter ? " carousel-item--active" : ""}${animating ? " carousel-item--animating" : ""}`}
       style={{
-        transform: `translateX(${rem(tx)}) scale(${scale})`,
-        opacity,
+        "--carousel-tx": tx,
+        transform: `translateX(${tx})`,
         zIndex: isCenter ? 10 : abs === 1 ? 6 : 2,
         cursor: "pointer",
         pointerEvents: "auto",
@@ -214,6 +213,7 @@ export default function TrendingCarousel({
 }) {
   const { t } = useTranslation();
   const count = items.length;
+  const short = !hasMore && count < VISIBLE;
   const hasMoreRef = useRef(hasMore);
   hasMoreRef.current = hasMore;
   // Only the user's own navigation pages in more items; the idle auto-cycle
@@ -425,10 +425,15 @@ export default function TrendingCarousel({
         // Nothing to the right of the last loaded item while more is coming
         // (wrapping would show the first items as if they came next).
         if (hasMore && active + offset >= count) return { offset, idx: -1 };
+        // A short, finished list (Continue Watching with 2 titles) shows
+        // each title once: the slots past either end stay empty rather
+        // than repeating it.
+        if (short && (active + offset < 0 || active + offset >= count))
+          return { offset, idx: -1 };
         const idx = (((active + offset) % count) + count) % count;
         return { offset, idx };
       }),
-    [active, count, hasMore],
+    [active, count, hasMore, short],
   );
 
   // Stable per-slot onSelect/onFocus handlers — keyed by offset so memo works
@@ -506,7 +511,7 @@ export default function TrendingCarousel({
       >
         <button
           className="carousel-btn carousel-btn--left"
-          data-gamepad-ignore
+          data-focus-end="prev"
           onClick={handlePrev}
           aria-label={t("trending.previous")}
         >
@@ -551,7 +556,7 @@ export default function TrendingCarousel({
 
         <button
           className="carousel-btn carousel-btn--right"
-          data-gamepad-ignore
+          data-focus-end="next"
           onClick={handleNext}
           aria-label={t("trending.next")}
         >

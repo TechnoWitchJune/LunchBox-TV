@@ -106,7 +106,9 @@ export default function GradientEditor({ value, onChange }) {
           <button
             key={k}
             type="button"
-            className={stop === k ? "btn btn-primary" : "btn btn-ghost"}
+            className={
+              stop === k ? "btn btn-ghost btn-chosen" : "btn btn-ghost"
+            }
             data-gradient-stop={k}
             aria-pressed={stop === k}
             onClick={() => setStop(k)}

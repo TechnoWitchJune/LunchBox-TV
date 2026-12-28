@@ -29,6 +29,24 @@ export const BTN = {
   HOME: 16,
 };
 
+const SCROLL_DEADZONE = 0.2;
+const SCROLL_MAX = 1.8; // px per ms at full tilt (~1800 px/s)
+
+/** Pixels to scroll for one frame of `dt` ms from the right stick (axis 3)
+ *  of whichever pad pushes it furthest; 0 inside the deadzone. Quadratic, so
+ *  a light push reads slowly and a full one flies. */
+export function rightStickScroll(pads, dt) {
+  let v = 0;
+  for (const p of pads || []) {
+    const a = p?.axes?.[3] || 0;
+    if (Math.abs(a) > Math.abs(v)) v = a;
+  }
+  const mag = Math.abs(v);
+  if (mag <= SCROLL_DEADZONE) return 0;
+  const n = (mag - SCROLL_DEADZONE) / (1 - SCROLL_DEADZONE);
+  return Math.sign(v) * n * n * SCROLL_MAX * dt;
+}
+
 /** The window is focused and visible (§9.1: don't eat input during a game). */
 export const windowHasFocus = () =>
   document.visibilityState !== "hidden" && document.hasFocus();
@@ -43,15 +61,23 @@ export const windowHasFocus = () =>
  *   onButtonUp(buttonIndex)
  *   onDirection('up'|'down'|'left'|'right')  fires on press + auto-repeat
  *   onConnectionChange(connected)
+ *   onScroll(dy)  the right stick, every frame it's off centre: pixels to
+ *                 scroll this frame (speed grows with the push)
  * @param {() => boolean} [isActive] gate re-checked every frame; input is
  *   only dispatched while it returns true and the window has focus
  *   (connection state is tracked regardless).
  */
 export function startGamepadLoop(handlers, isActive) {
-  const { onButtonDown, onButtonUp, onDirection, onConnectionChange } =
-    handlers;
+  const {
+    onButtonDown,
+    onButtonUp,
+    onDirection,
+    onConnectionChange,
+    onScroll,
+  } = handlers;
   const reader = createPadReader();
   let raf = null;
+  let last = performance.now();
 
   const tick = () => {
     raf = requestAnimationFrame(tick);
@@ -62,6 +88,13 @@ export function startGamepadLoop(handlers, isActive) {
       else if (e.type === "down") onButtonDown?.(e.button, e.pad);
       else if (e.type === "up") onButtonUp?.(e.button);
       else if (e.type === "dir") onDirection?.(e.dir, e.pad);
+    }
+    const now = performance.now();
+    const dt = Math.min(now - last, 50);
+    last = now;
+    if (live && onScroll) {
+      const dy = rightStickScroll(pads, dt);
+      if (dy) onScroll(dy);
     }
   };
 
@@ -92,6 +125,7 @@ export function useGamepadLoop(handlers, isActive, enabled = true) {
         onButtonUp: (i) => handlersRef.current.onButtonUp?.(i),
         onDirection: (d, pad) => handlersRef.current.onDirection?.(d, pad),
         onConnectionChange: (c) => handlersRef.current.onConnectionChange?.(c),
+        onScroll: (dy) => handlersRef.current.onScroll?.(dy),
       },
       () => (isActiveRef.current ? isActiveRef.current() : true),
     );

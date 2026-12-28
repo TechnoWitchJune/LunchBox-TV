@@ -15,7 +15,12 @@ export default function TopBar({ onSearch, onProfileMenu }) {
   const { t } = useTranslation();
   const profile = useSession((s) => s.profile);
   return (
-    <div className="topbar" role="banner" data-focus-noinitial>
+    <div
+      className="topbar"
+      role="banner"
+      data-focus-noinitial
+      data-focus-fallback
+    >
       {/* Sits level with the rail's logo, so logo + title read as one mark. */}
       <div className="topbar-title" aria-hidden="true">
         {brand.name}

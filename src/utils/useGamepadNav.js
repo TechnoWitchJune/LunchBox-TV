@@ -8,6 +8,12 @@ import {
   getGamepadFocus,
   clearGamepadFocus,
   setFocusRoute,
+  ringInRail,
+  enterRail,
+  leaveRail,
+  scrollByStick,
+  pageRow,
+  followTabStep,
 } from "./focusEngine";
 import { getRouter, current } from "../router";
 import { padFamily } from "./hints";
@@ -22,9 +28,12 @@ import { TAB_STEP_EVENT } from "./tabStep";
  *
  *  D-pad / left stick  → move focus between cards, buttons, links
  *  A (Xbox) / Cross    → activate the focused element
- *  B (Xbox) / Circle   → close the open modal, else navigate back
- *  View / Select (⧉)    → quick-actions menu for the focused title
- *  Y / Start            → open search (Start becomes the profile menu, WP3)
+ *  B (Xbox) / Circle   → close the open modal; in the side menu, leave it;
+ *                        else navigate back
+ *  View / Select (−)    → quick-actions menu for the focused title
+ *  Y                    → open search
+ *  Start / Options      → open the side menu (again: back to the page)
+ *  Right stick          → scroll the page / the open dialog's list
  *
  * Automatically no-ops whenever a video is playing, since the webview
  * takes over gamepad input for playback controls at that point. When
@@ -42,7 +51,6 @@ export function useGamepadNav({
   onBack,
   onOpenSearch,
   onQuickActions,
-  onProfileMenu,
 }) {
   const [connected, setConnected] = useState(false);
 
@@ -52,8 +60,6 @@ export function useGamepadNav({
   onOpenSearchRef.current = onOpenSearch;
   const onQuickActionsRef = useRef(onQuickActions);
   onQuickActionsRef.current = onQuickActions;
-  const onProfileMenuRef = useRef(onProfileMenu);
-  onProfileMenuRef.current = onProfileMenu;
 
   useGamepadLoop(
     {
@@ -64,6 +70,7 @@ export function useGamepadNav({
         notePad(pad);
         moveGamepadFocus(dir);
       },
+      onScroll: (dy) => scrollByStick(dy),
       onButtonDown: (i, pad) => {
         notePad(pad);
         // The top dialog may claim it (the OSK's X / Y / LB / RB / Start).
@@ -73,22 +80,39 @@ export function useGamepadNav({
           if (!el) ensureInitialFocus();
           // A on a text field types into it: the on-screen keyboard (WP5).
           else if (isTextField(el)) openOsk(el);
-          else confirmGamepadFocus();
+          else {
+            const navItem = !!el.closest(
+              '.sidebar-btn[data-rail]:not([data-rail="power"])',
+            );
+            confirmGamepadFocus();
+            // A page in the side menu: the menu folds away, the ring goes to
+            // the page. Another page restores its own focus on arrival; the
+            // page already showing (or Back) needs it done here.
+            if (navItem)
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => {
+                  if (!topDialog()) leaveRail();
+                }),
+              );
+          }
         } else if (i === BTN.B) {
-          if (!dismissActiveOverlay()) onBackRef.current?.();
+          if (dismissActiveOverlay()) return;
+          if (ringInRail() && leaveRail()) return;
+          onBackRef.current?.();
         } else if (i === BTN.START) {
-          // Profile menu (§17.3); falls back to search without one.
-          if (onProfileMenuRef.current) onProfileMenuRef.current();
-          else onOpenSearchRef.current?.();
+          if (topDialog()) return;
+          if (!leaveRail()) enterRail();
         } else if (i === BTN.Y) {
           onOpenSearchRef.current?.();
         } else if (i === BTN.LB || i === BTN.RB) {
-          // Previous / next tab (Settings categories today; §17.3).
+          // In a row with ‹ ›: page it. Else previous / next tab (§17.3).
+          if (pageRow(i === BTN.LB ? -1 : 1)) return;
           window.dispatchEvent(
             new CustomEvent(TAB_STEP_EVENT, {
               detail: { dir: i === BTN.LB ? -1 : 1 },
             }),
           );
+          followTabStep();
         } else if (i === BTN.BACK) {
           onQuickActionsRef.current?.();
         }

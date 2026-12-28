@@ -492,9 +492,6 @@
     "loading": "",
     "dismiss": "",
     "notify": {
-      "newEpisodeSingle": "",
-      "newEpisodesMulti": "",
-      "newEpisodesMultiMore": "",
       "newEpisodesTitle": "",
       "downloadComplete": "",
       "downloadFinished": ""

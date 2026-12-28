@@ -308,63 +308,10 @@ export default function ProfileEditor({
       {firstRun && (
         <p className="profiles-subtitle">{t("profiles.firstRunText")}</p>
       )}
-      <div className="profile-editor">
-        <div className="profile-editor-avatar">
-          <Avatar profile={preview} size={embedded ? 96 : 128} />
-          <button
-            type="button"
-            className="btn btn-secondary"
-            aria-haspopup="dialog"
-            onClick={(e) => setPickerFor(e.currentTarget)}
-            disabled={busy}
-          >
-            {t("profiles.choosePicture")}
-          </button>
-          {pickerFor && (
-            <AvatarPicker
-              anchorEl={pickerFor}
-              seed={seedOf(preview)}
-              selected={avatar ? "photo" : avatarStyle}
-              onClose={() => setPickerFor(null)}
-              onPickStyle={(id) => {
-                setAvatarStyle(id);
-                setAvatar(null); // a generated style replaces a photo
-                setPickerFor(null);
-              }}
-              onPickPhoto={() => {
-                setPickerFor(null);
-                chooseAvatar();
-              }}
-            />
-          )}
-          {!avatar && (
-            <label className="profile-field-row profile-keep-generated">
-              <Toggle
-                value={avatarSeed != null}
-                disabled={busy}
-                data-keep-generated
-                // Lock exactly what's shown: with no name yet that's the
-                // placeholder seed ("?").
-                onChange={(on) =>
-                  setAvatarSeed(on ? seedOf({ name, avatar_seed: null }) : null)
-                }
-              />
-              <span>{t("profiles.keepGenerated")}</span>
-            </label>
-          )}
-        </div>
-        <div className="profile-editor-fields">
-          <label className="profile-field">
-            <span>{t("profiles.name")}</span>
-            <input
-              className="apikey-input"
-              value={name}
-              maxLength={40}
-              autoFocus={!embedded}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && save()}
-            />
-          </label>
+      {embedded ? (
+        // Settings → Profile: one column of settings rows, the profile's
+        // kind and lock first (feedback: it read as cramped side by side).
+        <div className="profile-editor profile-editor--stack">
           {!firstRun && (
             <label className="profile-field profile-field-row">
               <Toggle value={isKid} onChange={setIsKid} data-kid-toggle />
@@ -415,13 +362,190 @@ export default function ProfileEditor({
               )}
             </div>
           )}
+          <label className="profile-field">
+            <span>{t("profiles.name")}</span>
+            <input
+              className="apikey-input"
+              value={name}
+              maxLength={40}
+              autoFocus={!embedded}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && save()}
+            />
+          </label>
+          <div className="profile-field profile-picture-row">
+            <span>{t("profiles.picture")}</span>
+            <div className="profile-editor-avatar">
+              <Avatar profile={preview} size={embedded ? 96 : 128} />
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-haspopup="dialog"
+                onClick={(e) => setPickerFor(e.currentTarget)}
+                disabled={busy}
+              >
+                {t("profiles.choosePicture")}
+              </button>
+              {pickerFor && (
+                <AvatarPicker
+                  anchorEl={pickerFor}
+                  seed={seedOf(preview)}
+                  selected={avatar ? "photo" : avatarStyle}
+                  onClose={() => setPickerFor(null)}
+                  onPickStyle={(id) => {
+                    setAvatarStyle(id);
+                    setAvatar(null); // a generated style replaces a photo
+                    setPickerFor(null);
+                  }}
+                  onPickPhoto={() => {
+                    setPickerFor(null);
+                    chooseAvatar();
+                  }}
+                />
+              )}
+              {!avatar && (
+                <label className="profile-field-row profile-keep-generated">
+                  <Toggle
+                    value={avatarSeed != null}
+                    disabled={busy}
+                    data-keep-generated
+                    // Lock exactly what's shown: with no name yet that's the
+                    // placeholder seed ("?").
+                    onChange={(on) =>
+                      setAvatarSeed(
+                        on ? seedOf({ name, avatar_seed: null }) : null,
+                      )
+                    }
+                  />
+                  <span>{t("profiles.keepGenerated")}</span>
+                </label>
+              )}
+            </div>
+          </div>
           {error && (
             <div className="profile-error" role="alert">
               {error}
             </div>
           )}
         </div>
-      </div>
+      ) : (
+        <div className="profile-editor">
+          <div className="profile-editor-avatar">
+            <Avatar profile={preview} size={embedded ? 96 : 128} />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              aria-haspopup="dialog"
+              onClick={(e) => setPickerFor(e.currentTarget)}
+              disabled={busy}
+            >
+              {t("profiles.choosePicture")}
+            </button>
+            {pickerFor && (
+              <AvatarPicker
+                anchorEl={pickerFor}
+                seed={seedOf(preview)}
+                selected={avatar ? "photo" : avatarStyle}
+                onClose={() => setPickerFor(null)}
+                onPickStyle={(id) => {
+                  setAvatarStyle(id);
+                  setAvatar(null); // a generated style replaces a photo
+                  setPickerFor(null);
+                }}
+                onPickPhoto={() => {
+                  setPickerFor(null);
+                  chooseAvatar();
+                }}
+              />
+            )}
+            {!avatar && (
+              <label className="profile-field-row profile-keep-generated">
+                <Toggle
+                  value={avatarSeed != null}
+                  disabled={busy}
+                  data-keep-generated
+                  // Lock exactly what's shown: with no name yet that's the
+                  // placeholder seed ("?").
+                  onChange={(on) =>
+                    setAvatarSeed(
+                      on ? seedOf({ name, avatar_seed: null }) : null,
+                    )
+                  }
+                />
+                <span>{t("profiles.keepGenerated")}</span>
+              </label>
+            )}
+          </div>
+          <div className="profile-editor-fields">
+            <label className="profile-field">
+              <span>{t("profiles.name")}</span>
+              <input
+                className="apikey-input"
+                value={name}
+                maxLength={40}
+                autoFocus={!embedded}
+                onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && save()}
+              />
+            </label>
+            {!firstRun && (
+              <label className="profile-field profile-field-row">
+                <Toggle value={isKid} onChange={setIsKid} data-kid-toggle />
+                <span>
+                  {t("profiles.kid")}
+                  <small>
+                    {t("profiles.kidHint", { age: KID_DEFAULT_AGE_LIMIT })}
+                  </small>
+                </span>
+              </label>
+            )}
+            {isKid ? (
+              <div className="profile-field">
+                <span>
+                  {t("profiles.pin")}
+                  <small>{t("profiles.kidPinNote")}</small>
+                </span>
+              </div>
+            ) : (
+              <div className="profile-field profile-field-row">
+                <span>
+                  {t("profiles.pin")}
+                  <small>
+                    {hasPin || pendingPin
+                      ? t("profiles.pinOn")
+                      : t("profiles.pinOff")}
+                  </small>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setPinStep({})}
+                  disabled={busy}
+                >
+                  {hasPin || pendingPin
+                    ? t("profiles.pinChange")
+                    : t("profiles.pinSet")}
+                </button>
+                {(hasPin || pendingPin) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={removePin}
+                    disabled={busy}
+                  >
+                    {t("profiles.pinRemove")}
+                  </button>
+                )}
+              </div>
+            )}
+            {error && (
+              <div className="profile-error" role="alert">
+                {error}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {confirmDelete ? (
         <div
           key="confirm"

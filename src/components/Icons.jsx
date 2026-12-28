@@ -7,6 +7,11 @@ import { rem } from "../utils/rem";
  * (--accent: the preset, a custom accent or a theme) and recolours live.
  * To change the logo, replace branding/logo.png (see branding/README.md).
  */
+/**
+ * The LunchBox mark (feedback.md): branding/logo.png as a mask, in the
+ * text colour, on a rounded square of the accent colour. The same tile
+ * everywhere the logo appears; it fills its container.
+ */
 export const AppLogo = ({
   style,
   label = "LunchBox TV",
@@ -17,12 +22,16 @@ export const AppLogo = ({
     role={decorative ? undefined : "img"}
     aria-label={decorative ? undefined : label}
     aria-hidden={decorative || undefined}
-    style={{
-      WebkitMaskImage: `url(${logoUrl})`,
-      maskImage: `url(${logoUrl})`,
-      ...style,
-    }}
-  />
+    style={style}
+  >
+    <span
+      className="app-logo-mark"
+      style={{
+        WebkitMaskImage: `url(${logoUrl})`,
+        maskImage: `url(${logoUrl})`,
+      }}
+    />
+  </span>
 );
 
 export const SearchIcon = () => (
@@ -62,26 +71,84 @@ export const BookmarkFillIcon = () => (
     <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
   </svg>
 );
-export const ThumbUpIcon = () => (
+// Add to Library: a book tilting onto a shelf; shelved (filled) once added.
+export const LibraryAddIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M2 21.5h20" />
+    <rect x="3.5" y="8" width="5" height="13.5" rx="0.8" />
+    <path d="M3.5 11h5M3.5 18.5h5" />
+    <rect x="10" y="10" width="4.5" height="11.5" rx="0.8" />
+    <path d="M10 13h4.5" />
+    <g transform="rotate(24 18 12)">
+      <rect x="15.5" y="3.5" width="5" height="13" rx="0.8" />
+      <path d="M15.5 6.5h5M15.5 13.5h5" />
+    </g>
+  </svg>
+);
+export const LibraryAddedIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+  >
+    <path d="M2 21.5h20" />
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      stroke="none"
+      d="M4.4 7.2h3.8a1 1 0 0 1 1 1v13.3H3.4V8.2a1 1 0 0 1 1-1zM4.5 9.9h3.6V11H4.5zm0 7.7h3.6v1.1H4.5zM11.4 9.2h2.9a1 1 0 0 1 1 1v11.3h-4.9V10.2a1 1 0 0 1 1-1zm.1 2.7h2.7V13h-2.7zM17.5 6.2h3.8a1 1 0 0 1 1 1v14.3h-5.8V7.2a1 1 0 0 1 1-1zm.1 2.7h3.6V10h-3.6zm0 8.7h3.6v1.1h-3.6z"
+    />
+  </svg>
+);
+// "Notify me" (§16.3): a bell; filled when on; struck through when muted.
+export const BellIcon = () => (
   <svg
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
+    strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
   </svg>
 );
-export const ThumbUpFillIcon = () => (
+export const BellFillIcon = () => (
   <svg
     viewBox="0 0 24 24"
     fill="currentColor"
     stroke="currentColor"
     strokeWidth="2"
+    strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <path d="M7 10v12M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
+    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" fill="none" />
+  </svg>
+);
+export const BellOffIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5" />
+    <path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" />
+    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    <path d="m2 2 20 20" />
   </svg>
 );
 export const PlayIcon = () => (

@@ -2,8 +2,9 @@
 //
 // Today the only rating is "liked", and it *is* membership of the profile's
 // system "Liked" playlist (id `liked_<profileId>`): one source of truth that
-// already syncs, backs up and merges like any playlist. The thumbs-up on the
-// details pages and the "Add to Liked" quick action both toggle it.
+// already syncs, backs up and merges like any playlist. The details-page
+// Add to Library button and quick action both toggle it (the list is shown
+// as Library › All; "Liked" is its internal name).
 //
 // When the planned like / neutral / dislike system lands, neutral and
 // disliked live in their own `media_rating` table, and these rules keep the

@@ -41,6 +41,8 @@ export const PROFILE_KEYS = new Set([
   "clockFormat",
   // Notifications about the profile's own titles
   "notifyNewEpisode",
+  // Follows (§16.3): dismissed / announced news, shows asked about
+  "followState",
 ]);
 
 export const isProfileKey = (key) => PROFILE_KEYS.has(key);

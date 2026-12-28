@@ -6,7 +6,7 @@
 // stay cheap.
 
 import { quickActionsStore } from "../../store/quickActions";
-import { getGamepadFocus } from "../../utils/focusEngine";
+import { getGamepadFocus, triggerSelect } from "../../utils/focusEngine";
 
 const FIELDS = [
   "id",
@@ -56,8 +56,10 @@ function openFor(el, anchor) {
   return true;
 }
 
-/** Gamepad View/Select, or the keyboard: the focused title's menu. */
+/** Gamepad View/Select, or the keyboard: the focused element's own select
+ *  action if it has one (an episode's More), else its title's menu. */
 export function openForFocused() {
+  if (triggerSelect()) return true;
   return openFor(getGamepadFocus() || document.activeElement);
 }
 

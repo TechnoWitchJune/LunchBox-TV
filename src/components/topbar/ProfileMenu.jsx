@@ -100,6 +100,7 @@ export default function ProfileMenu({ anchorEl, onClose, onSettings, onHelp }) {
       groups={groups}
       returnFocus={anchorEl}
       onClose={onClose}
+      placement="anchor"
       onSelect={(id) => {
         if (id.startsWith("profile:")) {
           const p = others.find((o) => `profile:${o.id}` === id);

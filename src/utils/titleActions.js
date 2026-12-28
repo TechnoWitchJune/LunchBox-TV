@@ -13,6 +13,8 @@
 //   watch        library store `watch` (media_key → row)
 //   saved        library store `saved` (legacy key → card) — Watch Later
 //   liked        the title is in the Liked playlist
+//   notify       "Notify me" is on (only offered, in place of Like, when
+//                the title is unreleased: §16.3)
 //   details      TMDB details if loaded (videos appended): trailer + series
 //                watched state; optional
 //   restricted   age-restricted for this profile
@@ -67,6 +69,7 @@ export function titleActions(item, ctx = {}) {
     watch = {},
     saved = {},
     liked = false,
+    notify = false,
     details = null,
     restricted = false,
     unreleased = false,
@@ -101,9 +104,14 @@ export function titleActions(item, ctx = {}) {
     isSaved
       ? { id: "watchLaterRemove", label: "watchLaterRemove" }
       : { id: "watchLaterAdd", label: "watchLaterAdd" },
-    liked
-      ? { id: "likeRemove", label: "likeRemove" }
-      : { id: "likeAdd", label: "likeAdd" },
+    // Not out yet: Notify me in place of 👍 (§16.3).
+    unreleased
+      ? notify
+        ? { id: "notifyRemove", label: "notifyRemove" }
+        : { id: "notifyAdd", label: "notifyAdd" }
+      : liked
+        ? { id: "libraryRemove", label: "libraryRemove" }
+        : { id: "libraryAdd", label: "libraryAdd" },
     { id: "addToPlaylist", label: "addToPlaylist", submenu: true },
   ];
 
