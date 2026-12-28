@@ -141,11 +141,15 @@ const plainLabel = (s) =>
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ");
 
+// Markup out: HTML tags (FMHY uses a few, e.g. <br>), then any < or > a
+// single pass left behind ("<scr<b>ipt>" → "<script>" otherwise), so the
+// result can never hold a tag. FMHY's descriptions are plain text.
 const plainText = (s) =>
   s
     .replace(/\\(.)/g, "$1")
     .replace(/\*\*|__|`/g, "")
-    .replace(/<[^>]+>/g, "");
+    .replace(/<[^>]+>/g, "")
+    .replace(/[<>]/g, "");
 
 /** Tokens: { type: "text", text } | { type: "link", label, url }. */
 function tokenize(text) {

@@ -100,6 +100,15 @@ describe("FMHY parser", () => {
     ).toBe("Interactive");
   });
 
+  it("descriptions are plain text: tags out, nested tags can't reassemble", () => {
+    const [e] = parseEntryLine(
+      "[Site](https://site.example/) - Movies<br>TV / <scr<b>ipt>alert(1)</script> Live",
+      false,
+    );
+    expect(e.description).not.toMatch(/[<>]/);
+    expect(e.description).toBe("MoviesTV / iptalert(1) Live");
+  });
+
   it("headings, notes, inline-more lines; skips fences and front matter", () => {
     const r = parsePage(
       [
