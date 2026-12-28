@@ -62,6 +62,10 @@ function hasStreamMeta(url) {
   return streamMeta.has(url);
 }
 
+function streamMetaFor(url) {
+  return streamMeta.get(url) || null;
+}
+
 function rememberStreamMeta(url, meta = {}) {
   if (typeof url !== "string" || !url) return;
   if (!streamMeta.has(url) && streamMeta.size >= STREAM_META_MAX) {
@@ -1192,4 +1196,5 @@ module.exports = {
   registerAudioDeviceRecovery,
   rememberStreamMeta,
   hasStreamMeta,
+  streamMetaFor,
 };

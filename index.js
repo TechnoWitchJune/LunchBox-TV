@@ -57,6 +57,8 @@ const libraryIpc = require("./src/ipc/library");
 const playerPartitions = require("./src/ipc/playerPartitions");
 const themesIpc = require("./src/ipc/themes");
 const windowPrefs = require("./src/ipc/windowPrefs");
+const streamRelay = require("./src/ipc/streamRelay");
+const mpvIpc = require("./src/ipc/mpv");
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -454,6 +456,12 @@ function setupPlayerSession(playerSession) {
     { urls: ["<all_urls>"] },
     (details, callback) => {
       const { url } = details;
+      // The stream relay's own fetches (no page behind them): Ghostery
+      // would block them for having no source page.
+      if (details.webContentsId == null && streamRelay.claim(url)) {
+        callback({});
+        return;
+      }
       if (isBlockedHost(url)) {
         blockStats.recordBlockedRequest(url);
         callback({ cancel: true });
@@ -485,13 +493,28 @@ function setupPlayerSession(playerSession) {
         callback(verdict);
         return;
       }
-      const isMedia = url.includes(".m3u8") || url.includes(".vtt");
+      const isM3u8 = url.includes(".m3u8");
+      const isFile =
+        !isM3u8 &&
+        details.resourceType === "media" &&
+        /\.(mp4|m4v|webm|mkv)(\?|$)/i.test(url);
+      const isMedia = isM3u8 || isFile || url.includes(".vtt");
       if (!isMedia) {
         callback({});
         return;
       }
       // Pass through + notify renderer
       const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) {
+        // Which page found it: the hidden pages that look for a stream for
+        // mpv (Phase 4) each listen for their own.
+        if (details.webContentsId != null)
+          mw.webContents.send("media-found", {
+            url,
+            kind: isM3u8 ? "hls" : isFile ? "file" : "vtt",
+            webContentsId: details.webContentsId,
+          });
+      }
       if (mw && !mw.isDestroyed()) {
         if (url.includes(".m3u8")) {
           mw.webContents.send("m3u8-found", url);
@@ -513,10 +536,21 @@ function setupPlayerSession(playerSession) {
   // Performance: the request is released immediately and recorded only once
   // per URL, so live playlists that are re-requested every few seconds add
   // no latency or repeated work.
+  // The stream relay's requests get the page's Referer / Origin / UA here
+  // (Chromium drops them from fetch()).
   playerSession.webRequest.onBeforeSendHeaders(
-    { urls: ["*://*/*.m3u8*", "*://*/*.m3u8"] },
+    { urls: ["*://*/*"] },
     (details, callback) => {
+      if (details.webContentsId == null) {
+        const add = streamRelay.claim(details.url);
+        if (add) {
+          callback({ requestHeaders: { ...details.requestHeaders, ...add } });
+          return;
+        }
+      }
       callback({ requestHeaders: details.requestHeaders });
+      if (!details.url.includes(".m3u8") && details.resourceType !== "media")
+        return;
       try {
         if (playerIpc.hasStreamMeta(details.url)) return;
         const h = details.requestHeaders || {};
@@ -538,6 +572,10 @@ function setupPlayerSession(playerSession) {
       } catch {}
     },
   );
+  playerSession.webRequest.onBeforeRedirect({ urls: ["*://*/*"] }, (d) => {
+    if (d.webContentsId == null)
+      streamRelay.followRedirect(d.url, d.redirectURL);
+  });
 }
 playerPartitions.setSetup(setupPlayerSession);
 
@@ -698,6 +736,15 @@ libraryIpc.register(getMainWindow);
 themesIpc.register(getMainWindow);
 registryIpc.register();
 windowPrefs.register(getMainWindow);
+streamRelay.register({
+  metaFor: playerIpc.streamMetaFor,
+  isPartition: (p) => {
+    if (!playerPartitions.isPlayerPartition(p)) return false;
+    playerPartitions.ensure(p); // its hooks let the relay's requests through
+    return true;
+  },
+});
+mpvIpc.register(getMainWindow, { relayUrlBase: streamRelay.urlBase });
 
 // get-block-stats lives with its data
 ipcMain.handle("get-block-stats", () => blockStats.getBlockStats());

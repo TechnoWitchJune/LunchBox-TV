@@ -198,7 +198,8 @@
         "gtk3",
         "libnotify",
         "libXScrnSaver",
-        "nss"
+        "nss",
+        "mpv"
       ]
     },
     "electronLanguages": [
@@ -208,7 +209,49 @@
     "asarUnpack": [
       "src/styles/fonts/**"
     ],
-    "artifactName": "LunchBoxTV-${version}-${os}-${arch}.${ext}"
+    "artifactName": "LunchBoxTV-${version}-${os}-${arch}.${ext}",
+    "extraResources": [
+      {
+        "from": "resources/mpv",
+        "to": "mpv",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libuuid1",
+        "libsecret-1-0",
+        "mpv"
+      ]
+    },
+    "pacman": {
+      "depends": [
+        "c-ares",
+        "ffmpeg",
+        "gtk3",
+        "http-parser",
+        "libevent",
+        "libvpx",
+        "libxslt",
+        "libxss",
+        "minizip",
+        "nss",
+        "re2",
+        "snappy",
+        "libnotify",
+        "libappindicator-gtk3",
+        "mpv"
+      ]
+    }
   },
   "allowScripts": {
     "electron-winstaller@5.4.0": true,
