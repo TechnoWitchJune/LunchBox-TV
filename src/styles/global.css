@@ -6630,7 +6630,7 @@ button.search-result {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.375rem 0.5rem 0.375rem 0.875rem;
+    padding: 0.5rem 0.875rem;
     border-radius: 999px;
     background: color-mix(in srgb, var(--bg) 85%, transparent);
     border: 1px solid var(--border);

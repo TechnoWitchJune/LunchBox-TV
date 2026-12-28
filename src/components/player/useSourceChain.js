@@ -30,7 +30,7 @@ const memoryKey = (chainKey) => `chain:${chainKey}`;
  * @param opts.isAnime
  * @param opts.paused      true while popped out (the main webview is blank)
  * @returns { status: "off"|"trying"|"playing"|"exhausted", source, index,
- *            total, skip(), retry() }
+ *            total, retry() }
  */
 export function useSourceChain({
   webviewRef,
@@ -162,7 +162,6 @@ export function useSourceChain({
     source: state.order[state.index] ?? playerSource,
     index: state.index,
     total: state.order.length,
-    skip: advance,
     retry: start,
   };
 }

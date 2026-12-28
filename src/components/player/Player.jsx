@@ -539,7 +539,7 @@ export default function Player({
         </div>
       )}
 
-      {/* Source chain: which source it's trying, and a way to move on */}
+      {/* Source chain: which source it's trying (it moves on by itself) */}
       {chain.status === "trying" && !pipOpen && (
         <div className="player-chain" role="status" data-chain="trying">
           <span>
@@ -549,14 +549,6 @@ export default function Player({
               total: chain.total,
             })}
           </span>
-          <button
-            type="button"
-            className="player-overlay-btn"
-            data-chain-next
-            onClick={chain.skip}
-          >
-            {t("player.chain.next")}
-          </button>
         </div>
       )}
       {chain.status === "exhausted" && !pipOpen && !site && (
