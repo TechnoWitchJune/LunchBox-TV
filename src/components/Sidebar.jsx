@@ -5,14 +5,17 @@ import {
   HomeIcon,
   LibraryIcon,
   DownloadsQueueIcon,
+  LiveIcon,
   BackIcon,
   SettingsIcon,
   PowerIcon,
 } from "./Icons";
 import brand from "../brand.json";
+import { useSession } from "../store/session";
 
 /**
- * Left rail (§17.5 WP3): Back, Home, Library, Downloads, Settings (a
+ * Left rail (§17.5 WP3): Back, Home, Library, Catalog (FMHY's Live TV,
+ * archives…; not for kid profiles), Downloads, Settings (a
  * shortcut; also in the profile menu); at the bottom, Power (exit, sleep, restart,
  * shut down — the PowerMenu). Icons when collapsed; labels show
  * when the rail is hovered or focused.
@@ -27,6 +30,8 @@ export default function Sidebar({
 }) {
   const { t } = useTranslation();
   const seasonalEvent = useSeasonalEvent();
+  // The catalog opens arbitrary websites: not on kid profiles.
+  const isKid = useSession((st) => !!st.profile?.is_kid);
 
   return (
     <nav
@@ -77,6 +82,15 @@ export default function Sidebar({
         label={t("rail.library")}
         dataId="library"
       />
+      {!isKid && (
+        <SideBtn
+          active={page === "catalog"}
+          onClick={() => onNavigate("catalog")}
+          icon={<LiveIcon />}
+          label={t("rail.catalog")}
+          dataId="catalog"
+        />
+      )}
       <SideBtn
         active={page === "downloads"}
         onClick={() => onNavigate("downloads")}

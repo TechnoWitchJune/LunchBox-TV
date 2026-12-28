@@ -6594,6 +6594,12 @@ button.search-result {
     color: var(--text);
     font-size: 0.8125rem;
     white-space: nowrap;
+    width: max-content;
+    max-width: calc(100% - 2rem);
+}
+
+.player-site-bar .player-overlay-btn {
+    position: static;
 }
 
 .player-site-bar__keys {
@@ -6631,6 +6637,113 @@ button.search-result {
     color: var(--text2);
     font-size: 0.8125rem;
     white-space: nowrap;
+}
+
+/* Site viewer (Catalog, §7.6): a full-screen FMHY site in the player session. */
+
+.site-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: #000;
+}
+
+.site-viewer__webview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+}
+
+.site-viewer__blocked {
+    position: absolute;
+    inset: 0;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    padding: 2rem;
+    background: rgba(0, 0, 0, 0.97);
+    color: var(--text);
+    text-align: center;
+}
+
+.site-viewer__reason {
+    max-width: 36rem;
+    font-size: 0.8125rem;
+    color: var(--text3);
+}
+
+/* Catalog page: FMHY live TV, sports and archive sites. */
+
+.catalog-note {
+    padding: 0.75rem 3rem 0;
+    font-size: 0.8125rem;
+    color: var(--text3);
+}
+
+.catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: 0.875rem;
+}
+
+.catalog-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3125rem;
+    min-height: 6rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface, rgba(255, 255, 255, 0.04));
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color 0.15s,
+        background 0.15s;
+}
+
+.catalog-card:hover,
+.catalog-card:focus-visible {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    outline: none;
+}
+
+.catalog-card__name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.catalog-card__host {
+    font-size: 0.75rem;
+    color: var(--text3);
+}
+
+.catalog-card__desc {
+    font-size: 0.8125rem;
+    color: var(--text2);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.catalog-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 4rem 3rem;
+    color: var(--text3);
+    text-align: center;
 }
 
 /* Add to Library / Notify me on the details pages: icon only, accent when on. */

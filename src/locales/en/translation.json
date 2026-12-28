@@ -1444,7 +1444,8 @@
     "library": "Library",
     "downloads": "Downloads",
     "settings": "Settings",
-    "power": "Power"
+    "power": "Power",
+    "catalog": "Catalog"
   },
   "power": {
     "title": "Power",
@@ -1606,5 +1607,20 @@
     "left": "←",
     "right": "→",
     "enter": "⏎ Enter"
+  },
+  "catalog": {
+    "title": "Catalog",
+    "tabs": {
+      "liveTv": "Live TV",
+      "liveSports": "Live Sports",
+      "sportsReplays": "Sports Replays",
+      "archives": "Film Archives",
+      "classics": "Classics & Public Domain"
+    },
+    "note": "Sites listed by FMHY. They open in the player with ad blocking; controller support is limited.",
+    "emptyTab": "FMHY lists nothing here right now.",
+    "notSynced": "FMHY's list hasn't downloaded yet.",
+    "syncNow": "Download now",
+    "syncing": "Downloading…"
   }
 }

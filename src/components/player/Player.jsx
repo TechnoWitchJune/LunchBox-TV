@@ -478,7 +478,9 @@ export default function Player({
 
   // Tier 5 candidates, read from the FMHY registry once nothing played.
   const [sites, setSites] = useState(null);
-  const exhausted = chain.status === "exhausted";
+  // Tier 5 opens arbitrary websites: not on kid profiles.
+  const isKid = useSession((st) => !!st.profile?.is_kid);
+  const exhausted = chain.status === "exhausted" && !isKid;
   useEffect(() => {
     if (!exhausted || !window.electron?.registry) return;
     let live = true;
