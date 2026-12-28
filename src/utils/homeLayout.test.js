@@ -14,7 +14,6 @@ describe("mergeNewRows", () => {
     ).toEqual([
       "topRated",
       "continue",
-      "newEpisodes",
       "watchLater",
       "recommended",
       "trendingMovies",

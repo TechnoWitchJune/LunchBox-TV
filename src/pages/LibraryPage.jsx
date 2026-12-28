@@ -3,7 +3,14 @@
 // own sort and filter, remembered per profile. Removing from a tab can be
 // undone from the toast. Watch Later has a Reorder mode (Move up/down for
 // the pad, drag for the mouse).
-import { useCallback, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import ReorderButtons, { moveItem } from "../components/ReorderButtons";
@@ -14,10 +21,13 @@ import { EyeIcon, WatchedIcon } from "../components/Icons";
 import { useRatings, getRatingForItem } from "../utils/useRatings";
 import { isRestricted } from "../utils/ageRating";
 import PlaylistsSection from "../components/playlists/PlaylistsSection";
-import { libraryStore } from "../store/library";
+import NewEpisodesPanel from "../components/library/NewEpisodesPanel";
+import { useFollowNews } from "../store/follow";
+import { libraryStore, playlistCards, useLibrary } from "../store/library";
 import { useTabStep } from "../utils/tabStep";
 import { useDragReorder } from "../utils/useDragReorder";
 import { toast } from "../utils/toast";
+import { peekGamepadFocus, setGamepadFocus } from "../utils/focusEngine";
 import {
   LIBRARY_TABS,
   TAB_SORTS,
@@ -25,6 +35,7 @@ import {
   FILTERABLE,
   loadTab,
   saveTab,
+  OPEN_LIBRARY_TAB,
   loadView,
   saveView,
   applyView,
@@ -55,6 +66,8 @@ const downloadItem = (dl) => ({
   _dl: dl,
 });
 
+const NONE = [];
+
 export default function LibraryPage({
   history,
   inProgress,
@@ -80,6 +93,12 @@ export default function LibraryPage({
     saveTab(id);
     setReorder(false);
   }, []);
+  // The new-episodes toast's View, while this page is already open.
+  useEffect(() => {
+    const on = (e) => LIBRARY_TABS.includes(e.detail) && setTab(e.detail);
+    window.addEventListener(OPEN_LIBRARY_TAB, on);
+    return () => window.removeEventListener(OPEN_LIBRARY_TAB, on);
+  }, [setTab]);
   useTabStep((dir) =>
     setTabState((cur) => {
       const i = LIBRARY_TABS.indexOf(cur);
@@ -97,9 +116,17 @@ export default function LibraryPage({
     if (patch.sort && patch.sort !== "manual") setReorder(false);
   };
 
+  // Your Library (Library › All): the profile's system "liked" list.
+  const libraryRows = useLibrary((s) => s.items[s.likedId()] || NONE);
+  const libraryMeta = useLibrary((s) => s.meta);
+  const inLibrary = useMemo(() => {
+    const cards = playlistCards(libraryRows, libraryMeta);
+    return cards.map((c, i) => ({ ...c, added: libraryRows[i].added }));
+  }, [libraryRows, libraryMeta]);
+
   const allItems = useMemo(
-    () => [...inProgress, ...saved],
-    [inProgress, saved],
+    () => [...inProgress, ...saved, ...inLibrary],
+    [inProgress, saved, inLibrary],
   );
   const { ratingsMap, ageLimitSetting } = useRatings(allItems);
   const getRating = useCallback(
@@ -115,15 +142,19 @@ export default function LibraryPage({
     () => downloads.filter((d) => d.status === "completed").map(downloadItem),
     [downloads],
   );
+  const news = useFollowNews();
   const lists = {
     watchLater: saved,
+    all: inLibrary,
     continue: inProgress,
     history,
     downloaded: completed,
   };
   const counts = {
     watchLater: saved.length,
+    all: inLibrary.length,
     continue: inProgress.length,
+    newEpisodes: news.fresh.length,
     history: history.length,
     downloaded: completed.length,
   };
@@ -131,6 +162,18 @@ export default function LibraryPage({
 
   // ── Removal, always with Undo ─────────────────────────────────────────────
   const removeSaved = (item) => toggleSave?.(item); // App's toast has Undo
+  const removeFromLibrary = (item) => {
+    const lib = libraryStore.getState();
+    const before = lib.playlistKeys(lib.likedId());
+    lib.toggleLike(item);
+    toast(t("actions.removedLibrary"), {
+      label: t("actions.undo"),
+      run: () =>
+        libraryStore
+          .getState()
+          .restoreToPlaylist(libraryStore.getState().likedId(), item, before),
+    });
+  };
   const dismissContinue = (item) => {
     const keys = [watchKey(item)];
     libraryStore.getState().dismissFromContinue(keys);
@@ -225,6 +268,21 @@ export default function LibraryPage({
     ) : (
       empty(t("library.emptyWatchLater"))
     );
+  } else if (tab === "all") {
+    body = shown.length ? (
+      <div className="cards-grid">
+        {shown.map((item, i) =>
+          tile(item, i, {
+            surface: "library",
+            onPick: onSelect,
+            onRemove: removeFromLibrary,
+            removeLabel: t("library.removeAll"),
+          }),
+        )}
+      </div>
+    ) : (
+      empty(t("library.emptyAll"))
+    );
   } else if (tab === "continue") {
     body = shown.length ? (
       <div className="cards-grid">
@@ -260,6 +318,16 @@ export default function LibraryPage({
       />
     ) : (
       empty(t("library.emptyText"))
+    );
+  } else if (tab === "newEpisodes") {
+    body = (
+      <NewEpisodesPanel
+        news={news}
+        sort={view.sort}
+        filter={view.filter}
+        onSelect={onSelect}
+        watched={watched}
+      />
     );
   } else if (tab === "playlists") {
     body = (
@@ -307,6 +375,7 @@ export default function LibraryPage({
 
       <div
         className="library-tabs"
+        data-tab-bar
         role="tablist"
         aria-label={t("library.title")}
       >
@@ -375,7 +444,7 @@ export default function LibraryPage({
         {tab === "watchLater" && saved.length > 1 && (
           <button
             type="button"
-            className={`btn ${reorder ? "btn-primary" : "btn-secondary"} library-reorder-toggle`}
+            className={`btn ${reorder ? "btn-secondary btn-chosen" : "btn-secondary"} library-reorder-toggle`}
             aria-pressed={reorder}
             disabled={!canReorder}
             title={canReorder ? undefined : t("library.reorderNeedsManual")}
@@ -397,8 +466,32 @@ export default function LibraryPage({
 }
 
 function HistoryRows({ items, watched, onSelect, onRemove, t, lang }) {
+  const listRef = useRef(null);
+  // After a row's ✕ removes it, hand focus to the next row's ✕ (or the one
+  // above if it was the last), so the ring doesn't jump elsewhere.
+  const pending = useRef(null);
+  useLayoutEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const btns = listRef.current?.querySelectorAll(".history-remove-btn");
+    const next = btns?.[p.index] || btns?.[p.index - 1];
+    if (!next) return;
+    if (p.ring) setGamepadFocus(next);
+    else next.focus();
+  }, [items]);
+  const remove = (e, item) => {
+    e.stopPropagation();
+    const btn = e.currentTarget;
+    const ring = peekGamepadFocus() === btn;
+    if (ring || document.activeElement === btn) {
+      const all = [...listRef.current.querySelectorAll(".history-remove-btn")];
+      pending.current = { index: all.indexOf(btn), ring };
+    }
+    onRemove(item);
+  };
   return (
-    <div className="history-rows">
+    <div className="history-rows" ref={listRef}>
       {items.map((item) => {
         const pk = progressKey(item);
         const isWatched = !!watched?.[pk];
@@ -453,10 +546,7 @@ function HistoryRows({ items, watched, onSelect, onRemove, t, lang }) {
               className="history-remove-btn"
               title={t("library.removeFromHistory")}
               aria-label={t("library.removeFromHistory")}
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove(item);
-              }}
+              onClick={(e) => remove(e, item)}
             >
               ✕
             </button>

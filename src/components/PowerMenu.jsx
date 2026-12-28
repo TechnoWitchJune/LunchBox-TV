@@ -1,43 +1,45 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ConfirmModal from "./ConfirmModal";
-import { getGamepadFocus, setGamepadFocus } from "../utils/gamepadSpatialNav";
+import { getGamepadFocus, setGamepadFocus } from "../utils/focusEngine";
+import { useDialog } from "../utils/useDialog";
+import { getInputDevice } from "../utils/inputDevice";
 import { toast } from "../utils/toast";
+import { sessionStore } from "../store/session";
 import brand from "../brand.json";
 
-export const POWER_OPTIONS = ["exit", "sleep", "restart", "shutdown"];
+export const POWER_OPTIONS = ["logout", "exit", "sleep", "restart", "shutdown"];
+
+/** Choices that run straight away; everything else asks first. */
+const NO_CONFIRM = new Set(["logout"]);
 
 /**
  * The rail's Power menu: a small pop-up in the middle of the screen with
- * Exit LunchBox TV · Sleep · Restart · Shut down. Every choice asks first.
- * The overlay is a .qa-overlay so the pad stays inside it and B closes it.
+ * Log out · Exit LunchBox TV · Sleep · Restart · Shut down. Log out goes
+ * straight back to the profile picker; every other choice asks first.
+ * A dialog (useDialog): the pad stays inside it and B closes it.
  */
 export default function PowerMenu({ onClose, returnFocus }) {
   const { t } = useTranslation();
   const ref = useRef(null);
   const [confirm, setConfirm] = useState(null); // option id
-  const gamepad = useRef(!!getGamepadFocus());
+  const gamepad = useRef(getInputDevice() === "pad" && !!getGamepadFocus());
+  const dialogRef = useDialog(onClose, { returnFocus });
 
-  // Focus the first option; give focus back to the Power button on close.
+  // Focus the first option, again after a cancelled confirm (useDialog
+  // gives focus back to the Power button on close).
   useEffect(() => {
     if (confirm) return;
     const el = ref.current?.querySelector("[data-power]");
     el?.focus({ preventScroll: true });
     if (gamepad.current && el) setGamepadFocus(el, { scroll: false });
   }, [confirm]);
-  useEffect(
-    () => () => {
-      if (!returnFocus?.isConnected) return;
-      if (gamepad.current) setGamepadFocus(returnFocus, { scroll: false });
-      else returnFocus.focus({ preventScroll: true });
-    },
-    [returnFocus],
-  );
 
   const label = (id) => t(`power.${id}`, { app: brand.name });
 
   const run = async (id) => {
     onClose();
+    if (id === "logout") return sessionStore.getState().switchProfile();
     if (id === "exit") return window.electron?.quitApp?.();
     const r = await window.electron?.systemPower?.(id);
     const action = label(id).toLowerCase();
@@ -58,12 +60,6 @@ export default function PowerMenu({ onClose, returnFocus }) {
   }
 
   const onKeyDown = (e) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-      return;
-    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step) return;
     const items = [...ref.current.querySelectorAll("[data-power]")];
@@ -76,6 +72,7 @@ export default function PowerMenu({ onClose, returnFocus }) {
 
   return (
     <div
+      ref={dialogRef}
       className="qa-overlay power-overlay"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
@@ -88,16 +85,8 @@ export default function PowerMenu({ onClose, returnFocus }) {
         onKeyDown={onKeyDown}
       >
         <div className="qa-menu-head">
+          {/* No ✕ (feedback.md): Esc / B or a click outside close it. */}
           <span className="qa-menu-title">{t("power.title")}</span>
-          <button
-            type="button"
-            className="qa-menu-close"
-            data-gamepad-close
-            aria-label={t("actions.close")}
-            onClick={onClose}
-          >
-            ✕
-          </button>
         </div>
         {POWER_OPTIONS.map((id) => (
           <button
@@ -105,7 +94,7 @@ export default function PowerMenu({ onClose, returnFocus }) {
             type="button"
             className="power-option"
             data-power={id}
-            onClick={() => setConfirm(id)}
+            onClick={() => (NO_CONFIRM.has(id) ? run(id) : setConfirm(id))}
           >
             {label(id)}
           </button>

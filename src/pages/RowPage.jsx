@@ -18,7 +18,6 @@ export default function RowPage({
   inProgress,
   saved,
   progress,
-  episodeCache,
   watched,
   onSelect,
   onRetry,
@@ -35,7 +34,6 @@ export default function RowPage({
     inProgress,
     saved,
     progress,
-    episodeCache,
     onSelect,
     only: id,
   });

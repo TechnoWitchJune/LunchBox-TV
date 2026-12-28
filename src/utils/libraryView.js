@@ -3,8 +3,10 @@
 import { storage, STORAGE_KEYS } from "./storage";
 
 export const LIBRARY_TABS = [
+  "all", // your Library: everything you've added (the system "liked" list)
   "watchLater",
   "continue",
+  "newEpisodes", // §16.3: news from liked series and Notify-me titles
   "history",
   "playlists",
   "downloaded",
@@ -14,7 +16,9 @@ export const LIBRARY_TABS = [
 export const TAB_SORTS = {
   // Watch Later keeps the long-standing `librarySort` values (Settings too).
   watchLater: ["manual", "title", "rating", "year"],
+  all: ["added", "title", "rating", "year"],
   continue: ["recent", "title"],
+  newEpisodes: ["recent", "title"],
   history: ["recent", "oldest", "title"],
   playlists: ["manual", "name", "size"],
   downloaded: ["recent", "title"],
@@ -24,19 +28,25 @@ export const FILTERS = ["all", "movie", "tv"];
 /** Tabs whose items have a movie/series type to filter on. */
 export const FILTERABLE = new Set([
   "watchLater",
+  "all",
   "continue",
+  "newEpisodes",
   "history",
   "downloaded",
 ]);
 
 const TAB_KEY = "libraryTab";
+/** Where Library opens the first time (then: the last tab used). */
+export const DEFAULT_TAB = "all";
 const VIEW_KEY = "libraryView";
 
 export function loadTab() {
   const t = storage.get(TAB_KEY);
-  return LIBRARY_TABS.includes(t) ? t : LIBRARY_TABS[0];
+  return LIBRARY_TABS.includes(t) ? t : DEFAULT_TAB;
 }
 export const saveTab = (tab) => storage.set(TAB_KEY, tab);
+/** Window event: switch an open Library page to tab `detail`. */
+export const OPEN_LIBRARY_TAB = "lunchbox:library-tab";
 
 /** { sort, filter } for a tab, validated, with defaults. */
 export function loadView(tab) {
@@ -88,6 +98,17 @@ export function applyView(items, tab, { sort, filter } = {}) {
       break;
     case "oldest":
       out.sort((a, b) => when(a) - when(b));
+      break;
+    case "added":
+      out.sort((a, b) => (b.added || 0) - (a.added || 0));
+      break;
+    case "rating":
+      out.sort((a, b) => (b.vote_average || 0) - (a.vote_average || 0));
+      break;
+    case "year":
+      out.sort((a, b) =>
+        String(b.year || "").localeCompare(String(a.year || "")),
+      );
       break;
     case "size":
       out.sort((a, b) => (b.count || 0) - (a.count || 0));

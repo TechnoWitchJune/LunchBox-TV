@@ -52,6 +52,8 @@ const powerIpc = require("./src/ipc/power");
 const discordRpc = require("./src/ipc/discordRpc");
 const libraryIpc = require("./src/ipc/library");
 const playerPartitions = require("./src/ipc/playerPartitions");
+const themesIpc = require("./src/ipc/themes");
+const windowPrefs = require("./src/ipc/windowPrefs");
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -517,7 +519,14 @@ function createWindow() {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: "#0a0a0a",
+    // No white flash (§10.4): the theme's --bg from last time, and hidden
+    // until the first paint is ready.
+    backgroundColor: themesIpc.windowBackground(),
+    show: false,
+    // Fullscreen by default (Settings → Appearance → Fullscreen). Only ever
+    // pass `true`: an explicit `false` makes the window un-fullscreenable
+    // on macOS, so the setting / F11 couldn't switch it on later.
+    ...(windowPrefs.startFullscreen() ? { fullscreen: true } : {}),
     icon:
       process.platform === "linux"
         ? path.join(__dirname, "public/sized/256x256.png")
@@ -537,6 +546,8 @@ function createWindow() {
         : [],
     },
   });
+
+  windowPrefs.attachWindow(mainWindow);
 
   // Force long-lived disk caching for TMDB images in the default session.
   session.defaultSession.webRequest.onHeadersReceived(
@@ -587,11 +598,13 @@ function createWindow() {
     wc.on("enter-html-full-screen", () =>
       mainWindow.webContents.send("webview-enter-fullscreen"),
     );
-    wc.on("leave-html-full-screen", () =>
-      mainWindow.webContents.send("webview-leave-fullscreen"),
-    );
+    wc.on("leave-html-full-screen", () => {
+      mainWindow.webContents.send("webview-leave-fullscreen");
+      windowPrefs.restoreAfterHtmlFullscreen(getMainWindow);
+    });
   });
 
+  mainWindow.once("ready-to-show", () => mainWindow.show());
   mainWindow.loadFile(path.join(__dirname, "dist/index.html"));
 
   // Trigger scheduled backup after load
@@ -646,6 +659,8 @@ playerIpc.register(getMainWindow, {
 blockStats.init(getMainWindow);
 discordRpc.register(ipcMain);
 libraryIpc.register(getMainWindow);
+themesIpc.register(getMainWindow);
+windowPrefs.register(getMainWindow);
 
 // get-block-stats lives with its data
 ipcMain.handle("get-block-stats", () => blockStats.getBlockStats());

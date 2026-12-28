@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 
 /**
  * In-app confirm (replaces native confirm(), §17.5 WP8). Esc / B cancels,
@@ -18,7 +18,7 @@ export default function ConfirmModal({
 }) {
   const { t } = useTranslation();
   const cancelRef = useRef(null);
-  useModalBehavior(onCancel); // Esc cancels; focus returns to the opener
+  const dialogRef = useDialog(onCancel); // Esc cancels; focus returns to the opener
 
   useEffect(() => {
     cancelRef.current?.focus({ preventScroll: true });
@@ -26,6 +26,7 @@ export default function ConfirmModal({
 
   return (
     <div
+      ref={dialogRef}
       className="close-confirm-overlay confirm-modal"
       role="dialog"
       aria-modal="true"

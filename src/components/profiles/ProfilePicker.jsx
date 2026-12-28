@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import BrandLockup from "../brand/BrandLockup";
 import { useTranslation } from "react-i18next";
 import Avatar from "./Avatar";
 import PinPad from "./PinPad";
@@ -50,6 +51,27 @@ export default function ProfilePicker() {
     setMode({ kind: "pick" });
   };
 
+  // B / Esc steps back (the controller has no other way out of these). The
+  // PIN pad handles its own Esc first; the editor has its own Cancel (with
+  // its unsaved-changes check), so it's left alone.
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const m = modeRef.current;
+      if (m.kind === "pin") setMode({ kind: "pick" });
+      else if (m.kind === "unlock") setMode({ kind: "manage" });
+      else if (m.kind === "manage") leaveManageRef.current();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const leaveManageRef = useRef(leaveManage);
+  leaveManageRef.current = leaveManage;
+
   if (mode.kind === "edit") {
     return (
       <ProfileEditor
@@ -92,6 +114,7 @@ export default function ProfilePicker() {
   const managing = mode.kind === "manage";
   return (
     <div className="profiles-screen">
+      <BrandLockup size="lg" className="profiles-brand" />
       <h1 className="profiles-title">
         {managing ? t("profiles.manageTitle") : t("profiles.whoTitle")}
       </h1>

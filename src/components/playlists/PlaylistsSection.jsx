@@ -17,8 +17,7 @@ export default function PlaylistsSection({
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
 
-  // Liked stays first; the rest sort.
-  const liked = playlists.filter((p) => p.kind === "liked");
+  // Only your own playlists: your Library (the old "Liked") is Library › All.
   const userLists = playlists.filter((p) => p.kind === "user");
   if (sort === "name")
     userLists.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -42,7 +41,7 @@ export default function PlaylistsSection({
         <div className="library-section-title">{t("playlists.title")}</div>
       )}
       <div className="playlist-tiles">
-        {[...liked, ...userLists].map((pl) => {
+        {userLists.map((pl) => {
           const list = items[pl.id] || [];
           const posters = list
             .map((i) => meta[i.media_key]?.poster_path)
@@ -69,9 +68,7 @@ export default function PlaylistsSection({
                   </span>
                 )}
               </span>
-              <span className="playlist-tile-name">
-                {pl.kind === "liked" ? t("playlists.liked") : pl.name}
-              </span>
+              <span className="playlist-tile-name">{pl.name}</span>
               <span className="playlist-tile-count">
                 {t("playlists.itemCount", { count: list.length })}
               </span>

@@ -7,17 +7,15 @@ import {
   lazy,
   Suspense,
 } from "react";
+import { rem } from "./utils/rem";
 import { useTranslation } from "react-i18next";
 import i18n from "./i18n";
 import ErrorBoundary from "./components/ErrorBoundary";
 import KeyboardShortcutsModal from "./components/KeyboardShortcutsModal";
 import WindowTitlebar from "./components/WindowTitlebar";
+import { useWindowFullscreen } from "./utils/windowFullscreen";
 import { storage, secureStorage, STORAGE_KEYS } from "./utils/storage";
-import {
-  applyAccentColor,
-  applyTheme,
-  resolveAccent,
-} from "./utils/appearance";
+import { resolveAccent } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
 import { tmdbFetch, setApiErrorHandlers, imgUrl } from "./utils/api";
 import { clearAppCaches } from "./utils/storage";
@@ -44,6 +42,10 @@ import SetupScreen from "./components/SetupScreen";
 import CloseConfirmModal from "./components/CloseConfirmModal";
 import UpdateModal from "./components/UpdateModal";
 import { useGamepadNav } from "./utils/useGamepadNav";
+import { useKeyboardNav } from "./utils/useKeyboardNav";
+import HintBar from "./components/HintBar";
+import PageScrollbar from "./components/PageScrollbar";
+import OnScreenKeyboard from "./components/osk/OnScreenKeyboard";
 import { libraryStore, useLibrary } from "./store/library";
 import { getRouter, useRoute, useCanGoBack } from "./router";
 import QuickActionsHost from "./components/quickActions/QuickActionsHost";
@@ -70,6 +72,8 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
 const RowPage = lazy(() => import("./pages/RowPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
+import { useFollowChecks } from "./utils/useFollowChecks";
+import { OPEN_LIBRARY_TAB, saveTab } from "./utils/libraryView";
 import {
   checkForUpdatesWithFallback,
   DEFAULT_UPDATE_SOURCE,
@@ -133,10 +137,6 @@ export default function App() {
   const [updateBanner, setUpdateBanner] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   // null | "checking" | { entries: object[] } | "none"
-  // Last-aired episode per show (EPISODE_RELEASE_CACHE), for New Episodes.
-  const [episodeCache, setEpisodeCache] = useState(
-    () => storage.get(STORAGE_KEYS.EPISODE_RELEASE_CACHE) || {},
-  );
 
   const [trending, setTrending] = useState([]);
   const [trendingTV, setTrendingTV] = useState([]);
@@ -149,7 +149,15 @@ export default function App() {
   const readPlayerSettings = () => {
     const accentId = storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red";
     const inPlayer = storage.get(STORAGE_KEYS.ACCENT_IN_PLAYER) !== false; // default true
-    const accentHex = inPlayer ? resolveAccent(accentId).color : null;
+    // The live --accent: a theme file may set its own (WP7).
+    const live = getComputedStyle(document.documentElement)
+      .getPropertyValue("--accent")
+      .trim();
+    const accentHex = inPlayer
+      ? /^#[0-9a-f]{6}$/i.test(live)
+        ? live
+        : resolveAccent(accentId).color
+      : null;
     const subtitleLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || null;
     return { accentColor: accentHex, subtitleLang };
   };
@@ -208,190 +216,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Startup: new-episode notification check ──────────────────────────────
-  // Only runs once the API key has been loaded from secure storage (i.e. the
-  // app is fully started and past the setup screen). Results feed Home's New
-  // Episodes row (and an OS notification when enabled).
-  useEffect(() => {
-    if (!apiKeyLoaded) return;
-    // The check always runs (it feeds Home's New Episodes row); the OS
-    // notification is what the setting turns off.
-    const notifyPref = storage.get(STORAGE_KEYS.NOTIFY_NEW_EPISODE);
-    const notify = !(notifyPref === false || notifyPref === 0);
-
-    let cancelled = false;
-
-    async function checkNewEpisodes() {
-      // Small grace period so the UI has fully painted before start
-      await new Promise((r) => setTimeout(r, 1200));
-      if (cancelled) return;
-
-      if (!apiKey || cancelled) return;
-
-      // Shows in Watch Later plus shows this profile has watched.
-      const seenIds = new Set();
-      const tvSeries = [...Object.values(saved), ...history].filter((item) => {
-        if (!item || item.media_type !== "tv" || !item.id) return false;
-        if (seenIds.has(item.id)) return false;
-        seenIds.add(item.id);
-        return true;
-      });
-      if (!tvSeries.length) return;
-
-      // Only re-check entries older than 12 h
-      const cache = storage.get(STORAGE_KEYS.EPISODE_RELEASE_CACHE) || {};
-      const now = Date.now();
-      const CACHE_TTL = 12 * 60 * 60 * 1000;
-      const toCheck = tvSeries.filter(
-        (s) =>
-          !cache[s.id] ||
-          !("lastEp" in cache[s.id]) || // older entries: fetch the episode
-          now - (cache[s.id].checkedAt || 0) > CACHE_TTL,
-      );
-
-      if (!toCheck.length) {
-        return;
-      }
-
-      const BATCH = 3;
-      // Each entry: { title, season, id, seriesItem }
-      const newEpisodeEntries = [];
-
-      for (let i = 0; i < toCheck.length && !cancelled; i += BATCH) {
-        const batch = toCheck.slice(i, i + BATCH);
-        await Promise.all(
-          batch.map(async (series) => {
-            try {
-              const data = await tmdbFetch(`/tv/${series.id}`, apiKey);
-              if (cancelled) return;
-
-              const prev = cache[series.id] || {};
-              const lastEp = data.last_episode_to_air;
-              const lastDate = lastEp?.air_date || null;
-              const isFirstCheck = !prev.checkedAt;
-
-              // Parse air_date strings as local midnight to avoid UTC offset issues
-              const parseLocalDate = (d) => {
-                if (!d) return null;
-                const [y, m, day] = d.split("-").map(Number);
-                return new Date(y, m - 1, day);
-              };
-
-              const todayLocal = new Date();
-              todayLocal.setHours(0, 0, 0, 0);
-              const sevenDaysAgo = new Date(todayLocal);
-              sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-              if (isFirstCheck) {
-                // First time: notify if latest episode aired in last 7 days
-                const lastParsed = parseLocalDate(lastDate);
-                if (lastParsed && lastParsed >= sevenDaysAgo) {
-                  newEpisodeEntries.push({
-                    title:
-                      series.title ||
-                      series.name ||
-                      data.name ||
-                      i18n.t("app.unknownSeries"),
-                    season: lastEp?.season_number ?? null,
-                    id: series.id,
-                    seriesItem: series,
-                  });
-                }
-              } else {
-                // Subsequent checks: notify when last_episode_to_air changed
-                // (new episode aired) compared to what got cached.
-                // Migration: old cache entries only have nextEpDate, not lastEpDate.
-                // In that case treat as first check to avoid false positives.
-                const prevLastDate = prev.lastEpDate ?? null;
-                const isMigratingOldCache =
-                  prev.checkedAt && prevLastDate === null;
-
-                if (isMigratingOldCache) {
-                  // Just update the cache with lastEpDat
-                } else {
-                  const lastParsed = parseLocalDate(lastDate);
-                  const prevParsed = parseLocalDate(prevLastDate);
-
-                  const isNewEpisode =
-                    lastDate &&
-                    lastDate !== prevLastDate &&
-                    lastParsed &&
-                    lastParsed >= sevenDaysAgo &&
-                    (!prevParsed || lastParsed > prevParsed);
-
-                  if (isNewEpisode) {
-                    newEpisodeEntries.push({
-                      title:
-                        series.title ||
-                        series.name ||
-                        data.name ||
-                        i18n.t("app.unknownSeries"),
-                      season: lastEp?.season_number ?? null,
-                      id: series.id,
-                      seriesItem: series,
-                    });
-                  }
-                }
-              }
-
-              cache[series.id] = {
-                lastEpDate: lastDate,
-                // For Home's New Episodes row (which episode is new).
-                lastEp: lastEp
-                  ? {
-                      season: lastEp.season_number,
-                      episode: lastEp.episode_number,
-                      airDate: lastDate,
-                    }
-                  : null,
-                // keep nextEpDate for reference but don't use it for detection
-                nextEpDate: data.next_episode_to_air?.air_date || null,
-                checkedAt: now,
-              };
-            } catch {}
-          }),
-        );
-        if (i + BATCH < toCheck.length && !cancelled) {
-          await new Promise((r) => setTimeout(r, 400));
-        }
-      }
-
-      if (cancelled) return;
-
-      storage.set(STORAGE_KEYS.EPISODE_RELEASE_CACHE, cache);
-      setEpisodeCache({ ...cache });
-
-      if (newEpisodeEntries.length === 0) return;
-
-      // Phase 1.5: the floating result card is gone — Home's New Episodes
-      // row shows them. The OS notification stays (if enabled).
-      if (notify && window.electron?.showNotification) {
-        const names = newEpisodeEntries.map((e) => e.title);
-        const body =
-          names.length === 1
-            ? i18n.t("app.notify.newEpisodeSingle", { name: names[0] })
-            : names.length > 3
-              ? i18n.t("app.notify.newEpisodesMultiMore", {
-                  names: names.slice(0, 3).join(", "),
-                  more: names.length - 3,
-                })
-              : i18n.t("app.notify.newEpisodesMulti", {
-                  names: names.join(", "),
-                });
-        window.electron.showNotification({
-          title: i18n.t("app.notify.newEpisodesTitle"),
-          body,
-          silent: false,
-        });
-      }
-    }
-
-    checkNewEpisodes().catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [apiKeyLoaded]);
-
   // ── Downloads state ──────────────────────────────────────────────────────
   const [downloads, setDownloads] = useState([]);
   const [highlightDownload, setHighlightDownload] = useState(null);
@@ -418,14 +242,18 @@ export default function App() {
     window.electron.getPlatform().then((p) => {
       if (!mounted) return;
       setPlatform(p);
-      if (p === "win32" || p === "linux") {
-        document.documentElement.setAttribute("data-win-titlebar", "1");
-      }
     });
     return () => {
       mounted = false;
     };
   }, []);
+  // The custom title bar (Windows / Linux) and its layout offsets, except
+  // while fullscreen: then the app fills the whole screen.
+  const appFullscreen = useWindowFullscreen().active;
+  useEffect(() => {
+    const on = (platform === "win32" || platform === "linux") && !appFullscreen;
+    document.documentElement.toggleAttribute("data-win-titlebar", on);
+  }, [platform, appFullscreen]);
 
   // Listen for close confirmation request from main process
   useEffect(() => {
@@ -685,26 +513,6 @@ export default function App() {
     }
   }, [page, selected, watchingEpisode, discordSettings]);
   useEffect(() => {
-    // Accent colour
-    const accent = storage.get(STORAGE_KEYS.ACCENT_COLOR) || "red";
-    applyAccentColor(accent);
-    // Theme
-    const theme = storage.get(STORAGE_KEYS.THEME) || "dark";
-    const customVars = storage.get(STORAGE_KEYS.CUSTOM_THEME_VARS) || null;
-    applyTheme(theme, customVars);
-    // Font size
-    const font = storage.get(STORAGE_KEYS.FONT_SIZE) || "normal";
-    const zoomMap = { sm: 0.85, normal: 1, lg: 1.15 };
-    const factor = zoomMap[font] ?? 1;
-    if (window.electron?.setZoomFactor) window.electron.setZoomFactor(factor);
-    // Compact mode
-    const compact = !!storage.get(STORAGE_KEYS.COMPACT_MODE);
-    document.body.classList.toggle("compact-mode", compact);
-    // Reduce animations
-    const noAnim = !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS);
-    document.body.classList.toggle("no-anim", noAnim);
-  }, []);
-  useEffect(() => {
     const goOnline = () => setOffline(false);
     const goOffline = () => setOffline(true);
     window.addEventListener("online", goOnline);
@@ -740,6 +548,20 @@ export default function App() {
     setShowSearch(false);
     gcHint();
   }, []);
+
+  // ── Follows (§16.3): check for news, announce it, suggest likes ─────────
+  useFollowChecks({
+    apiKey,
+    ready: apiKeyLoaded,
+    offline,
+    onOpenNews: () => {
+      saveTab("newEpisodes");
+      goTo("history");
+      window.dispatchEvent(
+        new CustomEvent(OPEN_LIBRARY_TAB, { detail: "newEpisodes" }),
+      );
+    },
+  });
 
   // ── Keyboard shortcuts ────────────────────────────────────────────────────
   useEffect(() => {
@@ -805,16 +627,15 @@ export default function App() {
         handler,
       );
   }, []);
+  // Keyboard / mouse half of the input contract (arrows, Esc, Backspace,
+  // the mouse's Back button).
+  useKeyboardNav({ onBack: navigateBack });
   const gamepadToastedRef = useRef(false);
   const { connected: gamepadConnected } = useGamepadNav({
     enabled: gamepadEnabled,
     onBack: navigateBack,
     onOpenSearch: () => setShowSearch(true),
     onQuickActions: openForFocused,
-    onProfileMenu: () =>
-      setProfileMenu((m) =>
-        m ? null : { el: document.querySelector(".topbar-avatar") },
-      ),
   });
   useEffect(() => installQuickActionTriggers(), []);
   useEffect(() => {
@@ -924,24 +745,31 @@ export default function App() {
   );
 
   // Filter by progress/watched
-  const inProgress = useMemo(
-    () =>
-      // Watched titles count again when a rewatch is under way (progress
-      // shows the rewatch; a finished title reads as 100).
-      // "Remove from Continue Watching" hides a title until it's played
-      // again (dismissed_at vs last_played).
-      historyWithKeys.filter((h) => {
-        const pct = progress[h._pk];
-        const mk =
-          h.media_type === "movie"
-            ? `movie:${h.id}`
-            : `tv:${h.id}:s${h.season}e${h.episode}`;
-        const w = watchRows[mk];
-        if (w && w.dismissed_at > w.last_played) return false;
-        return pct != null && pct > 2 && pct < 98;
-      }),
-    [historyWithKeys, progress, watchRows],
-  );
+  // Watched titles count again when a rewatch is under way (progress
+  // shows the rewatch; a finished title reads as 100).
+  // "Remove from Continue Watching" hides a title until it's played
+  // again (dismissed_at vs last_played).
+  // A show is in as soon as an episode has been played at all (Play
+  // pressed once: feedback.md), until that episode is finished; a movie
+  // after its first 2%. One tile per show: its most recently played
+  // unfinished episode (history is newest first).
+  const inProgress = useMemo(() => {
+    const shows = new Set();
+    return historyWithKeys.filter((h) => {
+      const pct = progress[h._pk];
+      const tv = h.media_type !== "movie";
+      const mk = tv ? `tv:${h.id}:s${h.season}e${h.episode}` : `movie:${h.id}`;
+      const w = watchRows[mk];
+      if (w && w.dismissed_at > w.last_played) return false;
+      const started = tv ? (pct ?? 0) < 98 : pct != null && pct > 2 && pct < 98;
+      if (!started) return false;
+      if (tv) {
+        if (shows.has(h.id)) return false;
+        shows.add(h.id);
+      }
+      return true;
+    });
+  }, [historyWithKeys, progress, watchRows]);
 
   // Memoized, avoids re-mapping on every download-progress event
   const savedList = useMemo(() => {
@@ -1000,7 +828,8 @@ export default function App() {
     );
   endOnboarding();
 
-  const hasCustomTitlebar = platform === "win32" || platform === "linux";
+  const hasCustomTitlebar =
+    (platform === "win32" || platform === "linux") && !appFullscreen;
 
   return (
     <ErrorBoundary>
@@ -1051,9 +880,9 @@ export default function App() {
               <div
                 style={{
                   color: "var(--text2)",
-                  padding: 48,
+                  padding: "3rem",
                   textAlign: "center",
-                  fontSize: 15,
+                  fontSize: "0.9375rem",
                 }}
               >
                 {t("app.loading")}
@@ -1077,7 +906,6 @@ export default function App() {
                 saved={savedList}
                 toggleSave={toggleSave}
                 isSaved={isSaved}
-                episodeCache={episodeCache}
                 onAddToken={changeApiKey}
                 onOpenRow={(id) => navigate("row", { id })}
               />
@@ -1095,7 +923,6 @@ export default function App() {
                 inProgress={inProgress}
                 saved={savedList}
                 progress={progress}
-                episodeCache={episodeCache}
                 watched={watched}
                 onSelect={handleSelectResult}
                 onRetry={retryHome}
@@ -1234,19 +1061,19 @@ export default function App() {
           <div
             style={{
               position: "fixed",
-              top: hasCustomTitlebar ? 32 : 0,
+              top: hasCustomTitlebar ? rem(32) : 0,
               left: 0,
               right: 0,
               zIndex: 9999,
-              background: "rgba(229,9,20,0.92)",
-              backdropFilter: "blur(8px)",
+              background: "color-mix(in srgb, var(--accent) 92%, transparent)",
+              backdropFilter: "blur(0.5rem)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: 16,
-              padding: "10px 24px",
-              boxShadow: "0 2px 16px rgba(0,0,0,0.4)",
-              fontSize: 14,
+              gap: "1rem",
+              padding: "0.625rem 1.5rem",
+              boxShadow: "0 0.125rem 1rem rgba(0,0,0,0.4)",
+              fontSize: "0.875rem",
               fontWeight: 500,
               color: "#fff",
             }}
@@ -1264,9 +1091,9 @@ export default function App() {
                 fontWeight: 700,
                 background: "rgba(255,255,255,0.18)",
                 border: "1px solid rgba(255,255,255,0.4)",
-                borderRadius: 6,
-                padding: "4px 12px",
-                fontSize: 13,
+                borderRadius: "0.375rem",
+                padding: "0.25rem 0.75rem",
+                fontSize: "0.8125rem",
                 cursor: "pointer",
               }}
             >
@@ -1279,9 +1106,9 @@ export default function App() {
                 border: "none",
                 color: "rgba(255,255,255,0.7)",
                 cursor: "pointer",
-                fontSize: 18,
+                fontSize: "1.125rem",
                 lineHeight: 1,
-                padding: "0 4px",
+                padding: "0 0.25rem",
               }}
               aria-label={t("app.dismiss")}
             >
@@ -1350,6 +1177,9 @@ export default function App() {
         {showShortcuts && (
           <KeyboardShortcutsModal onClose={() => setShowShortcuts(false)} />
         )}
+        <PageScrollbar />
+        <OnScreenKeyboard />
+        <HintBar />
       </div>
     </ErrorBoundary>
   );

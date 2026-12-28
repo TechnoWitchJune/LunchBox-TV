@@ -55,7 +55,7 @@ const MIGRATIONS = [
     id         TEXT PRIMARY KEY,
     profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     name       TEXT NOT NULL,
-    kind       TEXT NOT NULL DEFAULT 'user',   -- 'user' | 'watchlist' | 'liked'
+    kind       TEXT NOT NULL DEFAULT 'user',   -- 'user' | 'watchlist' | 'liked' | 'follow' | 'mute'
     created    INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   );

@@ -39,7 +39,7 @@ describe("titleActions", () => {
   it("a fresh movie on Home", () => {
     expect(ids(titleActions(movie, { canDownload: true }))).toEqual([
       ["play", "details", "download"],
-      ["watchLaterAdd", "likeAdd", "addToPlaylist"],
+      ["watchLaterAdd", "libraryAdd", "addToPlaylist"],
       ["markWatched"],
     ]);
   });
@@ -88,8 +88,22 @@ describe("titleActions", () => {
   });
 
   it("Liked toggles", () => {
-    expect(ids(titleActions(movie, { liked: true }))[1][1]).toBe("likeRemove");
-    expect(ids(titleActions(movie))[1][1]).toBe("likeAdd");
+    expect(ids(titleActions(movie, { liked: true }))[1][1]).toBe(
+      "libraryRemove",
+    );
+    expect(ids(titleActions(movie))[1][1]).toBe("libraryAdd");
+  });
+
+  it("unreleased: Notify me in place of Like (§16.3)", () => {
+    const ids = (ctx) =>
+      titleActions(movie, ctx)
+        .flat()
+        .map((a) => a.id);
+    expect(ids({ unreleased: true })).toContain("notifyAdd");
+    expect(ids({ unreleased: true })).not.toContain("libraryAdd");
+    expect(ids({ unreleased: true, notify: true })).toContain("notifyRemove");
+    expect(ids({})).toContain("libraryAdd");
+    expect(ids({})).not.toContain("notifyAdd");
   });
 
   it("restricted / unreleased disable Play with a reason", () => {

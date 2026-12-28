@@ -5,7 +5,7 @@
 // editor below.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useModalBehavior } from "../../utils/useModalBehavior";
+import { useDialog } from "../../utils/useDialog";
 import {
   FILTERS,
   SORTS,
@@ -307,7 +307,7 @@ function FilterPopover({ anchorEl, title, onClose, children }) {
   const { t } = useTranslation();
   const ref = useRef(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !anchorEl) return;
@@ -321,11 +321,11 @@ function FilterPopover({ anchorEl, title, onClose, children }) {
       left: Math.max(m, Math.min(a.left, window.innerWidth - r.width - m)),
       top,
     });
-    el.querySelector("button, input")?.focus({ preventScroll: true });
   }, [anchorEl]);
   const style = useMemo(() => ({ left: pos.left, top: pos.top }), [pos]);
   return (
     <div
+      ref={dialogRef}
       className="qa-overlay"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >

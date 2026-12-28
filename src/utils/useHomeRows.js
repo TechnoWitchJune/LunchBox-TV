@@ -4,13 +4,13 @@
 import { useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useHomeFeeds, FEED_ROWS } from "./useHomeFeeds";
-import { newEpisodeItems, continueLabel } from "./homeRows";
+import { continueLabel } from "./homeRows";
 import { useRatings, getRatingForItem } from "./useRatings";
 import { isRestricted } from "./ageRating";
 import { useLibrary } from "../store/library";
 import { withIntent } from "./intent";
 
-export const LOCAL_ROWS = new Set(["continue", "newEpisodes", "watchLater"]);
+export const LOCAL_ROWS = new Set(["continue", "watchLater"]);
 
 const mediaKeyOf = (item) =>
   item.media_type === "tv"
@@ -23,7 +23,6 @@ const mediaKeyOf = (item) =>
 export function rowNames(t) {
   return {
     continue: t("home.rows.continue"),
-    newEpisodes: t("home.rows.newEpisodes"),
     watchLater: t("home.rows.watchLater"),
     recommended: t("home.rows.recommended"),
     trendingMovies: t("home.rows.trendingMovies"),
@@ -45,7 +44,6 @@ export function useHomeRows({
   inProgress = [],
   saved = [],
   progress = {},
-  episodeCache = {},
   onSelect,
   only,
 }) {
@@ -66,21 +64,14 @@ export function useHomeRows({
     only,
   });
 
-  // New Episodes: shows in Watch Later or watched here, latest episode new.
-  const newEpisodes = useMemo(() => {
-    const series = [...saved, ...history].filter((i) => i?.media_type === "tv");
-    return newEpisodeItems(series, episodeCache, watch);
-  }, [saved, history, episodeCache, watch]);
-
   // ── Ratings (age badges / restrictions) ──────────────────────────────────
   const allItems = useMemo(
     () => [
       ...inProgress,
-      ...newEpisodes,
       ...saved,
       ...FEED_ROWS.flatMap((id) => feedRows[id].items),
     ],
-    [inProgress, newEpisodes, saved, feedRows],
+    [inProgress, saved, feedRows],
   );
   const { ratingsMap, ageLimitSetting } = useRatings(allItems);
   const getRating = useCallback(
@@ -116,17 +107,6 @@ export function useHomeRows({
       ),
     [onSelect],
   );
-  const playNewEpisode = useCallback(
-    (item) =>
-      onSelect(
-        withIntent(item, {
-          action: "play",
-          season: item.newEpisode.season,
-          episode: item.newEpisode.episode,
-        }),
-      ),
-    [onSelect],
-  );
 
   const continueItems = useMemo(
     () =>
@@ -143,19 +123,6 @@ export function useHomeRows({
       }),
     [inProgress, watch, progress, t],
   );
-  const newEpisodeTiles = useMemo(
-    () =>
-      newEpisodes.map((item) => ({
-        ...item,
-        _caption: t("home.newEpisodeCaption", {
-          code: t("actions.episodeCode", {
-            s: item.newEpisode.season,
-            e: item.newEpisode.episode,
-          }),
-        }),
-      })),
-    [newEpisodes, t],
-  );
 
   const rows = {
     continue: {
@@ -163,12 +130,6 @@ export function useHomeRows({
       items: continueItems,
       surface: "continue",
       onPick: resume,
-    },
-    newEpisodes: {
-      title: t("home.rows.newEpisodes"),
-      items: newEpisodeTiles,
-      surface: "home",
-      onPick: playNewEpisode,
     },
     watchLater: {
       title: t("home.rows.watchLater"),

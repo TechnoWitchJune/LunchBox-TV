@@ -29,15 +29,28 @@ export default function Sidebar({
   const seasonalEvent = useSeasonalEvent();
 
   return (
-    <nav className="sidebar" aria-label={t("rail.label")}>
+    <nav
+      className="sidebar"
+      aria-label={t("rail.label")}
+      data-focus-row="rail"
+      data-focus-axis="y"
+      data-focus-noinitial
+    >
+      {/* The mark (the wordmark appears beside it when the rail expands).
+          Just the brand: not a button and not focusable. */}
       <div
-        className="sidebar-logo"
-        onClick={() => onNavigate("home")}
+        className="sidebar-brand"
+        role="img"
         title={brand.name}
-        style={{ position: "relative" }}
+        aria-label={brand.name}
       >
-        <AppLogo />
-        {seasonalEvent && seasonalEvent.render()}
+        <div className="sidebar-logo" style={{ position: "relative" }}>
+          <AppLogo decorative />
+          {seasonalEvent && seasonalEvent.render()}
+        </div>
+        <span className="sidebar-wordmark" aria-hidden="true">
+          {brand.wordmark}
+        </span>
       </div>
 
       {/* Always there so the rail doesn't shift; greyed out and disabled
@@ -55,18 +68,21 @@ export default function Sidebar({
         onClick={() => onNavigate("home")}
         icon={<HomeIcon />}
         label={t("rail.home")}
+        dataId="home"
       />
       <SideBtn
         active={page === "history" || page === "playlist"}
         onClick={() => onNavigate("history")}
         icon={<LibraryIcon />}
         label={t("rail.library")}
+        dataId="library"
       />
       <SideBtn
         active={page === "downloads"}
         onClick={() => onNavigate("downloads")}
         icon={<DownloadsQueueIcon />}
         label={t("rail.downloads")}
+        dataId="downloads"
         badge={activeDownloads > 0 ? activeDownloads : null}
       />
       <SideBtn
@@ -74,16 +90,15 @@ export default function Sidebar({
         onClick={() => onNavigate("settings")}
         icon={<SettingsIcon />}
         label={t("rail.settings")}
+        dataId="settings"
       />
-
-      <div className="sidebar-end">
-        <SideBtn
-          onClick={(e) => onPower?.(e.currentTarget)}
-          icon={<PowerIcon />}
-          label={t("rail.power")}
-          dataId="power"
-        />
-      </div>
+      {/* Right under Settings (feedback), not pinned to the bottom. */}
+      <SideBtn
+        onClick={(e) => onPower?.(e.currentTarget)}
+        icon={<PowerIcon />}
+        label={t("rail.power")}
+        dataId="power"
+      />
     </nav>
   );
 }
@@ -103,6 +118,7 @@ function SideBtn({
       className={`sidebar-btn ${active ? "active" : ""}`}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
+      data-focus-default={active || undefined}
       data-rail={dataId}
       disabled={disabled}
       title={hint ? `${label} (${hint})` : label}

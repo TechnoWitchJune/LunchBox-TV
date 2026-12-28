@@ -152,7 +152,11 @@ export default function SubtitlesSetupScreen({ onDone, step = null }) {
 
         <button
           className="btn btn-primary"
-          style={{ width: "100%", justifyContent: "center", padding: 13 }}
+          style={{
+            width: "100%",
+            justifyContent: "center",
+            padding: "0.8125rem",
+          }}
           onClick={save}
           disabled={saving || (!wyzie.trim() && !subdl.trim())}
           data-subs-save

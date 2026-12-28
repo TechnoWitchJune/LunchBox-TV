@@ -212,6 +212,27 @@ export function createLibraryStore(
     const watchlistId = () =>
       get().profileId ? `wl_${get().profileId}` : null;
     const likedId = () => (get().profileId ? `liked_${get().profileId}` : null);
+    // Follows (§16.3): "Notify me" titles, and liked series muted for news.
+    const followId = () =>
+      get().profileId ? `follow_${get().profileId}` : null;
+    const muteId = () => (get().profileId ? `mute_${get().profileId}` : null);
+    const inList = (id, item) => {
+      const info = parseLegacyKey(savedKeyOf(item));
+      if (!info || !id) return false;
+      return (get().items[id] || []).some(
+        (i) => i.media_key === info.media_key,
+      );
+    };
+    const toggleIn = (id, item) => {
+      const info = parseLegacyKey(savedKeyOf(item));
+      if (!info || !id) return false;
+      if (inList(id, item)) {
+        get().removeFromPlaylist(id, info.media_key);
+        return false;
+      }
+      get().addToPlaylist(id, item);
+      return true;
+    };
 
     function setWatchRow(row) {
       setWatch({ ...get().watch, [row.media_key]: row });
@@ -456,6 +477,19 @@ export function createLibraryStore(
         return "liked";
       },
 
+      // ── Follows (§16.3) ──────────────────────────────────────────────
+
+      followId,
+      muteId,
+      /** Whether "Notify me" is on for `item` (an unreleased title). */
+      isNotify: (item) => inList(followId(), item),
+      /** Turns "Notify me" on / off. Returns whether it's now on. */
+      toggleNotify: (item) => toggleIn(followId(), item),
+      /** Whether a liked series' new-episode news is muted. */
+      isMuted: (item) => inList(muteId(), item),
+      /** Mutes / unmutes a liked series. Returns whether it's now muted. */
+      toggleMute: (item) => toggleIn(muteId(), item),
+
       /** New order as legacy keys (drag-and-drop on the Library page). */
       reorderSaved(newOrder) {
         const wl = watchlistId();
@@ -654,7 +688,7 @@ export function createLibraryStore(
 
       deletePlaylist(id) {
         const pl = get().playlists.find((p) => p.id === id);
-        if (!pl || pl.kind === "watchlist" || pl.kind === "liked") return;
+        if (!pl || pl.kind !== "user") return; // the built-in lists stay
         const items = { ...get().items };
         delete items[id];
         set({ playlists: get().playlists.filter((p) => p.id !== id), items });

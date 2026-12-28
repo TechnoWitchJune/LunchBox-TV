@@ -49,7 +49,7 @@ import { movieAction, actionLabel } from "../utils/primaryAction";
 import { isElectron } from "../utils/storage";
 import { usePlayerStream } from "../components/player/usePlayerStream";
 import DetailsError from "../components/DetailsError";
-import LikeButton from "../components/LikeButton";
+import LibraryButton from "../components/LibraryButton";
 import ExpandableText from "../components/ExpandableText";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -429,7 +429,7 @@ export default function MoviePage({
       {detailsError && (
         <DetailsError onRetry={() => setDetailsAttempt((n) => n + 1)} />
       )}
-      <div className="detail-hero">
+      <div className="detail-hero" data-focus-shelf="top">
         <div
           className="detail-bg"
           style={{
@@ -509,14 +509,17 @@ export default function MoviePage({
               text={displayOverview}
             />
             {(!isWatched || rewatching) && displayPct > 0 && (
-              <div className="progress-bar-row" style={{ marginBottom: 12 }}>
+              <div
+                className="progress-bar-row"
+                style={{ marginBottom: "0.75rem" }}
+              >
                 <div className="progress-bar-outer">
                   <div
                     className="progress-bar-fill"
                     style={{ width: `${Math.min(displayPct, 100)}%` }}
                   />
                 </div>
-                <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
                   {rewatching
                     ? t("movie.rewatchingLabel", { progress: progressLabel })
                     : progressLabel}
@@ -550,7 +553,7 @@ export default function MoviePage({
                   {playing ? t("movie.restart") : actionLabel(primary, t)}
                 </button>
               )}
-              <LikeButton item={item} mediaType="movie" />
+              <LibraryButton item={item} mediaType="movie" details={details} />
               <button
                 className="btn btn-secondary"
                 onClick={onSave}
@@ -662,7 +665,7 @@ export default function MoviePage({
                   style={{ width: `${Math.min(displayPct, 100)}%` }}
                 />
               </div>
-              <span style={{ fontSize: 12, color: "var(--text3)" }}>
+              <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
                 {progressLabel}
               </span>
             </div>

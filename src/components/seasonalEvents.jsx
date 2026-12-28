@@ -105,10 +105,10 @@ function PrideOverlay() {
       <div
         style={{
           position: "absolute",
-          bottom: 3,
-          right: 2,
-          width: 14,
-          height: 10,
+          bottom: "0.1875rem",
+          right: "0.125rem",
+          width: "0.875rem",
+          height: "0.625rem",
           borderRadius: 1,
           overflow: "hidden",
           display: "flex",
@@ -175,12 +175,12 @@ function HalloweenOverlay() {
           position: "absolute",
           bottom: 1,
           right: 1,
-          width: 14,
-          height: 14,
+          width: "0.875rem",
+          height: "0.875rem",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: 12,
+          fontSize: "0.75rem",
           lineHeight: 1,
         }}
       >

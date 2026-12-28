@@ -49,6 +49,7 @@ const MediaCard = memo(function MediaCard({
       className={`card${isWatched ? " ep-watched" : ""}${isUnreleased ? " card--unreleased" : ""}`}
       role="button"
       tabIndex={0}
+      data-focus-key={watchedKey}
       onClick={onClick}
       onKeyDown={(e) => {
         if (e.key === "Enter" && e.target === e.currentTarget) onClick?.(e);
@@ -65,7 +66,7 @@ const MediaCard = memo(function MediaCard({
         ) : (
           <div className="no-poster">
             {isTV ? <TVIcon /> : <FilmIcon />}
-            <span style={{ fontSize: 10, color: "var(--text3)" }}>
+            <span style={{ fontSize: "0.625rem", color: "var(--text3)" }}>
               {t("mediaCard.noImage")}
             </span>
           </div>

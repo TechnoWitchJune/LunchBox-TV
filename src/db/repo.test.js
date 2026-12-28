@@ -102,6 +102,9 @@ describe("profiles", () => {
         name: "Liked",
         item_count: 0,
       }),
+      // Hidden follow lists (§16.3).
+      expect.objectContaining({ id: `follow_${p.id}`, kind: "follow" }),
+      expect.objectContaining({ id: `mute_${p.id}`, kind: "mute" }),
     ]);
   });
 
@@ -139,13 +142,15 @@ describe("profiles", () => {
         "playlists",
         "playlists", // watchlist
         "playlists", // liked
+        "playlists", // follow
+        "playlists", // mute
         "profile_settings",
         "profiles",
         "watch_state",
       ].sort(),
     );
     const tombs = db.prepare("SELECT entity FROM tombstones").all();
-    expect(tombs).toHaveLength(7);
+    expect(tombs).toHaveLength(9);
   });
 });
 
@@ -277,11 +282,15 @@ describe("playlists", () => {
     expect(() => repo.deletePlaylist(repo.watchlistIdFor(pid))).toThrow();
     expect(() => repo.deletePlaylist(repo.likedIdFor(pid))).toThrow();
     expect(() => repo.renamePlaylist(repo.likedIdFor(pid), "X")).toThrow();
+    expect(() => repo.deletePlaylist(repo.followIdFor(pid))).toThrow();
+    expect(() => repo.deletePlaylist(repo.muteIdFor(pid))).toThrow();
     repo.addItem(plId, movie(1));
     repo.deletePlaylist(plId);
     expect(repo.listPlaylists(pid).map((p) => p.kind)).toEqual([
       "watchlist",
       "liked",
+      "follow",
+      "mute",
     ]);
   });
 

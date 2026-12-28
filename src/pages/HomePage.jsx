@@ -34,7 +34,6 @@ export default function HomePage({
   saved = [],
   toggleSave,
   isSaved,
-  episodeCache = {},
   onAddToken,
   onOpenRow,
 }) {
@@ -63,7 +62,6 @@ export default function HomePage({
     inProgress,
     saved,
     progress,
-    episodeCache,
     onSelect,
   });
 
@@ -124,7 +122,13 @@ export default function HomePage({
       // A failed feed is an error, not an empty row.
       if (row.feed?.error) {
         return (
-          <div key={id} className="section" data-row={id}>
+          <div
+            key={id}
+            className="section"
+            data-row={id}
+            data-focus-row={id}
+            data-focus-shelf
+          >
             <div className="section-title">{row.title}</div>
             <div className="home-error-card" role="alert">
               <span>{t("home.rowError")}</span>
@@ -143,23 +147,11 @@ export default function HomePage({
       return null;
     }
 
-    // This device's rows are short lists of your own titles: a plain grid,
-    // never a carousel (which would repeat a short list to fill its slots).
-    if (local.has(id)) {
-      return (
-        <div key={id} className="section" data-row={id}>
-          <div className="section-title">
-            {row.title}
-            {seeAll(id)}
-          </div>
-          <div className="cards-grid">{row.items.map(card)}</div>
-        </div>
-      );
-    }
-
+    // Every shelf (your own rows too: Continue Watching, New Episodes,
+    // Watch Later) is the same carousel or paged grid, per the view mode.
     if (viewMode !== "list") {
       return (
-        <div key={id} data-row={id}>
+        <div key={id} data-row={id} data-focus-row={id} data-focus-shelf>
           <TrendingCarousel
             items={row.items}
             title={row.title}
@@ -175,7 +167,13 @@ export default function HomePage({
     }
 
     return (
-      <div key={id} className="section" data-row={id}>
+      <div
+        key={id}
+        className="section"
+        data-row={id}
+        data-focus-row={id}
+        data-focus-shelf
+      >
         <div className="section-title">
           {row.title}
           {seeAll(id)}
@@ -299,6 +297,7 @@ function Spotlight({
   return (
     <div
       className="hero"
+      data-focus-shelf="top"
       data-spotlight={reason.kind}
       {...qaProps({ ...item, media_type: type }, "home")}
     >
@@ -325,7 +324,7 @@ function Spotlight({
           )}
         </div>
         {d.overview && <div className="hero-overview">{d.overview}</div>}
-        <div className="hero-actions">
+        <div className="hero-actions" data-focus-row="hero">
           <button
             className="btn btn-primary"
             data-primary-action

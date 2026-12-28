@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { useDialog } from "../utils/useDialog";
 
 // ── Image component that proxies through Electron main process ────────────────
 // Fixes Codeberg (and other external) images being blocked by Electron's CSP.
@@ -70,11 +70,11 @@ function inlineFormat(text) {
         <code
           key={k++}
           style={{
-            fontSize: 11,
+            fontSize: "0.6875rem",
             background: "var(--surface)",
             border: "1px solid var(--border)",
-            borderRadius: 3,
-            padding: "1px 5px",
+            borderRadius: "0.1875rem",
+            padding: "1px 0.3125rem",
             fontFamily: "monospace",
             color: "var(--text)",
           }}
@@ -93,7 +93,7 @@ function inlineFormat(text) {
             style={{
               maxWidth: "100%",
               verticalAlign: "middle",
-              borderRadius: 6,
+              borderRadius: "0.375rem",
               border: "1px solid var(--border)",
             }}
           />,
@@ -111,7 +111,7 @@ function inlineFormat(text) {
               window.electron?.openExternal(mm[2]);
             }}
             style={{
-              color: "var(--red)",
+              color: "var(--accent)",
               textDecoration: "underline",
               cursor: "pointer",
             }}
@@ -131,7 +131,7 @@ function inlineFormat(text) {
             window.electron?.openExternal(`https://github.com/${username}`);
           }}
           style={{
-            color: "var(--red)",
+            color: "var(--accent)",
             textDecoration: "none",
             fontWeight: 500,
             cursor: "pointer",
@@ -158,7 +158,7 @@ function inlineFormat(text) {
             window.electron?.openExternal(raw);
           }}
           style={{
-            color: "var(--red)",
+            color: "var(--accent)",
             textDecoration: "underline",
             cursor: "pointer",
             fontSize: "0.95em",
@@ -193,11 +193,11 @@ function renderChangelog(text) {
         <div
           key={key++}
           style={{
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontWeight: 700,
             color: "var(--text)",
-            marginTop: 14,
-            marginBottom: 4,
+            marginTop: "0.875rem",
+            marginBottom: "0.25rem",
             letterSpacing: 0.3,
           }}
         >
@@ -213,13 +213,13 @@ function renderChangelog(text) {
         <div
           key={key++}
           style={{
-            fontSize: 14,
+            fontSize: "0.875rem",
             fontWeight: 700,
             color: "var(--text)",
-            marginTop: 16,
-            marginBottom: 6,
+            marginTop: "1rem",
+            marginBottom: "0.375rem",
             borderBottom: "1px solid var(--border)",
-            paddingBottom: 4,
+            paddingBottom: "0.25rem",
           }}
         >
           {inlineFormat(line.slice(3))}
@@ -234,11 +234,11 @@ function renderChangelog(text) {
         <div
           key={key++}
           style={{
-            fontSize: 15,
+            fontSize: "0.9375rem",
             fontWeight: 700,
             color: "var(--text)",
-            marginTop: 16,
-            marginBottom: 8,
+            marginTop: "1rem",
+            marginBottom: "0.5rem",
           }}
         >
           {inlineFormat(line.slice(2))}
@@ -254,7 +254,7 @@ function renderChangelog(text) {
           key={key++}
           style={{
             borderBottom: "1px solid var(--border)",
-            margin: "12px 0",
+            margin: "0.75rem 0",
           }}
         />,
       );
@@ -267,11 +267,11 @@ function renderChangelog(text) {
         <div
           key={key++}
           style={{
-            borderLeft: "3px solid var(--red)",
-            paddingLeft: 10,
-            margin: "4px 0",
+            borderLeft: "0.1875rem solid var(--accent)",
+            paddingLeft: "0.625rem",
+            margin: "0.25rem 0",
             color: "var(--text3)",
-            fontSize: 13,
+            fontSize: "0.8125rem",
             fontStyle: "italic",
             lineHeight: 1.6,
           }}
@@ -289,13 +289,13 @@ function renderChangelog(text) {
       const altMatch = line.match(/\balt="([^"]*)"/i);
       const alt = altMatch ? altMatch[1] : "";
       elements.push(
-        <div key={key++} style={{ margin: "10px 0" }}>
+        <div key={key++} style={{ margin: "0.625rem 0" }}>
           <ReleaseImage
             src={src}
             alt={alt}
             style={{
               maxWidth: "100%",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               border: "1px solid var(--border)",
               display: "block",
             }}
@@ -303,10 +303,10 @@ function renderChangelog(text) {
           {alt && (
             <div
               style={{
-                fontSize: 11,
+                fontSize: "0.6875rem",
                 color: "var(--text3)",
                 textAlign: "center",
-                marginTop: 4,
+                marginTop: "0.25rem",
                 fontStyle: "italic",
               }}
             >
@@ -323,13 +323,13 @@ function renderChangelog(text) {
     if (imgMatch) {
       const [, alt, src] = imgMatch;
       elements.push(
-        <div key={key++} style={{ margin: "10px 0" }}>
+        <div key={key++} style={{ margin: "0.625rem 0" }}>
           <img
             src={src}
             alt={alt}
             style={{
               maxWidth: "100%",
-              borderRadius: 8,
+              borderRadius: "0.5rem",
               border: "1px solid var(--border)",
               display: "block",
             }}
@@ -340,10 +340,10 @@ function renderChangelog(text) {
           {alt && (
             <div
               style={{
-                fontSize: 11,
+                fontSize: "0.6875rem",
                 color: "var(--text3)",
                 textAlign: "center",
-                marginTop: 4,
+                marginTop: "0.25rem",
                 fontStyle: "italic",
               }}
             >
@@ -363,19 +363,19 @@ function renderChangelog(text) {
           key={key++}
           style={{
             display: "flex",
-            gap: 8,
-            fontSize: 13,
+            gap: "0.5rem",
+            fontSize: "0.8125rem",
             color: "var(--text2)",
             lineHeight: 1.6,
-            marginBottom: 2,
+            marginBottom: "0.125rem",
           }}
         >
           <span
             style={{
-              color: "var(--red)",
+              color: "var(--accent)",
               flexShrink: 0,
               fontWeight: 600,
-              minWidth: 18,
+              minWidth: "1.125rem",
               textAlign: "right",
             }}
           >
@@ -394,14 +394,14 @@ function renderChangelog(text) {
           key={key++}
           style={{
             display: "flex",
-            gap: 8,
-            fontSize: 13,
+            gap: "0.5rem",
+            fontSize: "0.8125rem",
             color: "var(--text2)",
             lineHeight: 1.6,
-            marginBottom: 2,
+            marginBottom: "0.125rem",
           }}
         >
-          <span style={{ color: "var(--red)", flexShrink: 0, marginTop: 1 }}>
+          <span style={{ color: "var(--accent)", flexShrink: 0, marginTop: 1 }}>
             •
           </span>
           <span>{inlineFormat(line.slice(2))}</span>
@@ -412,7 +412,7 @@ function renderChangelog(text) {
 
     // blank line
     if (line.trim() === "") {
-      elements.push(<div key={key++} style={{ height: 6 }} />);
+      elements.push(<div key={key++} style={{ height: "0.375rem" }} />);
       continue;
     }
 
@@ -421,10 +421,10 @@ function renderChangelog(text) {
       <div
         key={key++}
         style={{
-          fontSize: 13,
+          fontSize: "0.8125rem",
           color: "var(--text2)",
           lineHeight: 1.6,
-          marginBottom: 2,
+          marginBottom: "0.125rem",
         }}
       >
         {inlineFormat(line)}
@@ -440,7 +440,7 @@ export default function UpdateModal({
   activeDownloads = 0,
   onClose,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { latest, current, url, changelog, assets, sourceLabel } = updateInfo;
 
   const [phase, setPhase] = useState("idle"); // idle | downloading | installing | done | error
@@ -520,17 +520,18 @@ export default function UpdateModal({
 
   return (
     <div
+      ref={dialogRef}
       onClick={busy ? undefined : handleCancel}
       style={{
         position: "fixed",
         inset: 0,
         zIndex: 6000,
         background: "rgba(0,0,0,0.78)",
-        backdropFilter: "blur(10px)",
+        backdropFilter: "blur(0.625rem)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 24,
+        padding: "1.5rem",
         cursor: busy ? "default" : "auto",
       }}
     >
@@ -539,20 +540,20 @@ export default function UpdateModal({
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 14,
+          borderRadius: "0.875rem",
           width: "100%",
-          maxWidth: 560,
+          maxWidth: "35rem",
           maxHeight: "85vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 32px 80px rgba(0,0,0,0.7)",
+          boxShadow: "0 2rem 5rem rgba(0,0,0,0.7)",
           overflow: "hidden",
         }}
       >
         {/* ── Header ── */}
         <div
           style={{
-            padding: "24px 28px 16px",
+            padding: "1.5rem 1.75rem 1rem",
             borderBottom: "1px solid var(--border)",
             flexShrink: 0,
           }}
@@ -562,7 +563,7 @@ export default function UpdateModal({
               display: "flex",
               alignItems: "flex-start",
               justifyContent: "space-between",
-              gap: 12,
+              gap: "0.75rem",
             }}
           >
             <div>
@@ -570,15 +571,15 @@ export default function UpdateModal({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 10,
-                  marginBottom: 4,
+                  gap: "0.625rem",
+                  marginBottom: "0.25rem",
                 }}
               >
-                <span style={{ fontSize: 20 }}>🎉</span>
+                <span style={{ fontSize: "1.25rem" }}>🎉</span>
                 <span
                   style={{
                     fontFamily: "var(--font-display)",
-                    fontSize: 22,
+                    fontSize: "1.375rem",
                     letterSpacing: 1,
                   }}
                 >
@@ -587,18 +588,20 @@ export default function UpdateModal({
               </div>
               <div
                 style={{
-                  fontSize: 13,
+                  fontSize: "0.8125rem",
                   color: "var(--text3)",
                   display: "flex",
                   alignItems: "center",
-                  gap: 8,
+                  gap: "0.5rem",
                   flexWrap: "wrap",
                 }}
               >
                 {current && (
                   <>
                     <span style={{ color: "var(--text3)" }}>v{current}</span>
-                    <span style={{ color: "var(--text3)", fontSize: 11 }}>
+                    <span
+                      style={{ color: "var(--text3)", fontSize: "0.6875rem" }}
+                    >
                       →
                     </span>
                   </>
@@ -610,7 +613,7 @@ export default function UpdateModal({
                     window.electron?.openExternal(url);
                   }}
                   style={{
-                    color: "var(--red)",
+                    color: "var(--accent)",
                     fontWeight: 600,
                     textDecoration: "none",
                     cursor: "pointer",
@@ -623,12 +626,12 @@ export default function UpdateModal({
                 {format && (
                   <span
                     style={{
-                      fontSize: 12,
+                      fontSize: "0.75rem",
                       color: "var(--text3)",
                       background: "var(--surface2)",
                       border: "1px solid var(--border)",
-                      borderRadius: 4,
-                      padding: "1px 7px",
+                      borderRadius: "0.25rem",
+                      padding: "1px 0.4375rem",
                     }}
                   >
                     {formatLabel}
@@ -642,12 +645,12 @@ export default function UpdateModal({
               style={{
                 background: "transparent",
                 border: "1px solid var(--border)",
-                borderRadius: 6,
+                borderRadius: "0.375rem",
                 color: "var(--text3)",
                 cursor: busy ? "not-allowed" : "pointer",
-                fontSize: 18,
-                width: 28,
-                height: 28,
+                fontSize: "1.125rem",
+                width: "1.75rem",
+                height: "1.75rem",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -661,17 +664,17 @@ export default function UpdateModal({
         </div>
 
         {/* ── Changelog ── */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "20px 28px" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem 1.75rem" }}>
           {changelog ? (
             <>
               <div
                 style={{
-                  fontSize: 11,
+                  fontSize: "0.6875rem",
                   fontWeight: 700,
                   letterSpacing: 1.5,
                   color: "var(--text3)",
                   textTransform: "uppercase",
-                  marginBottom: 12,
+                  marginBottom: "0.75rem",
                 }}
               >
                 What's New
@@ -681,7 +684,7 @@ export default function UpdateModal({
           ) : (
             <div
               style={{
-                fontSize: 13,
+                fontSize: "0.8125rem",
                 color: "var(--text3)",
                 fontStyle: "italic",
               }}
@@ -694,7 +697,7 @@ export default function UpdateModal({
         {/* ── Footer ── */}
         <div
           style={{
-            padding: "16px 28px",
+            padding: "1rem 1.75rem",
             borderTop: "1px solid var(--border)",
             flexShrink: 0,
           }}
@@ -703,12 +706,12 @@ export default function UpdateModal({
           {activeDownloads > 0 && phase === "idle" && (
             <div
               style={{
-                fontSize: 12,
-                color: "var(--red)",
-                marginBottom: 12,
+                fontSize: "0.75rem",
+                color: "var(--accent)",
+                marginBottom: "0.75rem",
                 display: "flex",
                 alignItems: "center",
-                gap: 6,
+                gap: "0.375rem",
               }}
             >
               ⚠ {activeDownloads} download{activeDownloads > 1 ? "s" : ""}{" "}
@@ -719,7 +722,11 @@ export default function UpdateModal({
           {/* No format detected warning */}
           {!format && phase === "idle" && (
             <div
-              style={{ fontSize: 12, color: "var(--text3)", marginBottom: 12 }}
+              style={{
+                fontSize: "0.75rem",
+                color: "var(--text3)",
+                marginBottom: "0.75rem",
+              }}
             >
               Could not detect install format. Use the{" "}
               <a
@@ -728,7 +735,7 @@ export default function UpdateModal({
                   e.preventDefault();
                   window.electron?.openExternal(url);
                 }}
-                style={{ color: "var(--red)", cursor: "pointer" }}
+                style={{ color: "var(--accent)", cursor: "pointer" }}
               >
                 {sourceLabel || "GitHub"} releases page
               </a>{" "}
@@ -738,14 +745,14 @@ export default function UpdateModal({
 
           {/* Progress bar */}
           {(phase === "downloading" || phase === "installing") && (
-            <div style={{ marginBottom: 14 }}>
+            <div style={{ marginBottom: "0.875rem" }}>
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
-                  fontSize: 12,
+                  fontSize: "0.75rem",
                   color: "var(--text3)",
-                  marginBottom: 6,
+                  marginBottom: "0.375rem",
                 }}
               >
                 <span>
@@ -760,9 +767,9 @@ export default function UpdateModal({
               </div>
               <div
                 style={{
-                  height: 4,
+                  height: "0.25rem",
                   background: "var(--surface2)",
-                  borderRadius: 2,
+                  borderRadius: "0.125rem",
                   overflow: "hidden",
                 }}
               >
@@ -770,8 +777,8 @@ export default function UpdateModal({
                   style={{
                     height: "100%",
                     width: phase === "installing" ? "100%" : `${progress}%`,
-                    background: "var(--red)",
-                    borderRadius: 2,
+                    background: "var(--accent)",
+                    borderRadius: "0.125rem",
                     transition: "width 0.3s ease",
                     animation:
                       phase === "installing"
@@ -786,10 +793,14 @@ export default function UpdateModal({
           {/* Error */}
           {phase === "error" && (
             <div
-              style={{ fontSize: 13, color: "var(--red)", marginBottom: 12 }}
+              style={{
+                fontSize: "0.8125rem",
+                color: "var(--accent)",
+                marginBottom: "0.75rem",
+              }}
             >
               ✕ {errorMsg}
-              <span style={{ marginLeft: 10 }}>
+              <span style={{ marginLeft: "0.625rem" }}>
                 <a
                   href={url}
                   onClick={(e) => {
@@ -797,7 +808,7 @@ export default function UpdateModal({
                     window.electron?.openExternal(url);
                   }}
                   style={{
-                    color: "var(--red)",
+                    color: "var(--accent)",
                     textDecoration: "underline",
                     cursor: "pointer",
                   }}
@@ -810,13 +821,25 @@ export default function UpdateModal({
 
           {/* Done */}
           {phase === "done" && (
-            <div style={{ fontSize: 13, color: "#48c774", marginBottom: 12 }}>
+            <div
+              style={{
+                fontSize: "0.8125rem",
+                color: "#48c774",
+                marginBottom: "0.75rem",
+              }}
+            >
               ✓ Update downloaded, installer is running
             </div>
           )}
 
           {/* Buttons */}
-          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: "0.625rem",
+              justifyContent: "flex-end",
+            }}
+          >
             <button className="btn btn-ghost" onClick={handleCancel}>
               {phase === "downloading" ? "Cancel" : "Close"}
             </button>
@@ -831,11 +854,11 @@ export default function UpdateModal({
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
-                    padding: "9px 18px",
+                    padding: "0.5625rem 1.125rem",
                     background: "var(--surface2)",
                     border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    fontSize: 14,
+                    borderRadius: "0.5rem",
+                    fontSize: "0.875rem",
                     fontWeight: 600,
                     color: "var(--text)",
                     textDecoration: "none",
@@ -850,8 +873,8 @@ export default function UpdateModal({
                   onClick={handleInstall}
                   style={{
                     background: canInstall
-                      ? "var(--red)"
-                      : "rgba(229,9,20,0.3)",
+                      ? "var(--accent)"
+                      : "color-mix(in srgb, var(--accent) 30%, transparent)",
                     color: "#fff",
                     border: "none",
                     fontWeight: 600,

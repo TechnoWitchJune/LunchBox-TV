@@ -1,3 +1,5 @@
+import { THEME_TOKENS } from "./themeSchema";
+
 // ── Accent colour presets & helpers ──────────────────────────────────────────
 // Kept in a separate file so both App.jsx and SettingsPage.jsx can import
 // without creating a circular dependency.
@@ -131,26 +133,29 @@ export function resolveAccent(value) {
   return ACCENT_PRESETS.find((p) => p.id === value) ?? ACCENT_PRESETS[0];
 }
 
-export function applyAccentColor(value) {
-  const preset = resolveAccent(value);
+export function applyAccentColor(value, { hover = null } = {}) {
+  const preset = { ...resolveAccent(value) };
   const root = document.documentElement;
-  root.style.setProperty("--red", preset.color);
-  root.style.setProperty("--red2", preset.color2);
-  root.style.setProperty("--red-dim", preset.dim);
-  root.style.setProperty("--red-glow", preset.glow);
+  if (hover) preset.color2 = hover;
+  root.style.setProperty("--accent", preset.color);
+  root.style.setProperty("--accent-hover", preset.color2);
+  root.style.setProperty("--accent-dim", preset.dim);
+  root.style.setProperty("--accent-glow", preset.glow);
 }
 
 // ── Theme presets ─────────────────────────────────────────────────────────────
 
 /**
- * Each theme defines the background/surface/text CSS variables.
- * The accent colour (--red / --red2 / ...) is applied via applyAccentColor.
+ * Each theme defines the background/surface/text CSS variables (the semantic
+ * tokens, §10.3). The accent (--accent / --accent-hover / --accent-dim /
+ * --accent-glow) comes from the accent setting via applyAccentColor, unless
+ * a theme sets its own. User theme files: utils/userThemes.js.
  */
 export const THEME_PRESETS = [
   {
     id: "dark",
-    label: "Dark",
-    description: "Default dark theme",
+    label: "LunchBox TV",
+    description: "The default theme",
     vars: {
       "--bg": "#0a0a0a",
       "--surface": "#111111",
@@ -160,6 +165,24 @@ export const THEME_PRESETS = [
       "--text": "#f0f0f0",
       "--text2": "#c0c0c0",
       "--text3": "#909090",
+    },
+  },
+  {
+    // High contrast (§10.3 built-in): pure black and white, visible borders
+    // and a yellow focus ring, for bright rooms and low vision.
+    id: "high-contrast",
+    label: "High contrast",
+    description: "Black and white with a yellow focus ring",
+    vars: {
+      "--bg": "#000000",
+      "--surface": "#000000",
+      "--surface2": "#0d0d0d",
+      "--surface3": "#1a1a1a",
+      "--border": "#ffffff",
+      "--text": "#ffffff",
+      "--text2": "#ffffff",
+      "--text3": "#d9d9d9",
+      "--focus-ring": "#ffd400",
     },
   },
   {
@@ -247,13 +270,51 @@ export const DEFAULT_CUSTOM_VARS = {
  * @param {string} themeId  - id from THEME_PRESETS
  * @param {object|null} customVars - only used when themeId === "custom"
  */
-export function applyTheme(themeId, customVars = null) {
-  const preset =
-    THEME_PRESETS.find((t) => t.id === themeId) ?? THEME_PRESETS[0];
+/** Every non-accent property a theme may set; cleared on each apply. */
+const THEMED_PROPS = Object.values(THEME_TOKENS).filter(
+  (p) => !p.startsWith("--accent"),
+);
+
+/** A user theme's colours → vars: only what it sets, over the default. */
+function userThemeVars(colors) {
+  const vars = { ...THEME_PRESETS[0].vars };
+  for (const [k, v] of Object.entries(colors || {})) vars[THEME_TOKENS[k]] = v;
+  return vars;
+}
+
+/**
+ * The CSS variables for a theme id: a built-in, "custom", or "user:<file>"
+ * (pass its parsed `{ colors }` as userTheme; null if it isn't loaded).
+ */
+export function themeVarsFor(themeId, customVars = null, userTheme = null) {
+  if (themeId === "custom") return customVars ?? DEFAULT_CUSTOM_VARS;
+  if (String(themeId).startsWith("user:"))
+    return userTheme ? userThemeVars(userTheme.colors) : null;
+  return (THEME_PRESETS.find((t) => t.id === themeId) ?? THEME_PRESETS[0]).vars;
+}
+
+/**
+ * Apply a theme.
+ * @param {string} themeId - a THEME_PRESETS id, "custom" or "user:<file>"
+ * @param {object|null} customVars - only used when themeId === "custom"
+ * @param {object} [opts]
+ * @param {string} [opts.accent] - the accent setting; applied unless the
+ *   theme sets its own accent
+ * @param {object} [opts.userTheme] - the parsed user theme ({ colors })
+ */
+export function applyTheme(themeId, customVars = null, opts = {}) {
   const vars =
-    themeId === "custom" ? (customVars ?? DEFAULT_CUSTOM_VARS) : preset.vars;
+    themeVarsFor(themeId, customVars, opts.userTheme) ?? THEME_PRESETS[0].vars;
   const root = document.documentElement;
+  for (const prop of THEMED_PROPS) root.style.removeProperty(prop);
   for (const [prop, value] of Object.entries(vars)) {
-    root.style.setProperty(prop, value);
+    if (!prop.startsWith("--accent")) root.style.setProperty(prop, value);
   }
+  document.body?.classList.toggle(
+    "theme-high-contrast",
+    themeId === "high-contrast",
+  );
+  if (vars["--accent"])
+    applyAccentColor(vars["--accent"], { hover: vars["--accent-hover"] });
+  else if (opts.accent !== undefined) applyAccentColor(opts.accent);
 }

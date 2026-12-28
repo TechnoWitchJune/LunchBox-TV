@@ -316,13 +316,24 @@ describe("playlists", () => {
 
     await s().deletePlaylist(pl.id);
     r = await reloaded();
-    expect(r.playlists.map((p) => p.kind)).toEqual(["watchlist", "liked"]);
+    expect(r.playlists.map((p) => p.kind)).toEqual([
+      "watchlist",
+      "liked",
+      "follow",
+      "mute",
+    ]);
   });
 
   it("system lists can't be deleted from the store", async () => {
     await s().deletePlaylist(`wl_${pid}`);
     await s().deletePlaylist(`liked_${pid}`);
-    expect(s().playlists.map((p) => p.kind)).toEqual(["watchlist", "liked"]);
+    await s().deletePlaylist(`follow_${pid}`);
+    expect(s().playlists.map((p) => p.kind)).toEqual([
+      "watchlist",
+      "liked",
+      "follow",
+      "mute",
+    ]);
   });
 
   it("toggleLike adds to and removes from Liked, persisted", async () => {
@@ -339,6 +350,28 @@ describe("playlists", () => {
     await flush();
     r = await reloaded();
     expect(r.items[`liked_${pid}`] || []).toEqual([]);
+  });
+
+  it("Notify me and Mute are their own hidden lists, persisted (§16.3)", async () => {
+    const m = { id: 9, media_type: "movie", title: "Soon" };
+    const tv = { id: 5, media_type: "tv", name: "Show" };
+    expect(s().toggleNotify(m)).toBe(true);
+    expect(s().isNotify(m)).toBe(true);
+    expect(s().isLiked(m)).toBe(false);
+    expect(s().toggleMute(tv)).toBe(true);
+    expect(s().isMuted(tv)).toBe(true);
+    await flush();
+    let r = await reloaded();
+    expect(r.items[`follow_${pid}`].map((i) => i.media_key)).toEqual([
+      "movie:9",
+    ]);
+    expect(r.items[`mute_${pid}`].map((i) => i.media_key)).toEqual(["tv:5"]);
+    expect(s().toggleNotify(m)).toBe(false);
+    expect(s().toggleMute(tv)).toBe(false);
+    await flush();
+    r = await reloaded();
+    expect(r.items[`follow_${pid}`] || []).toEqual([]);
+    expect(r.items[`mute_${pid}`] || []).toEqual([]);
   });
 });
 

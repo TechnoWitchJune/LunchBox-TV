@@ -5,14 +5,26 @@
 //   Y / Triangle        toggle fullscreen
 //   B / Circle          exit fullscreen, or request the host navigate back
 //                        (sets window.__gamepadExitRequested)
+// The poll itself is the shared input core (padReader.js), embedded by
+// source so the guest runs exactly what the app runs.
+//
+// Focus: the core drops input while its window isn't focused (§9.1: not
+// while you play a game). The guest often isn't (you pressed Play with A,
+// so focus stayed on the app page), so the host tells it whether the app
+// window is focused (window.__lbxAppFocused, set by GAMEPAD_POLL_JS).
+//
+// Nested players (VidSrc, 2embed): the <video> is in a cross-origin iframe
+// the top frame can't touch. Then the action is queued (window.__lbxPadQueue)
+// and the host runs it in the right frame through the main process.
+import { createPadReader } from "./padReader";
+
 export const GAMEPAD_PLAYER_SCRIPT = `
 (function() {
   if (window.__gamepadControlsInjected) return;
   window.__gamepadControlsInjected = true;
 
   var BTN = { A:0,B:1,X:2,Y:3,LB:4,RB:5,LT:6,RT:7,BACK:8,START:9,LS:10,RS:11,UP:12,DOWN:13,LEFT:14,RIGHT:15 };
-  var DEADZONE = 0.45;
-  var REPEAT_DELAY = 420, REPEAT_RATE = 140;
+  var reader = (${createPadReader.toString()})();
 
   var toastEl = null;
   function toast(msg) {
@@ -33,18 +45,22 @@ export const GAMEPAD_PLAYER_SCRIPT = `
   }
 
   function getVideo() { return document.querySelector('video'); }
+  // No video in this frame: hand the action to the host (nested player).
+  function queue(a, v) {
+    (window.__lbxPadQueue = window.__lbxPadQueue || []).push({ a: a, v: v });
+  }
 
   function seek(delta) {
-    var v = getVideo(); if (!v) return;
+    var v = getVideo(); if (!v) return queue('seek', delta);
     v.currentTime = Math.max(0, Math.min(v.duration || 1e9, v.currentTime + delta));
     toast((delta > 0 ? 'Skip +' : 'Skip -') + Math.abs(delta) + 's');
   }
   function togglePlay() {
-    var v = getVideo(); if (!v) return;
+    var v = getVideo(); if (!v) return queue('toggle');
     if (v.paused) { v.play(); toast('Play'); } else { v.pause(); toast('Pause'); }
   }
   function changeVolume(delta) {
-    var v = getVideo(); if (!v) return;
+    var v = getVideo(); if (!v) return queue('volume', delta);
     v.muted = false;
     v.volume = Math.max(0, Math.min(1, v.volume + delta));
     toast('Volume ' + Math.round(v.volume * 100) + '%');
@@ -53,13 +69,13 @@ export const GAMEPAD_PLAYER_SCRIPT = `
     var v = getVideo();
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(function() {});
-    } else if (v && v.requestFullscreen) {
+    } else if (!v) {
+      queue('fullscreen');
+    } else if (v.requestFullscreen) {
       v.requestFullscreen().catch(function() {});
     }
   }
 
-  var prevButtons = [];
-  var dirState = null;
   var raf = null;
 
   function onButtonDown(i) {
@@ -85,36 +101,12 @@ export const GAMEPAD_PLAYER_SCRIPT = `
   function tick() {
     raf = requestAnimationFrame(tick);
     var pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    var pad = null;
-    for (var i = 0; i < pads.length; i++) { if (pads[i]) { pad = pads[i]; break; } }
-    if (!pad) { prevButtons = []; dirState = null; return; }
-
-    for (var bi = 0; bi < pad.buttons.length; bi++) {
-      var b = pad.buttons[bi];
-      var pressed = !!(b && (b.pressed || b.value > 0.5));
-      var wasPressed = !!prevButtons[bi];
-      if (pressed && !wasPressed) onButtonDown(bi);
-      prevButtons[bi] = pressed;
-    }
-
-    var lx = pad.axes[0] || 0, ly = pad.axes[1] || 0;
-    var dir = null;
-    if ((pad.buttons[BTN.UP] && pad.buttons[BTN.UP].pressed) || ly < -DEADZONE) dir = 'up';
-    else if ((pad.buttons[BTN.DOWN] && pad.buttons[BTN.DOWN].pressed) || ly > DEADZONE) dir = 'down';
-    else if ((pad.buttons[BTN.LEFT] && pad.buttons[BTN.LEFT].pressed) || lx < -DEADZONE) dir = 'left';
-    else if ((pad.buttons[BTN.RIGHT] && pad.buttons[BTN.RIGHT].pressed) || lx > DEADZONE) dir = 'right';
-
-    var now = performance.now();
-    if (dir) {
-      if (!dirState || dirState.dir !== dir) {
-        dirState = { dir: dir, next: now + REPEAT_DELAY };
-        onDirection(dir);
-      } else if (now >= dirState.next) {
-        dirState.next = now + REPEAT_RATE;
-        onDirection(dir);
-      }
-    } else {
-      dirState = null;
+    var live = document.visibilityState !== 'hidden' &&
+      (document.hasFocus() || window.__lbxAppFocused === true);
+    var evs = reader.step(pads, performance.now(), live);
+    for (var i = 0; i < evs.length; i++) {
+      if (evs[i].type === 'down') onButtonDown(evs[i].button);
+      else if (evs[i].type === 'dir') onDirection(evs[i].dir);
     }
   }
 
@@ -129,15 +121,15 @@ export const GAMEPAD_PLAYER_SCRIPT = `
 })();
 `;
 
-// Polled by the host every ~250ms while playing (see TVPage.jsx /
-// MoviePage.jsx) to notice a B-button "leave the player" request, since the
-// webview usually holds input focus during playback and the host's own
-// gamepad loop won't see button presses at that point.
-export const GAMEPAD_EXIT_CHECK_JS =
-  "(() => window.__gamepadExitRequested === true)()";
-
-export const GAMEPAD_EXIT_RESET_JS =
-  "(() => { window.__gamepadExitRequested = false; })()";
+/** The host's poll (every ~120ms while playing): tells the guest whether the app
+ *  window is focused, and takes its B-exit request and queued actions.
+ *  Returns { exit: boolean, queue: [{ a, v }] }. */
+export const gamepadPollJs = (appFocused) =>
+  `(() => { window.__lbxAppFocused = ${appFocused ? "true" : "false"};
+  var q = window.__lbxPadQueue || []; window.__lbxPadQueue = [];
+  var exit = window.__gamepadExitRequested === true;
+  window.__gamepadExitRequested = false;
+  return { exit: exit, queue: q }; })()`;
 
 export const GAMEPAD_CLEANUP_JS =
   "(() => { if (window.__gamepadControlsCleanup) window.__gamepadControlsCleanup(); })()";

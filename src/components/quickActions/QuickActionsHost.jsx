@@ -18,16 +18,9 @@ import { isElectron } from "../../utils/storage";
 import QuickActionsMenu from "./QuickActionsMenu";
 import PlaylistPicker from "./PlaylistPicker";
 import TrailerModal from "../TrailerModal";
+import { isUnreleased } from "../../utils/follow";
 
 export const DELETE_DOWNLOAD_EVENT = "lunchbox:delete-download";
-
-const isUnreleased = (item) => {
-  const raw = item.release_date || item.first_air_date;
-  if (!raw) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return new Date(raw) > today;
-};
 
 const detailsCache = new Map();
 function fetchDetails(type, id, apiKey) {
@@ -62,6 +55,7 @@ export default function QuickActionsHost({
   const watch = useLibrary((s) => s.watch);
   const saved = useLibrary((s) => s.saved);
   const likedItems = useLibrary((s) => s.items[s.likedId()]);
+  const notifyItems = useLibrary((s) => s.items[s.followId()]);
   const [details, setDetails] = useState(null);
   const [trailer, setTrailer] = useState(null); // { key, title }
 
@@ -93,12 +87,15 @@ export default function QuickActionsHost({
       surface: open.surface,
       watch,
       saved,
+      notify: (notifyItems || []).some(
+        (i) => i.media_key === `${type}:${item.id}`,
+      ),
       liked: (likedItems || []).some(
         (i) => i.media_key === `${type}:${item.id}`,
       ),
       details,
       restricted: !!open.extra?.restricted,
-      unreleased: isUnreleased(item),
+      unreleased: isUnreleased({ ...item, media_type: type }, details),
       canDownload: isElectron,
       downloaded: !!open.extra?.downloadId,
     }).map((g) =>
@@ -112,7 +109,7 @@ export default function QuickActionsHost({
             : undefined,
       })),
     );
-  }, [open, item, type, watch, saved, likedItems, details, t]);
+  }, [open, item, type, watch, saved, likedItems, notifyItems, details, t]);
 
   const run = async (id) => {
     const lib = libraryStore.getState();
@@ -160,13 +157,27 @@ export default function QuickActionsHost({
       case "watchLaterAdd":
       case "watchLaterRemove":
         return toggleSave(full);
-      case "likeAdd":
+      case "libraryAdd":
         lib.toggleLike(full);
-        return showToast(t("actions.addedLiked"));
-      case "likeRemove": {
+        return showToast(t("actions.addedLibrary"));
+      case "notifyAdd":
+        lib.toggleNotify(full);
+        return showToast(t("actions.notifyOn"));
+      case "notifyRemove": {
+        const before = lib.playlistKeys(lib.followId());
+        lib.toggleNotify(full);
+        return showToast(t("actions.notifyOff"), {
+          label: t("actions.undo"),
+          run: () =>
+            libraryStore
+              .getState()
+              .restoreToPlaylist(lib.followId(), full, before),
+        });
+      }
+      case "libraryRemove": {
         const before = lib.playlistKeys(lib.likedId());
         lib.toggleLike(full);
-        return showToast(t("actions.removedLiked"), {
+        return showToast(t("actions.removedLibrary"), {
           label: t("actions.undo"),
           run: () =>
             libraryStore

@@ -46,8 +46,8 @@ export function useHomeFeeds({
   // watched.
   const watch = useLibrary((s) => s.watch);
   // Cheap to recompute; the feed only restarts when its seeds change.
-  // Liked titles boost (and, unwatched, seed) recommendations; disliked
-  // ones will drop out once that rating exists (utils/ratings.js).
+  // Your Library drives recommendations: its titles boost (and, unwatched,
+  // seed) them (utils/ratings.js, recommendations.js).
   const likedItems = useLibrary((s) => s.items[s.likedId()]);
   const recInputs = useMemo(
     () => recommendationInputs(watch, { ratings: ratingsFor(likedItems) }),

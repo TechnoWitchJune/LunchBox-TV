@@ -5,7 +5,6 @@ import { storage } from "./storage";
 
 export const HOME_ROWS = [
   { id: "continue", label: "Continue Watching" },
-  { id: "newEpisodes", label: "New Episodes" },
   { id: "watchLater", label: "Watch Later" },
   { id: "recommended", label: "Recommended" },
   { id: "trendingMovies", label: "Trending Movies" },

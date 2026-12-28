@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
+import { useTranslation } from "react-i18next";
 import { qaProps } from "./quickActions/triggers";
+import { pressable } from "../utils/pressable";
+import { ringActive } from "../utils/focusEngine";
 import { imgUrl, isAnimeContent } from "../utils/api";
 import { StarIcon, ChevronLeftIcon, ChevronRightIcon } from "./Icons";
 
@@ -27,11 +30,14 @@ function visibilityRatio(el, scrollRoot) {
 // ── Sub-components ────────────────────────────────────────────────────────────
 
 const RatingBadge = memo(function RatingBadge({ cert, restricted }) {
+  const { t } = useTranslation();
   if (!cert) return null;
   return (
     <span
       className={`carousel-rating-badge${restricted ? " carousel-rating-badge--restricted" : ""}`}
-      title={restricted ? "Age-restricted" : `Rated ${cert}`}
+      title={
+        restricted ? t("trending.ageRestricted") : t("trending.rated", { cert })
+      }
     >
       {cert}
     </span>
@@ -43,6 +49,7 @@ const CarouselSlot = memo(function CarouselSlot({
   offset,
   onSelect,
   onFocus,
+  onOpen,
   animating,
   ageRating,
   restricted,
@@ -51,6 +58,22 @@ const CarouselSlot = memo(function CarouselSlot({
 }) {
   // Hooks must run before the early return (rules-of-hooks): a slot whose
   // item becomes null would otherwise change the hook count and crash.
+  // Controller A (focus engine "lbx:activate") opens the title on any slot;
+  // a mouse click on a side slot still just spins it to the centre.
+  const slotRef = useRef(null);
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  useEffect(() => {
+    const el = slotRef.current;
+    if (!el) return;
+    const open = (e) => {
+      if (!onOpenRef.current) return;
+      e.preventDefault();
+      onOpenRef.current();
+    };
+    el.addEventListener("lbx:activate", open);
+    return () => el.removeEventListener("lbx:activate", open);
+  }, [item]);
   const rawDate = item?.release_date || item?.first_air_date;
   const isUnreleased = useMemo(() => {
     if (!rawDate) return false;
@@ -78,21 +101,24 @@ const CarouselSlot = memo(function CarouselSlot({
   const year = (item.release_date || item.first_air_date || "").slice(0, 4);
   const poster = imgUrl(item.poster_path, "w342");
 
-  const scale = isCenter ? 1 : abs === 1 ? 0.75 : 0.54;
-  const opacity = isCenter ? 1 : abs === 1 ? 0.65 : 0.35;
-  const tx = offset * 230;
+  // Every card the same size, side by side (feedback.md): the row's five
+  // fit its width (--carousel-step, global.css).
+  const tx = `calc(${offset} * var(--carousel-step))`;
 
   return (
     <div
       className={`carousel-item${isCenter ? " carousel-item--active" : ""}${animating ? " carousel-item--animating" : ""}`}
       style={{
-        transform: `translateX(${tx}px) scale(${scale})`,
-        opacity,
+        "--carousel-tx": tx,
+        transform: `translateX(${tx})`,
         zIndex: isCenter ? 10 : abs === 1 ? 6 : 2,
         cursor: "pointer",
         pointerEvents: "auto",
       }}
-      onClick={isCenter ? onSelect : onFocus}
+      ref={slotRef}
+      {...pressable(isCenter ? onSelect : onFocus, { onKey: onOpen })}
+      data-focus-default={isCenter || undefined}
+      data-focus-key={`${item.media_type || (item.title ? "movie" : "tv")}_${item.id}`}
       data-qa={qa}
     >
       <div className="carousel-poster-wrap">
@@ -185,7 +211,9 @@ export default function TrendingCarousel({
   // Extra header content, e.g. a "See all" link.
   headerExtra,
 }) {
+  const { t } = useTranslation();
   const count = items.length;
+  const short = !hasMore && count < VISIBLE;
   const hasMoreRef = useRef(hasMore);
   hasMoreRef.current = hasMore;
   // Only the user's own navigation pages in more items; the idle auto-cycle
@@ -198,6 +226,7 @@ export default function TrendingCarousel({
 
   const intervalRef = useRef(null);
   const isFocusedRef = useRef(false);
+  const focusInsideRef = useRef(false);
   const wheelThrottle = useRef(false);
   const touchStartX = useRef(null);
   const containerRef = useRef(null);
@@ -234,11 +263,13 @@ export default function TrendingCarousel({
 
   const startCycle = useCallback(() => {
     clearInterval(intervalRef.current);
-    if (!AUTO_CYCLE_MS) return;
-    intervalRef.current = setInterval(
-      () => go(activeRef.current + 1, { auto: true }),
-      AUTO_CYCLE_MS,
-    );
+    if (!AUTO_CYCLE_MS || focusInsideRef.current) return;
+    intervalRef.current = setInterval(() => {
+      // Nothing moves under the controller / keyboard ring: row memory
+      // and Back restore point at tiles that must still be there.
+      if (ringActive()) return;
+      go(activeRef.current + 1, { auto: true });
+    }, AUTO_CYCLE_MS);
   }, [go]);
 
   // resetInterval: always restarts cycle (used after manual interaction)
@@ -394,10 +425,15 @@ export default function TrendingCarousel({
         // Nothing to the right of the last loaded item while more is coming
         // (wrapping would show the first items as if they came next).
         if (hasMore && active + offset >= count) return { offset, idx: -1 };
+        // A short, finished list (Continue Watching with 2 titles) shows
+        // each title once: the slots past either end stay empty rather
+        // than repeating it.
+        if (short && (active + offset < 0 || active + offset >= count))
+          return { offset, idx: -1 };
         const idx = (((active + offset) % count) + count) % count;
         return { offset, idx };
       }),
-    [active, count, hasMore],
+    [active, count, hasMore, short],
   );
 
   // Stable per-slot onSelect/onFocus handlers — keyed by offset so memo works
@@ -410,6 +446,7 @@ export default function TrendingCarousel({
         handlers[offset] = {
           onSelect: () => onSelect(items[idx]),
           onFocus: null,
+          onOpen: () => onSelect(items[idx]),
         };
       } else {
         const captured = idx;
@@ -419,6 +456,7 @@ export default function TrendingCarousel({
             go(captured);
             resetInterval();
           },
+          onOpen: () => onSelect(items[captured]),
         };
       }
     }
@@ -446,7 +484,7 @@ export default function TrendingCarousel({
         {titleHighlight ? (
           <>
             {title}&nbsp;
-            <span style={{ color: "var(--red)" }}>{titleHighlight}</span>
+            <span style={{ color: "var(--accent)" }}>{titleHighlight}</span>
           </>
         ) : (
           title
@@ -457,13 +495,25 @@ export default function TrendingCarousel({
       <div
         className="carousel-wrapper"
         ref={containerRef}
+        data-focus-clip
+        onFocus={() => {
+          // The controller ring (or keyboard) is on a tile: hold still.
+          focusInsideRef.current = true;
+          clearInterval(intervalRef.current);
+        }}
+        onBlur={(e) => {
+          if (e.currentTarget.contains(e.relatedTarget)) return;
+          focusInsideRef.current = false;
+          if (isFocusedRef.current) startCycle();
+        }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
         <button
           className="carousel-btn carousel-btn--left"
+          data-focus-end="prev"
           onClick={handlePrev}
-          aria-label="Previous"
+          aria-label={t("trending.previous")}
         >
           <ChevronLeftIcon size={22} />
         </button>
@@ -482,6 +532,7 @@ export default function TrendingCarousel({
                 offset={offset}
                 onSelect={h.onSelect}
                 onFocus={h.onFocus}
+                onOpen={h.onOpen}
                 animating={animating}
                 ageRating={isCenter ? ratingData.cert : null}
                 restricted={isCenter ? ratingData.restricted : false}
@@ -505,14 +556,16 @@ export default function TrendingCarousel({
 
         <button
           className="carousel-btn carousel-btn--right"
+          data-focus-end="next"
           onClick={handleNext}
-          aria-label="Next"
+          aria-label={t("trending.next")}
         >
           <ChevronRightIcon size={22} />
         </button>
       </div>
 
-      <div className="carousel-dots">
+      {/* Mouse affordances: the pad pages with left/right on the tiles. */}
+      <div className="carousel-dots" data-gamepad-ignore>
         {dotStart > 0 && (
           <span className="carousel-dots__more">{dotStart}+</span>
         )}
@@ -523,7 +576,7 @@ export default function TrendingCarousel({
               key={`dot-${i}`}
               className={`carousel-dot${active === i ? " carousel-dot--active" : ""}`}
               onClick={() => handleDot(i)}
-              aria-label={`Go to ${i + 1}`}
+              aria-label={t("trending.goTo", { number: i + 1 })}
             />
           );
         })}

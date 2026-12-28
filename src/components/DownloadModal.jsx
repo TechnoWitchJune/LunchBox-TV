@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
-import { useModalBehavior } from "../utils/useModalBehavior";
+import { rem } from "../utils/rem";
+import { pressable } from "../utils/pressable";
+import { useDialog } from "../utils/useDialog";
 import DownloadsSetup from "./downloads/DownloadsSetup";
 import { useTranslation, Trans } from "react-i18next";
 import { CloseIcon, DownloadIcon, SettingsIcon, SubtitlesIcon } from "./Icons";
@@ -29,6 +31,7 @@ export function SubtitleBrowser({
   onClose,
   defaultLang,
 }) {
+  const dialogRef = useDialog(onClose);
   const { t, i18n } = useTranslation();
   const [langFilter, setLangFilter] = useState(defaultLang);
   const [browseResults, setBrowseResults] = useState(null);
@@ -70,12 +73,13 @@ export function SubtitleBrowser({
 
   return (
     <div
+      ref={dialogRef}
       style={{
         position: "fixed",
         inset: 0,
         zIndex: 999999,
         background: "rgba(0,0,0,0.75)",
-        backdropFilter: "blur(6px)",
+        backdropFilter: "blur(0.375rem)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -86,13 +90,13 @@ export function SubtitleBrowser({
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
-          borderRadius: 12,
-          width: 580,
+          borderRadius: "0.75rem",
+          width: "36.25rem",
           maxWidth: "95vw",
           maxHeight: "80vh",
           display: "flex",
           flexDirection: "column",
-          boxShadow: "0 24px 64px rgba(0,0,0,0.6)",
+          boxShadow: "0 1.5rem 4rem rgba(0,0,0,0.6)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -101,17 +105,17 @@ export function SubtitleBrowser({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "16px 20px",
+            padding: "1rem 1.25rem",
             borderBottom: "1px solid var(--border)",
           }}
         >
           <span
             style={{
               fontWeight: 600,
-              fontSize: 15,
+              fontSize: "0.9375rem",
               display: "flex",
               alignItems: "center",
-              gap: 6,
+              gap: "0.375rem",
             }}
           >
             <SubtitlesIcon size={14} />{" "}
@@ -128,15 +132,15 @@ export function SubtitleBrowser({
 
         <div
           style={{
-            padding: "10px 16px",
+            padding: "0.625rem 1rem",
             borderBottom: "1px solid var(--border)",
             display: "flex",
-            gap: 8,
+            gap: "0.5rem",
             alignItems: "center",
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.75rem", color: "var(--text3)" }}>
             {t("downloadModal.browser.language")}
           </span>
           <select
@@ -148,10 +152,10 @@ export function SubtitleBrowser({
             style={{
               background: "var(--surface2)",
               border: "1px solid var(--border)",
-              borderRadius: 6,
+              borderRadius: "0.375rem",
               color: "var(--text)",
-              padding: "5px 10px",
-              fontSize: 12,
+              padding: "0.3125rem 0.625rem",
+              fontSize: "0.75rem",
               cursor: "pointer",
             }}
           >
@@ -164,22 +168,22 @@ export function SubtitleBrowser({
           </select>
         </div>
 
-        <div style={{ overflowY: "auto", flex: 1, padding: "4px 0" }}>
+        <div style={{ overflowY: "auto", flex: 1, padding: "0.25rem 0" }}>
           {browsing && (
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 10,
-                padding: 24,
+                gap: "0.625rem",
+                padding: "1.5rem",
                 color: "var(--text3)",
-                fontSize: 13,
+                fontSize: "0.8125rem",
               }}
             >
               <div
                 className="spinner"
-                style={{ width: 16, height: 16, borderWidth: 2 }}
+                style={{ width: "1rem", height: "1rem", borderWidth: 2 }}
               />{" "}
               {t("downloadModal.searching")}
             </div>
@@ -187,9 +191,9 @@ export function SubtitleBrowser({
           {browseError && (
             <div
               style={{
-                padding: "16px 20px",
-                color: "var(--red)",
-                fontSize: 13,
+                padding: "1rem 1.25rem",
+                color: "var(--accent)",
+                fontSize: "0.8125rem",
               }}
             >
               ⚠ {browseError}
@@ -198,9 +202,9 @@ export function SubtitleBrowser({
           {!browsing && browseResults?.length === 0 && (
             <div
               style={{
-                padding: "20px",
+                padding: "1.25rem",
                 color: "var(--text3)",
-                fontSize: 13,
+                fontSize: "0.8125rem",
                 textAlign: "center",
               }}
             >
@@ -215,23 +219,23 @@ export function SubtitleBrowser({
               return (
                 <div
                   key={r.file_id}
-                  onClick={() => {
+                  {...pressable(() => {
                     setSelectedSubs((prev) =>
                       isSelected
                         ? prev.filter((s) => s.file_id !== r.file_id)
                         : [...prev, r],
                     );
-                  }}
+                  })}
                   style={{
-                    padding: "9px 16px",
+                    padding: "0.5625rem 1rem",
                     cursor: "pointer",
                     borderBottom: "1px solid var(--border)",
                     background: isSelected
-                      ? "rgba(229,9,20,0.08)"
+                      ? "color-mix(in srgb, var(--accent) 8%, transparent)"
                       : "transparent",
                     display: "flex",
                     alignItems: "flex-start",
-                    gap: 10,
+                    gap: "0.625rem",
                     transition: "background 0.12s",
                   }}
                   onMouseEnter={(e) => {
@@ -240,20 +244,20 @@ export function SubtitleBrowser({
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.background = isSelected
-                      ? "rgba(229,9,20,0.08)"
+                      ? "color-mix(in srgb, var(--accent) 8%, transparent)"
                       : "transparent";
                   }}
                 >
                   {/* Checkbox */}
                   <div
                     style={{
-                      width: 16,
-                      height: 16,
-                      borderRadius: 3,
-                      border: `2px solid ${isSelected ? "var(--red)" : "var(--border)"}`,
-                      background: isSelected ? "var(--red)" : "transparent",
+                      width: "1rem",
+                      height: "1rem",
+                      borderRadius: "0.1875rem",
+                      border: `2px solid ${isSelected ? "var(--accent)" : "var(--border)"}`,
+                      background: isSelected ? "var(--accent)" : "transparent",
                       flexShrink: 0,
-                      marginTop: 2,
+                      marginTop: "0.125rem",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -262,7 +266,11 @@ export function SubtitleBrowser({
                   >
                     {isSelected && (
                       <span
-                        style={{ color: "#fff", fontSize: 10, lineHeight: 1 }}
+                        style={{
+                          color: "#fff",
+                          fontSize: "0.625rem",
+                          lineHeight: 1,
+                        }}
                       >
                         ✓
                       </span>
@@ -273,17 +281,17 @@ export function SubtitleBrowser({
                       style={{
                         display: "flex",
                         alignItems: "center",
-                        gap: 5,
-                        marginBottom: 3,
+                        gap: "0.3125rem",
+                        marginBottom: "0.1875rem",
                         flexWrap: "wrap",
                       }}
                     >
                       <span
                         style={{
-                          fontSize: 10,
+                          fontSize: "0.625rem",
                           fontWeight: 700,
-                          padding: "1px 6px",
-                          borderRadius: 3,
+                          padding: "1px 0.375rem",
+                          borderRadius: "0.1875rem",
                           background: "rgba(99,202,183,0.15)",
                           color: "#63cab7",
                           border: "1px solid rgba(99,202,183,0.3)",
@@ -297,7 +305,10 @@ export function SubtitleBrowser({
                       </span>
                       {r.hearing_impaired && (
                         <span
-                          style={{ fontSize: 10, color: "var(--text3)" }}
+                          style={{
+                            fontSize: "0.625rem",
+                            color: "var(--text3)",
+                          }}
                           title={t("downloadModal.browser.hearingImpaired")}
                         >
                           ♿
@@ -305,7 +316,10 @@ export function SubtitleBrowser({
                       )}
                       {r.ai_translated && (
                         <span
-                          style={{ fontSize: 10, color: "var(--text3)" }}
+                          style={{
+                            fontSize: "0.625rem",
+                            color: "var(--text3)",
+                          }}
                           title={t("downloadModal.browser.aiTranslated")}
                         >
                           🤖
@@ -313,7 +327,7 @@ export function SubtitleBrowser({
                       )}
                       {r.from_trusted && (
                         <span
-                          style={{ fontSize: 10, color: "#4caf50" }}
+                          style={{ fontSize: "0.625rem", color: "#4caf50" }}
                           title={t("downloadModal.browser.trusted")}
                         >
                           ✓
@@ -322,9 +336,9 @@ export function SubtitleBrowser({
                     </div>
                     <div
                       style={{
-                        fontSize: 13,
+                        fontSize: "0.8125rem",
                         color: "var(--text)",
-                        marginBottom: 2,
+                        marginBottom: "0.125rem",
                         overflow: "hidden",
                         textOverflow: "ellipsis",
                         whiteSpace: "nowrap",
@@ -336,7 +350,9 @@ export function SubtitleBrowser({
                           lang: r.language.toUpperCase(),
                         })}
                     </div>
-                    <div style={{ fontSize: 11, color: "var(--text3)" }}>
+                    <div
+                      style={{ fontSize: "0.6875rem", color: "var(--text3)" }}
+                    >
                       {t("downloadModal.browser.uploaderDownloads", {
                         uploader: r.uploader ?? "",
                         downloads: (r.download_count || 0).toLocaleString(
@@ -352,15 +368,15 @@ export function SubtitleBrowser({
 
         <div
           style={{
-            padding: "10px 16px",
+            padding: "0.625rem 1rem",
             borderTop: "1px solid var(--border)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
+            gap: "0.75rem",
           }}
         >
-          <span style={{ fontSize: 11, color: "var(--text3)" }}>
+          <span style={{ fontSize: "0.6875rem", color: "var(--text3)" }}>
             {selectedSubs.length === 0
               ? t("downloadModal.browser.clickRows")
               : t("downloadModal.browser.subtitlesSelected", {
@@ -369,7 +385,7 @@ export function SubtitleBrowser({
           </span>
           <button
             className="btn btn-primary"
-            style={{ padding: "6px 18px", fontSize: 13 }}
+            style={{ padding: "0.375rem 1.125rem", fontSize: "0.8125rem" }}
             onClick={() => onClose()}
           >
             {t("downloadModal.done")}
@@ -396,7 +412,7 @@ export default function DownloadModal({
   posterPath,
   tmdbId,
 }) {
-  useModalBehavior(onClose);
+  const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   const [downloadPath, setDownloadPath] = useState(
     () => storage.get("downloadPath") || "",
@@ -629,17 +645,19 @@ export default function DownloadModal({
     (downloader && !downloader.exists && !checking);
   if (needsSetup && !settingPath && isElectron) {
     return (
-      <div className="modal-backdrop" onClick={onClose}>
+      <div ref={dialogRef} className="modal-backdrop" onClick={onClose}>
         <div className="download-modal" onClick={(e) => e.stopPropagation()}>
           <div className="download-modal-header">
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span
+              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+            >
               <DownloadIcon /> {t("downloadsSetup.title")}
             </span>
             <button className="icon-btn" onClick={onClose} data-gamepad-close>
               <CloseIcon />
             </button>
           </div>
-          <div style={{ padding: 24 }}>
+          <div style={{ padding: "1.5rem" }}>
             <DownloadsSetup
               doneLabel={t("downloadModal.confirm")}
               onDone={({ downloadPath: p, downloaderFolder: f }) => {
@@ -656,22 +674,24 @@ export default function DownloadModal({
   // ── Change the download path ───────────────────────────────────────────────
   if (!downloadPath || settingPath) {
     return (
-      <div className="modal-backdrop" onClick={onClose}>
+      <div ref={dialogRef} className="modal-backdrop" onClick={onClose}>
         <div className="download-modal" onClick={(e) => e.stopPropagation()}>
           <div className="download-modal-header">
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span
+              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+            >
               <DownloadIcon /> {t("downloadModal.setFolder.title")}
             </span>
             <button className="icon-btn" onClick={onClose}>
               <CloseIcon />
             </button>
           </div>
-          <div style={{ padding: 24 }}>
+          <div style={{ padding: "1.5rem" }}>
             <div
               style={{
-                fontSize: 14,
+                fontSize: "0.875rem",
                 color: "var(--text2)",
-                marginBottom: 20,
+                marginBottom: "1.25rem",
                 lineHeight: 1.6,
               }}
             >
@@ -679,7 +699,7 @@ export default function DownloadModal({
                 t("downloadModal.setFolder.chooseWhereSaved")
               ) : (
                 <>
-                  <span style={{ color: "var(--red)", fontWeight: 600 }}>
+                  <span style={{ color: "var(--accent)", fontWeight: 600 }}>
                     {t("downloadModal.setFolder.noFolderSet")}
                   </span>
                   <br />
@@ -690,15 +710,15 @@ export default function DownloadModal({
             <div
               style={{
                 display: "flex",
-                gap: 10,
+                gap: "0.625rem",
                 alignItems: "center",
                 flexWrap: "wrap",
-                marginBottom: 16,
+                marginBottom: "1rem",
               }}
             >
               <input
                 className="apikey-input"
-                style={{ flex: 1, minWidth: 200, marginBottom: 0 }}
+                style={{ flex: 1, minWidth: "12.5rem", marginBottom: 0 }}
                 placeholder="/home/you/Movies"
                 value={downloadPath}
                 onChange={(e) => setDownloadPath(e.target.value)}
@@ -712,7 +732,7 @@ export default function DownloadModal({
                 </button>
               )}
             </div>
-            <div style={{ display: "flex", gap: 10 }}>
+            <div style={{ display: "flex", gap: "0.625rem" }}>
               <button
                 className="btn btn-primary"
                 style={{ flex: 1, justifyContent: "center" }}
@@ -734,10 +754,10 @@ export default function DownloadModal({
               )}
             </div>
             {onOpenSettings && (
-              <div style={{ marginTop: 14, textAlign: "center" }}>
+              <div style={{ marginTop: "0.875rem", textAlign: "center" }}>
                 <button
                   className="btn btn-ghost"
-                  style={{ fontSize: 12, color: "var(--text3)" }}
+                  style={{ fontSize: "0.75rem", color: "var(--text3)" }}
                   onClick={() => {
                     onClose();
                     onOpenSettings("downloads");
@@ -756,10 +776,12 @@ export default function DownloadModal({
   // ── Main modal ─────────────────────────────────────────────────────────────
   return (
     <>
-      <div className="modal-backdrop" onClick={onClose}>
+      <div ref={dialogRef} className="modal-backdrop" onClick={onClose}>
         <div className="download-modal" onClick={(e) => e.stopPropagation()}>
           <div className="download-modal-header">
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span
+              style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+            >
               <DownloadIcon /> {t("downloadModal.title")}
             </span>
             <button className="icon-btn" onClick={onClose}>
@@ -771,7 +793,7 @@ export default function DownloadModal({
             <div className="download-waiting">
               <div
                 className="spinner"
-                style={{ width: 24, height: 24, borderWidth: 2 }}
+                style={{ width: "1.5rem", height: "1.5rem", borderWidth: 2 }}
               />
               {t("downloadModal.waitingForStream")}
             </div>
@@ -790,11 +812,11 @@ export default function DownloadModal({
               {isElectron && (
                 <div
                   style={{
-                    padding: "12px 20px",
+                    padding: "0.75rem 1.25rem",
                     borderBottom: "1px solid var(--border)",
                     display: "flex",
                     alignItems: "center",
-                    gap: 10,
+                    gap: "0.625rem",
                     flexWrap: "wrap",
                   }}
                 >
@@ -808,10 +830,10 @@ export default function DownloadModal({
                   {externalStatus && (
                     <span
                       style={{
-                        fontSize: 12,
+                        fontSize: "0.75rem",
                         color: externalStatus.ok
                           ? "var(--text3)"
-                          : "var(--red)",
+                          : "var(--accent)",
                       }}
                     >
                       {externalStatus.text}
@@ -823,7 +845,7 @@ export default function DownloadModal({
               {/* ── Subtitle section ──────────────────────────────────────── */}
               <div
                 style={{
-                  padding: "12px 20px",
+                  padding: "0.75rem 1.25rem",
                   borderBottom: "1px solid var(--border)",
                   background: "rgba(255,255,255,0.02)",
                 }}
@@ -832,17 +854,17 @@ export default function DownloadModal({
                   style={{
                     display: "flex",
                     alignItems: "center",
-                    gap: 10,
-                    marginBottom: subEnabled ? 8 : 0,
+                    gap: "0.625rem",
+                    marginBottom: subEnabled ? rem(8) : 0,
                   }}
                 >
                   <span
                     style={{
-                      fontSize: 13,
+                      fontSize: "0.8125rem",
                       fontWeight: 600,
                       display: "flex",
                       alignItems: "center",
-                      gap: 6,
+                      gap: "0.375rem",
                     }}
                   >
                     <SubtitlesIcon size={14} /> {t("downloadModal.subtitles")}
@@ -866,12 +888,14 @@ export default function DownloadModal({
                         : t("downloadModal.enableSubtitleDownload")
                     }
                     style={{
-                      width: 36,
-                      height: 20,
-                      borderRadius: 10,
+                      width: "2.25rem",
+                      height: "1.25rem",
+                      borderRadius: "0.625rem",
                       border: "1px solid var(--border)",
                       cursor: "pointer",
-                      background: subEnabled ? "var(--red)" : "var(--surface2)",
+                      background: subEnabled
+                        ? "var(--accent)"
+                        : "var(--surface2)",
                       position: "relative",
                       transition: "background 0.2s",
                       flexShrink: 0,
@@ -881,10 +905,10 @@ export default function DownloadModal({
                     <span
                       style={{
                         position: "absolute",
-                        top: 2,
-                        left: subEnabled ? 18 : 2,
-                        width: 14,
-                        height: 14,
+                        top: "0.125rem",
+                        left: rem(subEnabled ? 18 : 2),
+                        width: "0.875rem",
+                        height: "0.875rem",
                         borderRadius: "50%",
                         background: "#fff",
                         transition: "left 0.2s",
@@ -896,7 +920,9 @@ export default function DownloadModal({
                 {subEnabled && (
                   <>
                     {!canSearchOS && (
-                      <div style={{ fontSize: 12, color: "var(--text3)" }}>
+                      <div
+                        style={{ fontSize: "0.75rem", color: "var(--text3)" }}
+                      >
                         {t("downloadModal.noTmdbId")}
                       </div>
                     )}
@@ -906,20 +932,23 @@ export default function DownloadModal({
                       wyzieApiKey !== null && (
                         <div
                           style={{
-                            fontSize: 12,
+                            fontSize: "0.75rem",
                             color: "var(--text2)",
                             background: "var(--surface2)",
                             border: "1px solid var(--border)",
-                            borderRadius: 8,
-                            padding: "10px 12px",
+                            borderRadius: "0.5rem",
+                            padding: "0.625rem 0.75rem",
                             display: "flex",
                             flexDirection: "column",
-                            gap: 6,
+                            gap: "0.375rem",
                           }}
                         >
                           <span>
                             <span
-                              style={{ color: "var(--red)", fontWeight: 600 }}
+                              style={{
+                                color: "var(--accent)",
+                                fontWeight: 600,
+                              }}
                             >
                               {t("downloadModal.noApiKeySet")}
                             </span>{" "}
@@ -930,8 +959,8 @@ export default function DownloadModal({
                               className="btn btn-ghost"
                               style={{
                                 alignSelf: "flex-start",
-                                padding: "2px 8px",
-                                fontSize: 11,
+                                padding: "0.125rem 0.5rem",
+                                fontSize: "0.6875rem",
                               }}
                               onClick={() => {
                                 onClose();
@@ -949,14 +978,18 @@ export default function DownloadModal({
                         style={{
                           display: "flex",
                           alignItems: "center",
-                          gap: 8,
-                          fontSize: 12,
+                          gap: "0.5rem",
+                          fontSize: "0.75rem",
                           color: "var(--text3)",
                         }}
                       >
                         <div
                           className="spinner"
-                          style={{ width: 12, height: 12, borderWidth: 1.5 }}
+                          style={{
+                            width: "0.75rem",
+                            height: "0.75rem",
+                            borderWidth: 1.5,
+                          }}
                         />
                         {t("downloadModal.searchingFor", {
                           lang: LANG_LABEL[defaultLang] || defaultLang,
@@ -966,10 +999,10 @@ export default function DownloadModal({
                     {subSearchError && !subSearching && (
                       <div
                         style={{
-                          fontSize: 12,
-                          color: "var(--red)",
+                          fontSize: "0.75rem",
+                          color: "var(--accent)",
                           display: "flex",
-                          gap: 8,
+                          gap: "0.5rem",
                           alignItems: "center",
                           flexWrap: "wrap",
                         }}
@@ -977,7 +1010,10 @@ export default function DownloadModal({
                         ⚠ {subSearchError}
                         <button
                           className="btn btn-ghost"
-                          style={{ padding: "2px 8px", fontSize: 11 }}
+                          style={{
+                            padding: "0.125rem 0.5rem",
+                            fontSize: "0.6875rem",
+                          }}
                           onClick={() => searchSubtitles(defaultLang)}
                         >
                           {t("downloadModal.retry")}
@@ -985,7 +1021,10 @@ export default function DownloadModal({
                         {onOpenSettings && (
                           <button
                             className="btn btn-ghost"
-                            style={{ padding: "2px 8px", fontSize: 11 }}
+                            style={{
+                              padding: "0.125rem 0.5rem",
+                              fontSize: "0.6875rem",
+                            }}
                             onClick={() => {
                               onClose();
                               onOpenSettings("subtitles");
@@ -1004,7 +1043,7 @@ export default function DownloadModal({
                           style={{
                             display: "flex",
                             flexDirection: "column",
-                            gap: 6,
+                            gap: "0.375rem",
                             width: "100%",
                           }}
                         >
@@ -1016,19 +1055,19 @@ export default function DownloadModal({
                                   style={{
                                     display: "flex",
                                     alignItems: "center",
-                                    gap: 6,
+                                    gap: "0.375rem",
                                     background: "rgba(255,255,255,0.03)",
                                     border: "1px solid var(--border)",
-                                    borderRadius: 6,
-                                    padding: "4px 8px",
+                                    borderRadius: "0.375rem",
+                                    padding: "0.25rem 0.5rem",
                                   }}
                                 >
                                   <span
                                     style={{
-                                      fontSize: 10,
+                                      fontSize: "0.625rem",
                                       fontWeight: 700,
-                                      padding: "1px 5px",
-                                      borderRadius: 3,
+                                      padding: "1px 0.3125rem",
+                                      borderRadius: "0.1875rem",
                                       background: "rgba(99,202,183,0.15)",
                                       color: "#63cab7",
                                       border: "1px solid rgba(99,202,183,0.3)",
@@ -1043,7 +1082,7 @@ export default function DownloadModal({
                                   </span>
                                   <span
                                     style={{
-                                      fontSize: 12,
+                                      fontSize: "0.75rem",
                                       color: "var(--text2)",
                                       flex: 1,
                                       overflow: "hidden",
@@ -1061,8 +1100,8 @@ export default function DownloadModal({
                                   <button
                                     className="btn btn-ghost"
                                     style={{
-                                      padding: "1px 6px",
-                                      fontSize: 11,
+                                      padding: "1px 0.375rem",
+                                      fontSize: "0.6875rem",
                                       flexShrink: 0,
                                       color: "var(--text3)",
                                     }}
@@ -1082,7 +1121,10 @@ export default function DownloadModal({
                             </>
                           ) : (
                             <span
-                              style={{ fontSize: 12, color: "var(--text3)" }}
+                              style={{
+                                fontSize: "0.75rem",
+                                color: "var(--text3)",
+                              }}
                             >
                               {t("downloadModal.noSubtitlesFoundFor", {
                                 lang: LANG_LABEL[defaultLang] || defaultLang,
@@ -1090,11 +1132,18 @@ export default function DownloadModal({
                             </span>
                           )}
                           <div
-                            style={{ display: "flex", gap: 8, marginTop: 2 }}
+                            style={{
+                              display: "flex",
+                              gap: "0.5rem",
+                              marginTop: "0.125rem",
+                            }}
                           >
                             <button
                               className="btn btn-ghost"
-                              style={{ padding: "3px 10px", fontSize: 11 }}
+                              style={{
+                                padding: "0.1875rem 0.625rem",
+                                fontSize: "0.6875rem",
+                              }}
                               onClick={() => setShowBrowser(true)}
                             >
                               {selectedSubs.length > 0
@@ -1105,8 +1154,8 @@ export default function DownloadModal({
                               <button
                                 className="btn btn-ghost"
                                 style={{
-                                  padding: "3px 8px",
-                                  fontSize: 11,
+                                  padding: "0.1875rem 0.5rem",
+                                  fontSize: "0.6875rem",
                                   color: "var(--text3)",
                                 }}
                                 onClick={() => setSelectedSubs([])}
@@ -1125,16 +1174,24 @@ export default function DownloadModal({
                         <div
                           style={{
                             display: "flex",
-                            gap: 8,
+                            gap: "0.5rem",
                             alignItems: "center",
                           }}
                         >
-                          <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                          <span
+                            style={{
+                              fontSize: "0.75rem",
+                              color: "var(--text3)",
+                            }}
+                          >
                             {t("downloadModal.notSearchedYet")}
                           </span>
                           <button
                             className="btn btn-ghost"
-                            style={{ padding: "3px 10px", fontSize: 11 }}
+                            style={{
+                              padding: "0.1875rem 0.625rem",
+                              fontSize: "0.6875rem",
+                            }}
                             onClick={() => searchSubtitles(defaultLang)}
                           >
                             {t("downloadModal.search")}
@@ -1144,8 +1201,8 @@ export default function DownloadModal({
                     {!subdlApiKey && (
                       <div
                         style={{
-                          marginTop: 5,
-                          fontSize: 11,
+                          marginTop: "0.3125rem",
+                          fontSize: "0.6875rem",
                           color: "var(--text3)",
                         }}
                       >
@@ -1165,17 +1222,22 @@ export default function DownloadModal({
                   <div
                     style={{
                       display: "flex",
-                      gap: 10,
+                      gap: "0.625rem",
                       alignItems: "center",
-                      marginBottom: 14,
+                      marginBottom: "0.875rem",
                     }}
                   >
-                    <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                    <span
+                      style={{ fontSize: "0.75rem", color: "var(--text3)" }}
+                    >
                       {t("downloadModal.ready.wrongFolder")}
                     </span>
                     <button
                       className="btn btn-ghost"
-                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      style={{
+                        padding: "0.25rem 0.625rem",
+                        fontSize: "0.75rem",
+                      }}
                       onClick={pickBinaryFolder}
                     >
                       {t("downloadModal.ready.change")}
@@ -1197,16 +1259,19 @@ export default function DownloadModal({
                   )}
 
                   {downloadStatus === "ok" && (
-                    <div style={{ textAlign: "center", padding: "12px 0" }}>
+                    <div style={{ textAlign: "center", padding: "0.75rem 0" }}>
                       <div
                         className="download-success"
-                        style={{ fontSize: 15, marginBottom: 8 }}
+                        style={{
+                          fontSize: "0.9375rem",
+                          marginBottom: "0.5rem",
+                        }}
                       >
                         {t("downloadModal.ready.started")}
                       </div>
                       <button
                         className="btn btn-ghost"
-                        style={{ fontSize: 13 }}
+                        style={{ fontSize: "0.8125rem" }}
                         onClick={onClose}
                       >
                         {t("downloadModal.ready.closeTrack")}
@@ -1222,12 +1287,14 @@ export default function DownloadModal({
                   <div
                     style={{
                       display: "flex",
-                      gap: 10,
+                      gap: "0.625rem",
                       alignItems: "center",
-                      marginTop: 14,
+                      marginTop: "0.875rem",
                     }}
                   >
-                    <span style={{ fontSize: 12, color: "var(--text3)" }}>
+                    <span
+                      style={{ fontSize: "0.75rem", color: "var(--text3)" }}
+                    >
                       <Trans
                         i18nKey="downloadModal.ready.saveTo"
                         values={{ path: downloadPath }}
@@ -1236,7 +1303,10 @@ export default function DownloadModal({
                     </span>
                     <button
                       className="btn btn-ghost"
-                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      style={{
+                        padding: "0.25rem 0.625rem",
+                        fontSize: "0.75rem",
+                      }}
                       onClick={() => setSettingPath(true)}
                     >
                       {t("downloadModal.ready.change")}
