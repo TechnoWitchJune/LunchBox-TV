@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from "react";
 import { createPadReader } from "../../utils/padReader";
+import { normalizePad } from "../../utils/padNormalize";
 import {
   MENU,
   avMenu,
@@ -405,17 +406,43 @@ export function useMpvPlayback(o) {
 
   // ── Controller ─────────────────────────────────────────────────────
   // The app window is behind mpv (and unthrottled by mpv.js), so this polls
-  // on a timer, not requestAnimationFrame, and ignores window focus.
+  // on a timer, not requestAnimationFrame, and ignores window focus. In the
+  // background macOS hands over the raw controller layout (an Xbox pad's Y
+  // is button 4, the D-pad a hat axis): normalizePad turns it back.
+  // Only while mpv is open (o.mpvOpen); before that the app's own
+  // navigation drives the Finding screen.
+  const hinted = useRef(new Set());
   useEffect(() => {
-    if (!o.padEnabled) return;
+    if (!o.padEnabled || !o.mpvOpen) return;
     const reader = createPadReader();
     const timer = setInterval(() => {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const raw = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pads = [];
+      for (const p of raw) {
+        if (!p) continue;
+        const { pad, unmapped } = normalizePad(p);
+        pads.push(pad);
+        for (const b of unmapped) {
+          const key = `${p.id}|${b}`;
+          if (hinted.current.has(key)) continue;
+          hinted.current.add(key);
+          (window.__lbxPadLog ||= []).push({
+            id: p.id,
+            mapping: p.mapping,
+            button: b,
+          });
+          run([
+            "show-text",
+            `Controller button ${b} isn't mapped (${p.id.slice(0, 60)})`,
+            4000,
+          ]);
+        }
+      }
       for (const e of reader.step(pads, performance.now(), true)) {
         if (e.type !== "down" && e.type !== "dir") continue;
         const c = live.current;
         const input = e.type === "dir" ? { dir: e.dir } : { button: e.button };
-        // Before mpv plays (finding a stream), only B does anything.
+        // Next episode being found (mpv open, nothing playing): B leaves.
         if (!c.active) {
           if (input.button === 1) c.onBack?.();
           continue;
@@ -431,7 +458,7 @@ export function useMpvPlayback(o) {
     }, PAD_POLL_MS);
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reads refs
-  }, [o.padEnabled]);
+  }, [o.padEnabled, o.mpvOpen]);
 
   return st;
 }

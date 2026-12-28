@@ -11,6 +11,8 @@ import { storage, STORAGE_KEYS } from "../../utils/storage";
 import { useHarvest } from "./useHarvest";
 import { useMpvPlayback } from "./useMpvPlayback";
 import { resumeTarget } from "./progress";
+import { useDialog } from "../../utils/useDialog";
+import { setPlayerGamepadActive } from "../../utils/gamepadPlayerState";
 
 const label = (id) => PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
 
@@ -160,9 +162,25 @@ export default function MpvStage(props) {
   });
 
   const active = !!playing && !finding;
+  // mpv's window is up (from the first stream until the player closes).
+  const mpvOpen = !!playing;
+  // While mpv is up it has the focus and useMpvPlayback reads the
+  // controller; before that (Finding…) the app's own navigation does, and
+  // the screen is a dialog: the D-pad / A reach Stop and Use the web
+  // player, B leaves.
+  const gamepadOn = storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false;
+  useEffect(() => {
+    setPlayerGamepadActive(gamepadOn && mpvOpen);
+    return () => setPlayerGamepadActive(false);
+  }, [gamepadOn, mpvOpen]);
+  const dialogRef = useDialog(() => live.current.onExit?.(), {
+    enabled: !mpvOpen,
+    zIndex: false,
+  });
   useMpvPlayback({
     ...props,
     active,
+    mpvOpen,
     relayId: playing?.relayId,
     reload: (at) => playing && start(playing, at),
     // The app forwards the pad unless mpv reads it itself.
@@ -212,6 +230,7 @@ export default function MpvStage(props) {
   return (
     <div
       className="player-mpv"
+      ref={dialogRef}
       data-mpv-stage={finding ? "finding" : "playing"}
     >
       <div className="player-mpv__pages" aria-hidden="true">

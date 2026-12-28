@@ -863,14 +863,8 @@ export default function Player(props) {
     !!chainKey &&
     embedFor !== chainKey;
 
-  // The app's own pad navigation stays out while mpv plays (EmbedPlayer
-  // does the same for its guest).
-  const gamepadEnabled = useGamepadEnabled();
-  useEffect(() => {
-    if (!useMpv) return;
-    setPlayerGamepadActive(gamepadEnabled);
-    return () => setPlayerGamepadActive(false);
-  }, [useMpv, gamepadEnabled]);
+  // (MpvStage switches the app's own pad navigation off once mpv is open,
+  // as EmbedPlayer does for its guest.)
 
   // Full-window layout, as EmbedPlayer's "filled".
   useEffect(() => {
