@@ -176,7 +176,7 @@ it("a nested player: actions are queued for the host, B still exits", () => {
     exit: false,
     queue: [
       { a: "toggle", v: undefined },
-      { a: "seek", v: 15 },
+      { a: "seek", v: 30 },
     ],
   });
   expect(g.poll(true).queue).toEqual([]); // taken once

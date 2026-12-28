@@ -59,11 +59,23 @@ export function avMenu({
   const audio = tracks.filter((x) => x.type === "audio");
   const subs = tracks.filter((x) => x.type === "sub");
   const anySub = subs.some((x) => x.selected);
+  // One flat list with section headings (no submenus): on a controller,
+  // B then simply closes it, and every choice is one press away.
+  const heading = (title) => ({
+    title,
+    selectable: false,
+    bold: true,
+    muted: true,
+  });
+  const endSection = (list) => {
+    if (list.length)
+      list[list.length - 1] = { ...list[list.length - 1], separator: true };
+    return list;
+  };
   const items = [
-    {
-      title: t.audio || "Audio",
-      hint: trackLabel(audio.find((x) => x.selected) || {}, t) || undefined,
-      items: audio.length
+    heading(t.audio || "Audio"),
+    ...endSection(
+      audio.length
         ? audio.map((x) => ({
             title: trackLabel(x, t),
             hint: trackHint(x),
@@ -71,64 +83,50 @@ export function avMenu({
             value: msg("lbx-aid", x.id),
           }))
         : [{ title: t.none || "None", selectable: false, muted: true }],
-    },
-    {
-      title: t.subtitles || "Subtitles",
-      hint: anySub
-        ? trackLabel(
-            subs.find((x) => x.selected),
-            t,
-          )
-        : t.off || "Off",
-      items: [
-        {
-          title: t.off || "Off",
-          active: !anySub,
-          value: msg("lbx-sid", "no"),
-        },
-        ...subs.map((x) => ({
-          title: trackLabel(x, t),
-          hint: trackHint(x),
-          active: !!x.selected,
-          value: msg("lbx-sid", x.id),
-        })),
-        ...(canSearch
-          ? [
-              {
-                title: t.search || "Search online…",
-                value: msg("lbx-subsearch"),
-              },
-            ]
-          : []),
-      ],
-    },
+    ),
+    heading(t.subtitles || "Subtitles"),
+    ...endSection([
+      { title: t.off || "Off", active: !anySub, value: msg("lbx-sid", "no") },
+      ...subs.map((x) => ({
+        title: trackLabel(x, t),
+        hint: trackHint(x),
+        active: !!x.selected,
+        value: msg("lbx-sid", x.id),
+      })),
+      ...(canSearch
+        ? [{ title: t.search || "Search online…", value: msg("lbx-subsearch") }]
+        : []),
+    ]),
   ];
   if (variants.length > 1) {
     const sorted = [...variants].sort(
       (a, b) => b.height - a.height || b.bandwidth - a.bandwidth,
     );
-    const pinned = sorted.find((v) => v.index === pin);
-    items.push({
-      title: t.quality || "Quality",
-      hint: pinned ? `${pinned.height}p` : t.auto || "Auto",
-      items: [
-        {
-          title: t.auto || "Auto",
-          active: pin == null,
-          value: msg("lbx-quality", "auto"),
-        },
-        ...sorted.map((v) => ({
-          title: v.height
-            ? `${v.height}p`
-            : `${Math.round(v.bandwidth / 1000)} kb/s`,
-          hint: mbps(v.bandwidth),
-          active: v.index === pin,
-          value: msg("lbx-quality", v.index),
-        })),
-      ],
-    });
+    items.push(
+      heading(t.quality || "Quality"),
+      {
+        title: t.auto || "Auto",
+        active: pin == null,
+        value: msg("lbx-quality", "auto"),
+      },
+      ...sorted.map((v) => ({
+        title: v.height
+          ? `${v.height}p`
+          : `${Math.round(v.bandwidth / 1000)} kb/s`,
+        hint: mbps(v.bandwidth),
+        active: v.index === pin,
+        value: msg("lbx-quality", v.index),
+      })),
+    );
   }
-  return { type: MENU.av, title: t.title || "Audio & subtitles", items };
+  // Start on the audio track playing.
+  const selected = items.findIndex((x) => x.active);
+  return {
+    type: MENU.av,
+    title: t.title || "Audio & subtitles",
+    items,
+    ...(selected >= 0 ? { selected_index: selected + 1 } : {}),
+  };
 }
 
 /** Subtitles found online (subtitles.js search results). */
@@ -208,12 +206,8 @@ export function padAction(
 ) {
   if (input.dir) {
     if (menuOpen) {
-      // uosc's own menu commands; Right opens a submenu (its key binding).
-      const nav = {
-        up: "uosc/menu-prev",
-        down: "uosc/menu-next",
-        left: "uosc/menu-back",
-      };
+      // uosc's own menu commands; Left / Right are its keys (submenus).
+      const nav = { up: "uosc/menu-prev", down: "uosc/menu-next" };
       if (nav[input.dir]) return { mpv: [["script-binding", nav[input.dir]]] };
       return { mpv: [["keypress", DIR_KEY[input.dir]]] };
     }
@@ -252,9 +246,10 @@ export function padAction(
   const b = input.button;
   if (menuOpen) {
     if (b === PAD.A) return { mpv: [["script-binding", "uosc/menu-activate"]] };
-    // B: up a level (closes at the top); Y / View: close.
-    if (b === PAD.B) return { mpv: [["script-binding", "uosc/menu-back"]] };
-    if (b === PAD.Y || b === PAD.VIEW) return { mpv: [["keypress", "ESC"]] };
+    // B / Y / View close the menu. (Our menus are flat: uosc's "back" at
+    // the top level does nothing for menus the app opened.)
+    if (b === PAD.B || b === PAD.Y || b === PAD.VIEW)
+      return { mpv: [["keypress", "ESC"]] };
     return {};
   }
   switch (b) {

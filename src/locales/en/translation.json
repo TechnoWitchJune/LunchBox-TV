@@ -617,6 +617,33 @@
       "failed": "Couldn't reach FMHY. Will try again later",
       "syncNow": "Download now",
       "syncing": "Downloading…"
+    },
+    "mpv": {
+      "title": "Player",
+      "desc": "LunchBox TV finds a stream for what you pick and plays it in mpv, a dedicated video player, full screen with its own controls. If mpv isn't installed, or no stream turns up, the source's own web player is used instead.",
+      "useMpv": "mpv (recommended)",
+      "useMpvDesc": "One player for everything: smooth playback, every audio and subtitle track, the same controls on every source.",
+      "useWeb": "Web player only",
+      "useWebDesc": "Always the source's own page, as before. Ads are blocked, but every source looks and behaves differently.",
+      "checking": "Looking for mpv…",
+      "found": "Using mpv {{version}} ({{path}})",
+      "notFound": "mpv isn't installed, so the web player is used. Install mpv (Linux: your package manager; macOS: brew install mpv), or enter where it is.",
+      "pathPlaceholder": "Path to mpv (empty: find it)",
+      "checkPath": "Check",
+      "qualityTitle": "Highest quality",
+      "qualityDesc": "Streams taller than this aren't offered. Lower it if playback stutters on this device or the connection.",
+      "noCap": "As high as the stream goes",
+      "hwdecTitle": "Hardware decoding",
+      "hwdecDesc": "Lets the graphics chip decode video, which saves power on small TV boxes. Turn it off if the picture is green, black or broken.",
+      "hwdecAuto": "On, where it's safe",
+      "hwdecOff": "Off",
+      "padTitle": "Controller while mpv plays",
+      "padDesc": "Who reads the controller while a video plays in mpv.",
+      "padApp": "LunchBox TV (recommended)",
+      "padAppDesc": "A play/pause, D-pad seek and volume, LB/RB 30 s, Y audio & subtitles, View episodes, B stop. Works with any mpv.",
+      "padMpv": "mpv's own controller support",
+      "padMpvDesc": "For mpv builds with SDL controller input; mpv's default buttons apply.",
+      "padMpvMissing": "This mpv has no controller support, so LunchBox TV keeps reading the controller."
     }
   },
   "closeConfirm": {

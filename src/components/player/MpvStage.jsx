@@ -73,6 +73,7 @@ export default function MpvStage(props) {
   const [playing, setPlaying] = useState(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState(null);
+  const [mpvPad, setMpvPad] = useState(false);
   const finding = !playing || playing.key !== runKey;
   const live = useRef({});
   live.current = props;
@@ -142,6 +143,7 @@ export default function MpvStage(props) {
         ) ?? 0;
       const r = await start(found, startAt);
       setStarting(false);
+      setMpvPad(!!r?.mpvPad);
       if (!r?.ok) {
         setError(r?.error || "?");
         window.electron.relay.close(found.relayId);
@@ -163,9 +165,8 @@ export default function MpvStage(props) {
     active,
     relayId: playing?.relayId,
     reload: (at) => playing && start(playing, at),
-    padEnabled:
-      storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false &&
-      storage.get(STORAGE_KEYS.MPV_PAD_INPUT) !== "mpv",
+    // The app forwards the pad unless mpv reads it itself.
+    padEnabled: storage.get(STORAGE_KEYS.GAMEPAD_ENABLED) !== false && !mpvPad,
     onBack: () => live.current.onExit?.(),
     onEnded: () => {
       if (!live.current.upNext) live.current.onExit?.();

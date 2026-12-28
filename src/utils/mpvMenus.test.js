@@ -23,27 +23,28 @@ const TRACKS = [
 ];
 
 describe("avMenu", () => {
-  it("lists audio and subtitles with the current ones active", () => {
+  const values = (m) => m.items.filter((i) => i.value).map((i) => i.value);
+  it("one flat list: audio, then subtitles, current ones active", () => {
     const m = avMenu({ tracks: TRACKS });
     expect(m.type).toBe(MENU.av);
-    const [audio, subs] = m.items;
-    expect(audio.items.map((i) => i.value)).toEqual([
+    expect(m.items.some((i) => i.items)).toBe(false);
+    expect(m.items[0]).toMatchObject({ title: "Audio", selectable: false });
+    expect(values(m)).toEqual([
       "script-message lbx-aid 1",
       "script-message lbx-aid 2",
+      "script-message lbx-sid no",
+      "script-message lbx-sid 1",
     ]);
-    expect(audio.items[0]).toMatchObject({
+    expect(m.items[1]).toMatchObject({
       active: true,
       title: "Japanese",
       hint: "aac · 2ch",
     });
-    expect(audio.items[1].title).toBe("Hindi");
-    expect(subs.items[0]).toMatchObject({
-      title: "Off",
-      active: true,
-      value: "script-message lbx-sid no",
-    });
-    expect(subs.items[1].value).toBe("script-message lbx-sid 1");
-    expect(m.items).toHaveLength(2); // no quality with one variant
+    expect(m.items[2]).toMatchObject({ title: "Hindi", separator: true });
+    expect(m.items[3]).toMatchObject({ title: "Subtitles", selectable: false });
+    expect(m.items[4]).toMatchObject({ title: "Off", active: true });
+    expect(m.selected_index).toBe(2); // 1-based: the playing audio track
+    expect(m.items.some((i) => i.title === "Quality")).toBe(false); // one variant
   });
   it("adds quality (tallest first) and online search", () => {
     const m = avMenu({
@@ -55,11 +56,14 @@ describe("avMenu", () => {
       pin: 0,
       canSearch: true,
     });
-    const q = m.items[2];
-    expect(q.hint).toBe("720p");
-    expect(q.items.map((i) => i.title)).toEqual(["Auto", "1080p", "720p"]);
-    expect(q.items[2].active).toBe(true);
-    expect(m.items[1].items.at(-1).value).toBe("script-message lbx-subsearch");
+    const q = m.items.findIndex((i) => i.title === "Quality");
+    expect(m.items.slice(q + 1).map((i) => i.title)).toEqual([
+      "Auto",
+      "1080p",
+      "720p",
+    ]);
+    expect(m.items.at(-1).active).toBe(true);
+    expect(values(m)).toContain("script-message lbx-subsearch");
   });
 });
 
@@ -140,10 +144,7 @@ describe("padAction", () => {
       "script-binding",
       "uosc/menu-activate",
     ]);
-    expect(padAction({ button: 1 }, o).mpv[0]).toEqual([
-      "script-binding",
-      "uosc/menu-back",
-    ]);
+    expect(padAction({ button: 1 }, o).mpv[0]).toEqual(["keypress", "ESC"]);
     expect(padAction({ button: 3 }, o).mpv[0]).toEqual(["keypress", "ESC"]);
     expect(padAction({ button: 5 }, o)).toEqual({});
   });

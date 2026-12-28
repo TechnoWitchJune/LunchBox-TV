@@ -411,6 +411,7 @@ let getWin = () => null;
 let relayBase = () => "";
 let lastTimeSent = 0;
 let chaptersPath = null;
+let mpvReadsPad = false; // mpv reads the controller itself (SDL builds)
 
 function newSocketPath() {
   const id = `${process.pid}-${crypto.randomBytes(4).toString("hex")}`;
@@ -473,6 +474,7 @@ async function ensureMpv(opts) {
   starting = (async () => {
     const mpv = findMpv(opts.mpvPath || "");
     if (!mpv) throw new Error("mpv not found");
+    mpvReadsPad = !!opts.mpvGamepad && mpv.gamepad;
     socketPath = newSocketPath();
     const win = getWin();
     const fullscreen = win
@@ -484,7 +486,7 @@ async function ensureMpv(opts) {
       fullscreen,
       bounds: win ? win.getBounds() : null,
       hwdec: opts.hwdec,
-      gamepad: !!opts.mpvGamepad && mpv.gamepad,
+      gamepad: mpvReadsPad,
       accent: opts.accent,
       scale: opts.scale,
     });
@@ -584,7 +586,7 @@ async function play(o = {}) {
       String(s.lang || "").slice(0, 16),
     );
   }
-  return { ok: true };
+  return { ok: true, mpvPad: mpvReadsPad };
 }
 
 async function stop() {
