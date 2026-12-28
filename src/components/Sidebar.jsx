@@ -5,17 +5,14 @@ import {
   HomeIcon,
   LibraryIcon,
   DownloadsQueueIcon,
-  LiveIcon,
   BackIcon,
   SettingsIcon,
   PowerIcon,
 } from "./Icons";
 import brand from "../brand.json";
-import { useSession } from "../store/session";
 
 /**
- * Left rail (§17.5 WP3): Back, Home, Library, Live TV (not for kid
- * profiles until Phase 4.5's channels), Downloads, Settings (a
+ * Left rail (§17.5 WP3): Back, Home, Library, Downloads, Settings (a
  * shortcut; also in the profile menu); at the bottom, Power (exit, sleep, restart,
  * shut down — the PowerMenu). Icons when collapsed; labels show
  * when the rail is hovered or focused.
@@ -30,8 +27,6 @@ export default function Sidebar({
 }) {
   const { t } = useTranslation();
   const seasonalEvent = useSeasonalEvent();
-  // Live TV opens arbitrary websites for now: not on kid profiles.
-  const isKid = useSession((st) => !!st.profile?.is_kid);
 
   return (
     <nav
@@ -82,15 +77,6 @@ export default function Sidebar({
         label={t("rail.library")}
         dataId="library"
       />
-      {!isKid && (
-        <SideBtn
-          active={page === "catalog"}
-          onClick={() => onNavigate("catalog")}
-          icon={<LiveIcon />}
-          label={t("rail.catalog")}
-          dataId="catalog"
-        />
-      )}
       <SideBtn
         active={page === "downloads"}
         onClick={() => onNavigate("downloads")}

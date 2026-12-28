@@ -647,7 +647,7 @@ function AboutBrand() {
 }
 
 // FMHY site list (Phase 3): when it last synced, how much it holds, Sync now.
-// Feeds Live TV, the "no source played" site list and the unsafe-site block.
+// Feeds the "no source played" site list and the unsafe-site block.
 function FmhySection() {
   const { t } = useTranslation();
   const [st, setSt] = useState(null);
@@ -731,7 +731,7 @@ function FmhySection() {
           disabled={busy || st?.syncing}
           onClick={syncNow}
         >
-          {busy ? t("catalog.syncing") : t("catalog.syncNow")}
+          {busy ? t("settings.fmhy.syncing") : t("settings.fmhy.syncNow")}
         </button>
         {msg && (
           <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>

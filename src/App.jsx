@@ -72,8 +72,6 @@ const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
 const RowPage = lazy(() => import("./pages/RowPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
-const CatalogPage = lazy(() => import("./pages/CatalogPage"));
-const SiteViewer = lazy(() => import("./components/SiteViewer"));
 import { useFollowChecks } from "./utils/useFollowChecks";
 import { OPEN_LIBRARY_TAB, saveTab } from "./utils/libraryView";
 import {
@@ -223,8 +221,6 @@ export default function App() {
   const [highlightDownload, setHighlightDownload] = useState(null);
   const [closeConfirm, setCloseConfirm] = useState(null); // { count }
   const [powerMenu, setPowerMenu] = useState(null); // { el } the Power button
-  // Live TV: an FMHY site open full screen ({ url, name }), or null
-  const [openSite, setOpenSite] = useState(null);
 
   // ── Load API key from secure storage on startup ──
   useEffect(() => {
@@ -1019,7 +1015,6 @@ export default function App() {
                 initialCategory={selected?.category}
               />
             )}
-            {page === "catalog" && <CatalogPage onOpenSite={setOpenSite} />}
             {page === "downloads" && (
               <DownloadsPage
                 downloads={downloads}
@@ -1172,11 +1167,6 @@ export default function App() {
             onSettings={() => navigate("settings")}
             onHelp={() => setShowShortcuts(true)}
           />
-        )}
-        {openSite && (
-          <Suspense fallback={null}>
-            <SiteViewer site={openSite} onClose={() => setOpenSite(null)} />
-          </Suspense>
         )}
         {powerMenu && (
           <PowerMenu

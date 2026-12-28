@@ -608,13 +608,15 @@
     },
     "fmhy": {
       "title": "FMHY site list",
-      "desc": "LunchBox TV downloads FMHY's list of streaming sites and its list of unsafe sites every 12 hours. It feeds Live TV, the sites offered when no source plays, and the block on unsafe sites.",
+      "desc": "LunchBox TV downloads FMHY's list of streaming sites and its list of unsafe sites every 12 hours. It feeds the sites offered when no source plays and the block on unsafe sites.",
       "status": "{{sites}} sites, {{unsafe}} unsafe domains · updated {{when}}",
       "never": "never",
       "notYet": "Not downloaded yet",
       "updated": "Updated",
       "upToDate": "Already up to date",
-      "failed": "Couldn't reach FMHY. Will try again later"
+      "failed": "Couldn't reach FMHY. Will try again later",
+      "syncNow": "Download now",
+      "syncing": "Downloading…"
     }
   },
   "closeConfirm": {
@@ -1453,8 +1455,7 @@
     "library": "Library",
     "downloads": "Downloads",
     "settings": "Settings",
-    "power": "Power",
-    "catalog": "Live TV"
+    "power": "Power"
   },
   "power": {
     "title": "Power",
@@ -1616,13 +1617,5 @@
     "left": "←",
     "right": "→",
     "enter": "⏎ Enter"
-  },
-  "catalog": {
-    "title": "Live TV",
-    "note": "Live TV sites listed by FMHY, for now. They open with ad blocking; controller support is limited.",
-    "emptyTab": "FMHY lists no Live TV sites right now.",
-    "notSynced": "FMHY's list hasn't downloaded yet.",
-    "syncNow": "Download now",
-    "syncing": "Downloading…"
   }
 }
