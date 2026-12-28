@@ -1,8 +1,7 @@
 // Inputs for the home page's "Recommended" row (design §8.4).
 //
 // Taste comes from the profile's whole watch record, weighted in ONE place
-// (`tasteWeight`) so explicit ratings (§16.2) can replace the inference
-// later as a local change:
+// (`tasteWeight`), with your Library as the explicit signal:
 //   - completion: finished titles count fully, a show more the more of it
 //     you've watched, a half-watched movie about half;
 //   - recency: weight halves every HALF_LIFE (old favourites still count);
@@ -11,9 +10,9 @@
 //   - your Library (the "liked" rating, utils/ratings.js) drives it: a
 //     title in it outweighs anything inferred from history (1.5 against at
 //     most 1.2), and a non-empty Library shows the row on its own;
-//   - ratings, once they exist: neutral = 0.3, disliked = 0,
-//     and a disliked title is ignored entirely: never a seed, never
-//     suggested. It doesn't penalise similar titles (§16.2).
+//   - neutral = 0.3 and disliked = 0 are leftovers from design §16.2's
+//     ratings, which are not being built (2026-12-27); nothing produces
+//     them, so they're inert and can be removed.
 // The heaviest titles seed the row; their suggestions are merged by score
 // (see pagedFeed `weightedMerge`), so a title several of your favourites
 // point at comes first.
