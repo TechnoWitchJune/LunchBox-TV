@@ -141,15 +141,23 @@ const plainLabel = (s) =>
     .replace(/\*\*|__|`/g, "")
     .replace(/\s+/g, " ");
 
-// Markup out: HTML tags (FMHY uses a few, e.g. <br>), then any < or > a
-// single pass left behind ("<scr<b>ipt>" → "<script>" otherwise), so the
-// result can never hold a tag. FMHY's descriptions are plain text.
+// HTML tags out (FMHY uses a few, e.g. <br>). A scan, not a regex pass:
+// everything from a "<" to the next ">" goes, and so does a stray ">", so
+// the result never holds a "<" at all (a single /<[^>]+>/ pass can leave
+// one: "<scr<b>ipt>" → "<script>"). FMHY's descriptions are plain text.
+function stripTags(s) {
+  let out = "";
+  let inTag = false;
+  for (const c of s) {
+    if (c === "<") inTag = true;
+    else if (c === ">") inTag = false;
+    else if (!inTag) out += c;
+  }
+  return out;
+}
+
 const plainText = (s) =>
-  s
-    .replace(/\\(.)/g, "$1")
-    .replace(/\*\*|__|`/g, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/[<>]/g, "");
+  stripTags(s.replace(/\\(.)/g, "$1").replace(/\*\*|__|`/g, ""));
 
 /** Tokens: { type: "text", text } | { type: "link", label, url }. */
 function tokenize(text) {
