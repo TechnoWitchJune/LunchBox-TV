@@ -2,9 +2,9 @@
 // When the source doesn't play what you picked, try the next one by itself.
 // The rules are pure (utils/sourceChain.js); this samples the webview once a
 // second through the main process (every frame, cross-origin included) and
-// switches sources with the stream's raw setter, so your own choice of
-// source in Settings is never changed. Picking a source by hand stops it.
-// The source that played a title is remembered and tried first next time.
+// switches sources with the stream's raw setter. There's no picking a source
+// by hand (Phase 4). The source that played a title is remembered and tried
+// first next time.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chainOrder, judge, newAttempt } from "../../utils/sourceChain";
@@ -41,7 +41,7 @@ export function useSourceChain({
   isAnime = false,
   paused = false,
 }) {
-  const { playerSource, setPlayerSource, manualPick, m3u8Url } = stream;
+  const { playerSource, setPlayerSource, m3u8Url } = stream;
   const [state, setState] = useState({ status: "off", order: [], index: 0 });
   const attempt = useRef(null);
   const nudging = useRef(false);
@@ -68,11 +68,6 @@ export function useSourceChain({
   useEffect(() => {
     start();
   }, [start]);
-
-  // A source picked by hand wins.
-  useEffect(() => {
-    if (manualPick) setState((s) => ({ ...s, status: "off" }));
-  }, [manualPick]);
 
   // Every source switch (ours or the HiAnime failover's) starts its clock.
   useEffect(() => {

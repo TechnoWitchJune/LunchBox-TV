@@ -174,6 +174,18 @@ export const STORAGE_KEYS = {
   DISCORD_RPC_SHOW_BUTTON: "discordRpcShowButton",
   // Controller / gamepad navigation
   GAMEPAD_ENABLED: "gamepadEnabled",
+  // Phase 4 player: "mpv" (default, when mpv is installed) | "web"
+  PLAYER_BACKEND: "playerBackend",
+  MPV_PATH: "mpvPath", // "" = find it
+  MAX_RESOLUTION: "maxResolution", // 0 = no cap, else a height (1080…)
+  MPV_HWDEC: "mpvHwdec", // "auto-safe" | "no"
+  // Controller while mpv plays: "app" (the app forwards it) | "mpv" (mpv's
+  // own SDL gamepad input, on builds that have it)
+  MPV_PAD_INPUT: "mpvPadInput",
+  // { [sourceId]: { ok, fail, ms } }: how often each source gave a stream
+  HARVEST_STATS: "harvestStats",
+  // { [titleKey]: sourceId }: the source that gave this title's stream
+  HARVEST_MEMORY: "harvestMemory",
 };
 
 export const getApiKey = () => storage.get(STORAGE_KEYS.API_KEY);

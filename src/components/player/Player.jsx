@@ -1,18 +1,17 @@
-// ── <Player>: the embed backend ───────────────────────────────────────────────
-// One player surface for movies and episodes (design §7.1). Previously the
-// <webview>, its overlays, source menu, PiP, fullscreen interception,
-// controller injection and progress polling were copy-pasted into both
-// MoviePage and TVPage.
+// ── <Player> ──────────────────────────────────────────────────────────────────
+// One player surface for movies and episodes (design §7.1).
+//
+// Phase 4: everything plays in mpv first (<MpvStage>: find a stream in hidden
+// source pages, play it through the relay in mpv + uosc). When no stream
+// turns up in time, the embed player below takes over, starting with the
+// best page the search saw (`EmbedPlayer`: the source's own page in a
+// <webview>, with the source chain, then Tier 5 sites).
 //
 // Mount it only while playing; unmounting stops playback. Page-specific
-// extras (TV autoplay overlay, AniSkip prompt) are passed as children and
-// rendered inside the player frame. Pages that need the guest directly can
-// pass their own `webviewRef`.
-//
-// Phase 4 adds a `direct` backend (our own <video> + hls.js) behind the
-// same props; this file is the `embed` one.
+// extras for the embed player (TV autoplay overlay, AniSkip prompt) are
+// passed as children; mpv gets the same as data (`upNext`, `skip`).
+// Pages that need the guest directly can pass their own `webviewRef`.
 
-import { useDialog } from "../../utils/useDialog";
 import { useState, useEffect, useRef } from "react";
 import { useSession, playerPartitionFor } from "../../store/session";
 import { useTranslation } from "react-i18next";
@@ -25,19 +24,14 @@ import {
   CLEAN_USER_AGENT,
   sourceUsesCleanUa,
 } from "../../utils/api";
-import { storage, STORAGE_KEYS } from "../../utils/storage";
+import { storage, STORAGE_KEYS, setFailoverSource } from "../../utils/storage";
 import {
   GAMEPAD_PLAYER_SCRIPT,
   gamepadPollJs,
   GAMEPAD_CLEANUP_JS,
 } from "../../utils/playerGamepadScript";
 import { setPlayerGamepadActive } from "../../utils/gamepadPlayerState";
-import {
-  SourceIcon,
-  ShieldBlockIcon,
-  PopOutIcon,
-  DownloadIcon,
-} from "../Icons";
+import { ShieldBlockIcon, PopOutIcon, DownloadIcon } from "../Icons";
 import HiAnimeLoader from "../HiAnimeLoader";
 import {
   PROBE_VIDEO_JS,
@@ -47,6 +41,7 @@ import {
   resumeTarget,
 } from "./progress";
 import { useSourceChain } from "./useSourceChain";
+import MpvStage from "./MpvStage";
 import SitePadCursor from "./SitePadCursor";
 import { rankSites, siteUrl, siteHost, tier5Headings } from "../../utils/tier5";
 
@@ -116,7 +111,7 @@ function useGamepadEnabled() {
  * @param {object|null} [props.tier5Media]  { type, tmdbId, seasonId?,
  *   episodeId? } for "Watch on ⟨site⟩" when no source plays (Tier 5)
  */
-export default function Player({
+function EmbedPlayer({
   stream,
   directUrl,
   streamKey,
@@ -151,7 +146,6 @@ export default function Player({
   const { t } = useTranslation();
   const ownWebviewRef = useRef(null);
   const webviewRef = externalWebviewRef ?? ownWebviewRef;
-  const sourceBtnRef = useRef(null);
 
   const {
     playerSource,
@@ -170,13 +164,6 @@ export default function Player({
   const [loading, setLoading] = useState(true);
   // Per-profile partition (§8.2): cookies/logins on sources stay per profile.
   const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
-  const [showSourceMenu, setShowSourceMenu] = useState(false);
-  // The source list is a dialog while open: Esc / B close it, and focus
-  // goes back to the Source button.
-  const sourceMenuRef = useDialog(() => setShowSourceMenu(false), {
-    enabled: showSourceMenu,
-  });
-  const [menuPos, setMenuPos] = useState(null);
   const [fullscreen, setFullscreen] = useState(false);
   // Play opens the player filling the app window (user request 2026-12-27:
   // on the page it starts below the fold, out of the controller's reach).
@@ -219,7 +206,6 @@ export default function Player({
 
   // ── Loading overlay: blank instantly on every title/source switch ──────
   useEffect(() => {
-    setShowSourceMenu(false);
     setLoading(true);
   }, [streamKey]);
 
@@ -249,26 +235,6 @@ export default function Player({
   useEffect(() => {
     return () => window.electron?.playerStopped?.();
   }, []);
-
-  // ── Source menu: close on scroll or click-outside ──────────────────────
-  useEffect(() => {
-    if (!showSourceMenu) return;
-    const close = () => setShowSourceMenu(false);
-    window.addEventListener("scroll", close, { capture: true, passive: true });
-    const handleClick = (e) => {
-      if (
-        sourceBtnRef.current?.contains(e.target) ||
-        e.target.closest?.(".source-dropdown")
-      )
-        return;
-      close();
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => {
-      window.removeEventListener("scroll", close, { capture: true });
-      document.removeEventListener("mousedown", handleClick);
-    };
-  }, [showSourceMenu]);
 
   // ── Controller: inject the in-guest gamepad loop, poll for B = exit ────
   const gamepadEnabled = useGamepadEnabled();
@@ -754,19 +720,6 @@ export default function Player({
         >
           {filled ? "⤡" : "⤢"}
         </button>
-        <button
-          ref={sourceBtnRef}
-          className="player-overlay-btn"
-          onClick={() => {
-            const rect = sourceBtnRef.current?.getBoundingClientRect();
-            if (rect) setMenuPos({ top: rect.bottom + 6, left: rect.left });
-            setShowSourceMenu((v) => !v);
-          }}
-          title={t("player.changeSource")}
-        >
-          <SourceIcon />
-          {sourceLabel ?? t("player.source")}
-        </button>
         {showDubToggle && (
           <button
             className="player-overlay-btn"
@@ -778,10 +731,7 @@ export default function Player({
         )}
         <button
           className="player-overlay-btn"
-          onClick={() => {
-            setShowSourceMenu(false);
-            onShowBlocked();
-          }}
+          onClick={() => onShowBlocked()}
           title={t("player.blockedAdsTrackers")}
         >
           <ShieldBlockIcon />
@@ -812,46 +762,12 @@ export default function Player({
         </button>
       </div>
 
-      {showSourceMenu && menuPos && (
-        <div
-          ref={sourceMenuRef}
-          className="source-dropdown source-dropdown--fixed"
-          style={{ top: menuPos.top, left: menuPos.left }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {sources.map((src) => (
-            <button
-              key={src.id}
-              className={
-                "source-dropdown__item" +
-                (playerSource === src.id
-                  ? " source-dropdown__item--active"
-                  : "")
-              }
-              onClick={() => {
-                setShowSourceMenu(false);
-                stream.selectSource(src.id);
-              }}
-            >
-              <span>{src.label}</span>
-              {src.tag && (
-                <span className="source-dropdown__tag">{src.tag}</span>
-              )}
-              {src.note && (
-                <span className="source-dropdown__note">{src.note}</span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-
       <button
         className="player-overlay-btn"
         onClick={() => {
           if (download) {
             onGoToDownload?.(download.id);
           } else {
-            setShowSourceMenu(false);
             onDownload();
           }
         }}
@@ -888,6 +804,100 @@ export default function Player({
       </button>
 
       {children}
+    </div>
+  );
+}
+
+// ── Which player ────────────────────────────────────────────────────────────
+
+let mpvCheck = null; // Promise<boolean>, once per run (Settings resets it)
+export function resetMpvCheck() {
+  mpvCheck = null;
+}
+function mpvAvailable() {
+  if (!mpvCheck) {
+    const path = storage.get(STORAGE_KEYS.MPV_PATH) || "";
+    mpvCheck = Promise.resolve(window.electron?.mpv?.available?.(path))
+      .then((r) => !!r?.ok)
+      .catch(() => false);
+  }
+  return mpvCheck;
+}
+
+/** "mpv" | "web" | null (still checking). */
+function useBackend() {
+  const wanted = storage.get(STORAGE_KEYS.PLAYER_BACKEND) || "mpv";
+  const [backend, setBackend] = useState(wanted === "web" ? "web" : null);
+  useEffect(() => {
+    if (wanted === "web") return;
+    let alive = true;
+    mpvAvailable().then((ok) => alive && setBackend(ok ? "mpv" : "web"));
+    return () => {
+      alive = false;
+    };
+  }, [wanted]);
+  return backend;
+}
+
+/**
+ * Props as for EmbedPlayer, plus for mpv:
+ * @param {() => Promise<Array<{id, url, cleanUa}>>} [props.getHarvestTargets]
+ *   the source pages to look for a stream in; without it, the embed player
+ * @param {number|null} [props.runtimeS]   TMDB runtime (content check)
+ * @param {object|null} [props.skipSegments] AniSkip { intro, outro, mode }
+ * @param {object|null} [props.upNext]     { label, seconds, onPlay, onCancel }
+ * @param {object|null} [props.episodes]   { seasons, onPick(season, ep) }
+ * @param {object|null} [props.subtitleQuery] { tmdbId, mediaType, season, episode }
+ * @param {React.MutableRefObject} [props.controlRef] { mode, seek } while
+ *   mpv plays
+ */
+export default function Player(props) {
+  const { chainKey, titleKey, getHarvestTargets } = props;
+  const backend = useBackend();
+  const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
+  // The embed player took over for this chainKey (mpv found nothing).
+  const [embedFor, setEmbedFor] = useState(null);
+  const useMpv =
+    backend === "mpv" &&
+    !!getHarvestTargets &&
+    !!chainKey &&
+    embedFor !== chainKey;
+
+  // The app's own pad navigation stays out while mpv plays (EmbedPlayer
+  // does the same for its guest).
+  const gamepadEnabled = useGamepadEnabled();
+  useEffect(() => {
+    if (!useMpv) return;
+    setPlayerGamepadActive(gamepadEnabled);
+    return () => setPlayerGamepadActive(false);
+  }, [useMpv, gamepadEnabled]);
+
+  // Full-window layout, as EmbedPlayer's "filled".
+  useEffect(() => {
+    if (!useMpv) return;
+    const root = document.documentElement;
+    root.setAttribute("data-player-filled", "1");
+    return () => root.removeAttribute("data-player-filled");
+  }, [useMpv]);
+
+  if (backend === null && getHarvestTargets && chainKey) {
+    return <div className="player-wrap player-wrap--filled" />;
+  }
+  if (!useMpv) return <EmbedPlayer {...props} />;
+  return (
+    <div className="player-wrap player-wrap--filled" data-player-backend="mpv">
+      <MpvStage
+        {...props}
+        runKey={chainKey}
+        getTargets={getHarvestTargets}
+        partition={partition}
+        onFallback={(candidate) => {
+          // The embed player's chain starts with the page that played.
+          if (candidate && titleKey)
+            setFailoverSource(`chain:${titleKey}`, candidate);
+          setEmbedFor(chainKey);
+        }}
+      />
     </div>
   );
 }

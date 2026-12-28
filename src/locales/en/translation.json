@@ -1030,13 +1030,13 @@
     "chain": {
       "trying": "Trying {{source}}… ({{n}} of {{total}})",
       "exhausted": "None of the sources could play this",
-      "exhaustedHint": "Try again, or pick a source from Source.",
+      "exhaustedHint": "Try again, or watch on one of the sites below.",
       "retry": "Try again"
     },
     "unsafe": {
       "title": "{{site}} is on FMHY's unsafe list, so it was blocked",
       "reason": "Why: {{reason}}",
-      "hint": "Pick another source from Source."
+      "hint": "The player tries the next source by itself."
     },
     "sites": {
       "title": "Watch on a site listed by FMHY",
@@ -1044,6 +1044,42 @@
       "on": "On {{site}}",
       "keys": "Stick: pointer · A: click · Right stick: scroll · X: back · B: leave",
       "exit": "Leave site"
+    },
+    "mpv": {
+      "finding": "Finding the best stream…",
+      "findingTried": "Checked {{sources}}",
+      "starting": "Starting the player…",
+      "playing": "Playing",
+      "keys": "A: play/pause · ←/→: 10 s · LB/RB: 30 s · ↑/↓: volume · Y: audio & subtitles · View: episodes · B: stop",
+      "keysMovie": "A: play/pause · ←/→: 10 s · LB/RB: 30 s · ↑/↓: volume · Y: audio & subtitles · B: stop",
+      "stop": "Stop",
+      "useWeb": "Use the web player",
+      "failed": "The player couldn't start: {{error}}",
+      "nextEpisode": "Loading the next episode…",
+      "skipIntro": "Intro — press A to skip",
+      "skipOutro": "Credits — press A to skip",
+      "menu": {
+        "av": "Audio & subtitles",
+        "audio": "Audio",
+        "subtitles": "Subtitles",
+        "off": "Off",
+        "quality": "Quality",
+        "auto": "Auto",
+        "search": "Search online…",
+        "searching": "Searching for subtitles…",
+        "online": "Subtitles online",
+        "none": "Nothing found",
+        "track": "Track",
+        "episodes": "Episodes",
+        "season": "Season {{n}}",
+        "upNext": "Up next",
+        "startsIn": "starts in {{seconds}} s",
+        "playNow": "Play now",
+        "cancel": "Cancel",
+        "loaded": "Subtitles added",
+        "subFailed": "Couldn't load those subtitles",
+        "episodeLabel": "S{{season}} E{{episode}}"
+      }
     }
   },
   "movie": {

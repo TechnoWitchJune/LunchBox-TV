@@ -3,8 +3,10 @@
 // first, whether a captured stream is the title (not an ad or a trailer), and
 // how each attempt teaches the order for next time.
 
-/** Hidden pages open at once. */
+/** Hidden pages open at once… */
 export const PARALLEL = 3;
+/** …and one more at each of these run ages while nothing has turned up. */
+export const EXTRA_AT = [10000, 18000];
 /** One source's page gets this long to give up a stream. */
 export const SOURCE_MS = 25000;
 /** Give up on mpv after this and play the best page in the embed player. */

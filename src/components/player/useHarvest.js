@@ -1,0 +1,357 @@
+// ── Finding a stream for mpv (Phase 4) ────────────────────────────────────────
+// Loads the sources' pages in hidden, muted <webview>s, a few at once, and
+// takes the first stream one of them requests that checks out (relay.info +
+// acceptStream: it loads, and it's as long as the title). Pages get a play
+// nudge and a centre click if they sit idle. The rules (order, limits, the
+// content check) are in utils/harvest.js.
+//
+// The page that played a video but gave no stream we can use is remembered as
+// the best one to show in the embed player if mpv gets nothing.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  PARALLEL,
+  EXTRA_AT,
+  SOURCE_MS,
+  TOTAL_MS,
+  NUDGE_AT,
+  harvestOrder,
+  recordAttempt,
+  acceptStream,
+  isCandidateUrl,
+} from "../../utils/harvest";
+import { storage, STORAGE_KEYS } from "../../utils/storage";
+
+const TICK_MS = 1000;
+
+// What the search did, newest last (for the UI tests and for debugging a
+// source that stopped working): window.__lbxHarvestLog.
+const LOG_MAX = 80;
+function log(entry) {
+  const l = (window.__lbxHarvestLog ||= []);
+  l.push({ at: Date.now(), ...entry });
+  if (l.length > LOG_MAX) l.splice(0, l.length - LOG_MAX);
+}
+
+/**
+ * @param o.runKey    what to find a stream for; a new key starts over, null
+ *                    stops
+ * @param o.targets   [{ id, url, cleanUa }] in the base order, null while
+ *                    they're being worked out
+ * @param o.runtimeS  TMDB runtime, for the content check
+ * @param o.partition the profile's player partition
+ * @param o.titleKey  series-level key, for the remembered source
+ * @param o.maxHeight resolution cap for the relay
+ * @param o.onFound   ({ sourceId, relayId, url, info, subs }) => void
+ * @param o.onGiveUp  ({ candidate, tried }) => void
+ * @returns {{ slots, bind, tried, startedAt }}
+ */
+export function useHarvest({
+  runKey,
+  targets,
+  runtimeS,
+  partition,
+  titleKey,
+  maxHeight = 0,
+  onFound,
+  onGiveUp,
+}) {
+  const [slots, setSlots] = useState([]);
+  const [tried, setTried] = useState([]);
+  const run = useRef(null);
+  const cb = useRef({});
+  cb.current = { onFound, onGiveUp, runtimeS, partition, maxHeight, titleKey };
+  const refs = useRef(new Map());
+
+  const publish = (r) => {
+    if (run.current !== r) return;
+    setSlots(
+      [...r.slots.values()].map(({ key, id, url, cleanUa }) => ({
+        key,
+        id,
+        url,
+        cleanUa,
+      })),
+    );
+    setTried([...r.tried]);
+  };
+
+  const finish = (r) => {
+    r.done = true;
+    r.slots.clear();
+    publish(r);
+  };
+
+  const giveUp = (r) => {
+    if (r.done) return;
+    finish(r);
+    cb.current.onGiveUp?.({
+      candidate: r.candidates[0] || null,
+      tried: r.tried,
+    });
+  };
+
+  const fill = (r) => {
+    const age = Date.now() - r.started;
+    const limit = PARALLEL + EXTRA_AT.filter((at) => age >= at).length;
+    while (!r.done && r.slots.size < limit && r.queue.length) {
+      const t = r.queue.shift();
+      const key = `${t.id}-${++r.n}`;
+      r.slots.set(key, {
+        ...t,
+        key,
+        started: Date.now(),
+        wcId: null,
+        el: null,
+        nudged: 0,
+        checking: 0,
+        playing: false,
+        lastT: null,
+        subs: [],
+      });
+      r.tried.push(t.id);
+    }
+    if (!r.done && !r.slots.size && !r.queue.length) giveUp(r);
+    publish(r);
+  };
+
+  const drop = (r, slot, ok) => {
+    if (!r.slots.has(slot.key)) return;
+    if (!ok) log({ source: slot.id, event: "drop", playing: slot.playing });
+    r.slots.delete(slot.key);
+    refs.current.delete(slot.key);
+    if (!ok) {
+      storage.set(
+        STORAGE_KEYS.HARVEST_STATS,
+        recordAttempt(
+          storage.get(STORAGE_KEYS.HARVEST_STATS) || {},
+          slot.id,
+          false,
+        ),
+      );
+      if (slot.playing && !r.candidates.includes(slot.id))
+        r.candidates.push(slot.id);
+    }
+    fill(r);
+  };
+
+  // ── Start / stop ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!runKey || !targets) return;
+    const stats = storage.get(STORAGE_KEYS.HARVEST_STATS) || {};
+    const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
+    const byId = new Map(targets.map((t) => [t.id, t]));
+    const order = harvestOrder(
+      targets.map((t) => t.id),
+      stats,
+      cb.current.titleKey ? memory[cb.current.titleKey] : null,
+    );
+    const r = {
+      key: runKey,
+      queue: order.map((id) => byId.get(id)),
+      slots: new Map(),
+      seen: new Set(),
+      candidates: [],
+      tried: [],
+      done: false,
+      n: 0,
+      started: Date.now(),
+    };
+    run.current = r;
+    log({ event: "start", runKey, order, urls: targets.map((t) => t.url) });
+    fill(r);
+    return () => {
+      r.done = true;
+      if (run.current === r) {
+        run.current = null;
+        setSlots([]);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a run per key
+  }, [runKey, targets]);
+
+  // ── Which page is which ──────────────────────────────────────────────
+  const wcIdOf = (slot) => {
+    if (slot.wcId == null && slot.el) {
+      try {
+        slot.wcId = slot.el.getWebContentsId();
+      } catch {}
+    }
+    return slot.wcId;
+  };
+
+  const bind = useCallback((key) => {
+    if (!refs.current.has(key)) {
+      refs.current.set(key, (el) => {
+        const slot = run.current?.slots.get(key);
+        if (!slot || !el || slot.el === el) return;
+        slot.el = el;
+        const mute = () => {
+          try {
+            el.setAudioMuted(true);
+          } catch {}
+          wcIdOf(slot);
+        };
+        el.addEventListener("did-attach", mute);
+        el.addEventListener("dom-ready", mute);
+        el.addEventListener("did-fail-load", (e) => {
+          if (!e.isMainFrame || e.errorCode === -3) return;
+          const r = run.current;
+          if (r && !r.done) drop(r, slot, false);
+        });
+      });
+    }
+    return refs.current.get(key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
+  }, []);
+
+  // ── Streams the pages ask for ────────────────────────────────────────
+  useEffect(() => {
+    const off = window.electron?.onMediaFound?.(async (m) => {
+      const r = run.current;
+      if (!r || r.done) return;
+      const slot = [...r.slots.values()].find(
+        (s) => wcIdOf(s) === m.webContentsId,
+      );
+      if (!slot) return;
+      if (m.kind === "vtt") {
+        if (slot.subs.length < 12 && !slot.subs.includes(m.url))
+          slot.subs.push(m.url);
+        return;
+      }
+      if (!isCandidateUrl(m.url) || r.seen.has(m.url)) return;
+      r.seen.add(m.url);
+      slot.checking++;
+      const { partition, maxHeight, runtimeS } = cb.current;
+      try {
+        const opened = await window.electron.relay.open({
+          url: m.url,
+          partition,
+          kind: m.kind,
+          maxHeight,
+        });
+        if (!opened?.ok) {
+          log({ source: slot.id, event: "relay", why: opened?.error });
+          return;
+        }
+        const info = await window.electron.relay.info(opened.id);
+        const verdict = acceptStream(info, runtimeS);
+        log({
+          source: slot.id,
+          event: verdict.ok ? "accept" : "reject",
+          why: verdict.why || null,
+          host: (() => {
+            try {
+              return new URL(m.url).host;
+            } catch {
+              return "";
+            }
+          })(),
+          durationS: info?.durationS ?? null,
+          runtimeS,
+        });
+        if (r.done || !r.slots.has(slot.key) || !verdict.ok) {
+          window.electron.relay.close(opened.id);
+          return;
+        }
+        const ms = Date.now() - slot.started;
+        storage.set(
+          STORAGE_KEYS.HARVEST_STATS,
+          recordAttempt(
+            storage.get(STORAGE_KEYS.HARVEST_STATS) || {},
+            slot.id,
+            true,
+            ms,
+          ),
+        );
+        const { titleKey } = cb.current;
+        if (titleKey) {
+          const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
+          // Keep the memory small: the most recent 300 titles.
+          const keys = Object.keys(memory).filter((k) => k !== titleKey);
+          const kept = Object.fromEntries(
+            keys.slice(-299).map((k) => [k, memory[k]]),
+          );
+          storage.set(STORAGE_KEYS.HARVEST_MEMORY, {
+            ...kept,
+            [titleKey]: slot.id,
+          });
+        }
+        const subs = slot.subs.slice();
+        finish(r);
+        cb.current.onFound?.({
+          sourceId: slot.id,
+          relayId: opened.id,
+          url: opened.url,
+          info,
+          subs,
+          ms,
+        });
+      } catch {
+        // try the next stream / page
+      } finally {
+        slot.checking--;
+      }
+    });
+    return () => off?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
+  }, []);
+
+  // ── Clock: nudges, time limits, the embed candidate ──────────────────
+  useEffect(() => {
+    if (!runKey) return;
+    const timer = setInterval(async () => {
+      const r = run.current;
+      if (!r || r.done) return;
+      const now = Date.now();
+      if (now - r.started > TOTAL_MS) {
+        // Pages still going count as candidates if they're playing.
+        for (const s of r.slots.values())
+          if (s.playing && !r.candidates.includes(s.id))
+            r.candidates.push(s.id);
+        giveUp(r);
+        return;
+      }
+      // Nothing yet: let one more page join (EXTRA_AT).
+      fill(r);
+      for (const slot of [...r.slots.values()]) {
+        const age = now - slot.started;
+        const id = wcIdOf(slot);
+        if (id != null && window.electron?.playerVideoState) {
+          const due =
+            slot.nudged < NUDGE_AT.length && age >= NUDGE_AT[slot.nudged];
+          if (due) slot.nudged++;
+          window.electron
+            .playerVideoState(id, { nudge: due })
+            .then((v) => {
+              if (v && !v.paused && v.duration > 0) {
+                if (slot.lastT != null && v.currentTime > slot.lastT + 0.5)
+                  slot.playing = true;
+                slot.lastT = v.currentTime;
+              }
+            })
+            .catch(() => {});
+          // The second nudge also clicks the middle (players that need a
+          // click on their poster to start).
+          if (
+            due &&
+            slot.nudged === 2 &&
+            slot.el &&
+            window.electron?.playerPointer
+          ) {
+            const x = (slot.el.clientWidth || 1280) / 2;
+            const y = (slot.el.clientHeight || 720) / 2;
+            window.electron
+              .playerPointer(id, { type: "click", x, y })
+              .catch(() => {});
+          }
+        }
+        if (age > SOURCE_MS && !slot.checking) drop(r, slot, false);
+      }
+    }, TICK_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
+  }, [runKey]);
+
+  return { slots, bind, tried };
+}

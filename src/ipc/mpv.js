@@ -488,6 +488,8 @@ async function ensureMpv(opts) {
       accent: opts.accent,
       scale: opts.scale,
     });
+    // UI test runs (tools/drive.mjs) keep mpv quiet.
+    if (process.env.LBX_MPV_TEST_MUTE === "1") args.push("--mute=yes");
     const child = spawn(mpv.path, args, { stdio: "ignore", detached: false });
     proc = child;
     child.once("exit", (code) => {
