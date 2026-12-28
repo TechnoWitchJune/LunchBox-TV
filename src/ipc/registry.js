@@ -34,8 +34,9 @@ function status() {
     entries: d.prepare("SELECT COUNT(*) AS n FROM entries").get().n,
     unsafeDomains: d.prepare("SELECT COUNT(*) AS n FROM unsafe_domains").get()
       .n,
-    lastOk: Number(store.getMeta(d, "last_ok") || 0) || null,
-    lastAttempt: Number(store.getMeta(d, "last_attempt") || 0) || null,
+    // Stored in seconds; the renderer gets milliseconds (Date-ready).
+    lastOk: Number(store.getMeta(d, "last_ok") || 0) * 1000 || null,
+    lastAttempt: Number(store.getMeta(d, "last_attempt") || 0) * 1000 || null,
     syncing: !!running,
     last,
   };

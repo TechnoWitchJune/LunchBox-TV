@@ -605,6 +605,16 @@
     },
     "about": {
       "tagline": "A controller-first TV app for your couch. Built on streambert."
+    },
+    "fmhy": {
+      "title": "FMHY site list",
+      "desc": "LunchBox TV downloads FMHY's list of streaming sites and its list of unsafe sites every 12 hours. It feeds the Catalog, the sites offered when no source plays, and the block on unsafe sites.",
+      "status": "{{sites}} sites, {{unsafe}} unsafe domains · updated {{when}}",
+      "never": "never",
+      "notYet": "Not downloaded yet",
+      "updated": "Updated",
+      "upToDate": "Already up to date",
+      "failed": "Couldn't reach FMHY. Will try again later"
     }
   },
   "closeConfirm": {

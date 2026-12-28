@@ -646,6 +646,103 @@ function AboutBrand() {
   );
 }
 
+// FMHY site list (Phase 3): when it last synced, how much it holds, Sync now.
+// Feeds Catalog, the "no source played" site list and the unsafe-site block.
+function FmhySection() {
+  const { t } = useTranslation();
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const load = () =>
+    window.electron?.registry
+      ?.status()
+      .then(setSt)
+      .catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  if (!window.electron?.registry) return null;
+
+  const syncNow = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await window.electron.registry.syncNow();
+      const parts = [r?.video, r?.unsafe].filter(Boolean);
+      const err = parts.find((x) => x.status === "error");
+      const changed = parts.some((x) => x.status === "updated");
+      setMsg(
+        err
+          ? t("settings.fmhy.failed")
+          : changed
+            ? t("settings.fmhy.updated")
+            : t("settings.fmhy.upToDate"),
+      );
+    } catch {
+      setMsg(t("settings.fmhy.failed"));
+    }
+    setBusy(false);
+    load();
+  };
+
+  const when = st?.lastOk
+    ? new Date(st.lastOk).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : null;
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-fmhy-settings>
+      <div className="settings-section-title">{t("settings.fmhy.title")}</div>
+      <div
+        style={{
+          fontSize: "0.8125rem",
+          color: "var(--text3)",
+          marginBottom: "1rem",
+          lineHeight: 1.6,
+        }}
+      >
+        {t("settings.fmhy.desc")}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.75rem",
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{ fontSize: "0.8125rem", color: "var(--text2)" }}
+          data-fmhy-status
+        >
+          {st?.entries
+            ? t("settings.fmhy.status", {
+                sites: st.entries,
+                unsafe: st.unsafeDomains,
+                when: when || t("settings.fmhy.never"),
+              })
+            : t("settings.fmhy.notYet")}
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-fmhy-sync
+          disabled={busy || st?.syncing}
+          onClick={syncNow}
+        >
+          {busy ? t("catalog.syncing") : t("catalog.syncNow")}
+        </button>
+        {msg && (
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
+            {msg}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function VersionSection() {
   const { t } = useTranslation();
   const [checking, setChecking] = useState(false);
@@ -4661,6 +4758,8 @@ export default function SettingsPage({
                     </button>
                   </div>
                 </div>
+                <Divider />
+                <FmhySection />
                 <Divider />
                 <DiscordRpcSection />
               </Pane>
