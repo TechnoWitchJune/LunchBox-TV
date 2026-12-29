@@ -8,7 +8,6 @@ import { continueLabel } from "./homeRows";
 import { useRatings, getRatingForItem } from "./useRatings";
 import { isRestricted } from "./ageRating";
 import { useLibrary } from "../store/library";
-import { withIntent } from "./intent";
 
 export const LOCAL_ROWS = new Set(["continue", "watchLater"]);
 
@@ -96,17 +95,9 @@ export function useHomeRows({
     [feedRows.recommended.items, itemRestricted],
   );
 
-  const resume = useCallback(
-    (item) =>
-      onSelect(
-        withIntent(item, {
-          action: "play",
-          season: item.season,
-          episode: item.episode,
-        }),
-      ),
-    [onSelect],
-  );
+  // Continue Watching opens the title's details (on the season in
+  // progress: item.season), where Play resumes. It doesn't start playing.
+  const resume = useCallback((item) => onSelect(item), [onSelect]);
 
   const continueItems = useMemo(
     () =>

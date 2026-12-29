@@ -825,6 +825,53 @@ export default function DirectPlayer(props) {
   };
   const promptShowing = !!(skipPrompt || upNext || stillAsk);
 
+  // The controls' own D-pad map. The focus engine goes by distance, and from
+  // −10 / +10 the timeline is nearer than the buttons across the time, so →
+  // went up to the timeline (where ←/→ scrub) and stuck. Here: ←/→ walk the
+  // whole bottom row; ↑ from it goes to a prompt (Skip / Up next) if one
+  // shows, else the timeline; the timeline's ↑ is Back and its ↓ the button
+  // you were last on (Play at first); Back's ↓ is the timeline.
+  const lastRowBtn = useRef(0);
+  const chromeNav = (dir) => {
+    const el = getGamepadFocus();
+    const chrome = rootRef.current?.querySelector("[data-player-chrome]");
+    if (!el || !chrome?.contains(el)) return false;
+    const row = [
+      ...chrome.querySelectorAll(".player-chrome__bottom .player-btn"),
+    ].filter((b) => b.offsetParent !== null);
+    const scrub = chrome.querySelector("[data-player-scrubber]");
+    const back = chrome.querySelector("[data-player-back]");
+    const go = (target) => {
+      if (target && target !== el) {
+        setGamepadFocus(target, { scroll: false });
+        target.focus({ preventScroll: true });
+      }
+      return true;
+    };
+    const i = row.indexOf(el);
+    if (i >= 0) {
+      lastRowBtn.current = i;
+      if (dir === "left") return go(row[i - 1]);
+      if (dir === "right") return go(row[i + 1]);
+      if (dir === "up") {
+        const prompt = promptRef.current;
+        return go(prompt?.isConnected ? prompt : scrub || back);
+      }
+      return true; // down: nothing below the row
+    }
+    if (el === scrub) {
+      if (dir === "up") return go(back);
+      if (dir === "down")
+        return go(row[Math.min(lastRowBtn.current, row.length - 1)] || row[0]);
+      return false; // ←/→ scrub (padDirAction)
+    }
+    if (el === back) {
+      if (dir === "down") return go(scrub || row[0]);
+      return true;
+    }
+    return false;
+  };
+
   // B / Esc: menu (its own dialog) → prompt → controls → leave.
   const onClose = () => {
     poke();
@@ -881,6 +928,7 @@ export default function DirectPlayer(props) {
       r.n = r.dir === dir && now - r.at < 400 ? r.n + 1 : 0;
       r.dir = dir;
       r.at = now;
+      if (visible && !panel && chromeNav(dir)) return true;
       const a = padDirAction(dir, {
         controls: visible,
         prompt: promptShowing,
