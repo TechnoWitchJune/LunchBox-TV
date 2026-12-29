@@ -12,6 +12,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Hls from "hls.js";
 
 const NETWORK_RETRIES = 3;
+
+// The last few hls.js events, for diagnosing a slow or failed start.
+const log = (e) => {
+  const l = (window.__lbxHlsLog ||= []);
+  l.push({ at: Math.round(performance.now()), ...e });
+  if (l.length > 120) l.splice(0, l.length - 120);
+};
 const MEDIA_RETRIES = 2;
 
 const langName = (code) => {
@@ -103,7 +110,23 @@ export function useHlsVideo(videoRef, o) {
       }
       video.play().catch(() => {});
     });
-    hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => setPlayingLevel(d.level));
+    hls.on(Hls.Events.LEVEL_SWITCHED, (_, d) => {
+      setPlayingLevel(d.level);
+      log({ ev: "level", level: d.level });
+    });
+    hls.on(Hls.Events.MANIFEST_LOADED, () => log({ ev: "manifest" }));
+    hls.on(Hls.Events.FRAG_LOADED, (_, d) => {
+      if (d.frag?.sn <= 2 || d.frag?.sn === "initSegment")
+        log({
+          ev: "frag",
+          sn: d.frag?.sn,
+          level: d.frag?.level,
+          ms: Math.round(
+            (d.frag?.stats?.loading?.end || 0) -
+              (d.frag?.stats?.loading?.start || 0),
+          ),
+        });
+    });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, (_, d) => {
       const tracks = (d.audioTracks || []).map((a) => ({
         id: a.id,
@@ -128,6 +151,13 @@ export function useHlsVideo(videoRef, o) {
       ),
     );
     hls.on(Hls.Events.ERROR, (_, d) => {
+      log({
+        ev: "error",
+        fatal: !!d.fatal,
+        type: d.type,
+        details: d.details,
+        code: d.response?.code,
+      });
       if (!d.fatal) return;
       if (
         d.type === Hls.ErrorTypes.NETWORK_ERROR &&

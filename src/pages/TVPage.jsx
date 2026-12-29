@@ -1828,6 +1828,16 @@ export default function TVPage({
                     : null
                 }
                 episodes={playerEpisodes}
+                animeResolve={
+                  isAnime && selectedEp
+                    ? {
+                        title:
+                          (details || item).name || (details || item).title,
+                        seasonNumber: selectedSeason,
+                        episodeNumber: playEpNum,
+                      }
+                    : null
+                }
                 subtitleQuery={{
                   tmdbId: item.id,
                   mediaType: "tv",

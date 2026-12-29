@@ -518,11 +518,23 @@ function register({ metaFor, isPartition }) {
   ipcMain.handle("relay-open", async (_, o = {}) => {
     if (typeof o.url !== "string" || !isPartition(o.partition))
       return { ok: false, error: "bad request" };
-    // The headers are recorded a moment after the request is seen.
+    // The headers are recorded a moment after the request is seen. A
+    // stream no page fetched (HiAnime's resolver) brings its own Referer.
     let meta = metaFor(o.url);
-    for (let i = 0; !meta && i < 10; i++) {
+    for (let i = 0; !meta && !o.referer && i < 10; i++) {
       await wait(50);
       meta = metaFor(o.url);
+    }
+    if (
+      !meta &&
+      typeof o.referer === "string" &&
+      /^https:\/\//.test(o.referer)
+    ) {
+      let origin = "";
+      try {
+        origin = new URL(o.referer).origin;
+      } catch {}
+      meta = { referer: o.referer, origin };
     }
     try {
       const r = await open({

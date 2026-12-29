@@ -680,6 +680,16 @@ export default function MoviePage({
             backdrop={d.backdrop_path ? imgUrl(d.backdrop_path, "w1280") : null}
             posterUrl={d.poster_path ? imgUrl(d.poster_path) : null}
             subtitleQuery={{ tmdbId: item.id, mediaType: "movie" }}
+            animeResolve={
+              isAnime
+                ? {
+                    title: playTitle,
+                    seasonNumber: 1,
+                    episodeNumber: 1,
+                    isMovie: true,
+                  }
+                : null
+            }
           />
 
           {displayPct > 0 && (

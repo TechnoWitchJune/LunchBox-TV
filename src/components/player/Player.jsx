@@ -858,7 +858,8 @@ export default function Player(props) {
     >
       <DirectPlayer
         {...props}
-        runKey={chainKey}
+        // Sub ↔ dub (anime) looks for the other version.
+        runKey={`${chainKey}|${stream?.dubMode || ""}`}
         getTargets={getHarvestTargets}
         partition={partition}
         onStream={(url) => stream?.setFoundStream?.(url)}

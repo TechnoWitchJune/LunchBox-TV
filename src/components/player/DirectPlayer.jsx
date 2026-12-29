@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { CLEAN_USER_AGENT, PLAYER_SOURCES } from "../../utils/api";
 import { storage, STORAGE_KEYS, secureStorage } from "../../utils/storage";
 import { useHarvest } from "./useHarvest";
+import { acceptStream } from "../../utils/harvest";
 import { useHlsVideo } from "./useHlsVideo";
 import {
   evaluateProgressSample,
@@ -92,6 +93,8 @@ const autoRun = { count: 0, lastInput: Date.now(), lastStart: 0 };
  * @param props.download / onDownload / onGoToDownload
  * @param props.controlRef    set to { mode: "direct", seek(s) } while playing
  * @param props.onStream      (url) => the found stream's own URL (Download)
+ * @param props.animeResolve  { title, seasonNumber, episodeNumber, isMovie? }
+ *   for HiAnime's resolver (anime only)
  */
 export default function DirectPlayer(props) {
   const {
@@ -160,6 +163,68 @@ export default function DirectPlayer(props) {
     },
     onGiveUp: ({ candidate }) => live.current.onFallback?.(candidate),
   });
+
+  // Anime: HiAnime's own resolver runs next to the page search (it has no
+  // embed page to search); whichever usable stream comes first plays.
+  const animeResolve = props.animeResolve;
+  const dubMode = props.dub?.mode || "sub";
+  useEffect(() => {
+    if (!finding || !animeResolve || !window.electron?.resolveHiAnime) return;
+    let alive = true;
+    const key = runKey;
+    (async () => {
+      const res = await window.electron
+        .resolveHiAnime({ ...animeResolve, translationType: dubMode })
+        .catch(() => null);
+      if (!alive || !res?.ok || !res.url) return;
+      const kind = res.isDirectMp4 ? "file" : "hls";
+      const opened = await window.electron.relay
+        .open({
+          url: res.url,
+          partition,
+          kind,
+          referer: res.referer || "https://hianime.at/",
+        })
+        .catch(() => null);
+      if (!alive || !opened?.ok) return;
+      const info = await window.electron.relay
+        .info(opened.id)
+        .catch(() => null);
+      if (!alive || !acceptStream(info, live.current.runtimeS).ok) {
+        window.electron.relay.close(opened.id);
+        return;
+      }
+      const c = live.current;
+      if (c.runKey !== key) return;
+      const duration = info?.durationS || c.runtimeS || 0;
+      const startAt =
+        resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
+          watchedThreshold: c.watchedThreshold,
+        }) ?? 0;
+      setFound((prev) => {
+        if (prev?.key === key) {
+          window.electron.relay.close(opened.id); // the search won
+          return prev;
+        }
+        if (prev?.relayId) window.electron.relay.close(prev.relayId);
+        return {
+          sourceId: "hianime",
+          relayId: opened.id,
+          url: opened.url,
+          originalUrl: res.url,
+          info,
+          subs: res.subtitle ? [res.subtitle] : [],
+          key,
+          startAt,
+        };
+      });
+      c.onStream?.(res.url);
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per run
+  }, [finding, runKey]);
 
   // Leaving: the relay forgets the stream.
   const relayRef = useRef(null);
@@ -807,6 +872,7 @@ export default function DirectPlayer(props) {
       ref={setRoot}
       className={`player-direct${visible ? " player-direct--ui" : ""}`}
       data-direct-stage={finding ? "finding" : "playing"}
+      data-direct-source={finding ? undefined : found.sourceId}
       tabIndex={-1}
       onMouseMove={() => {
         if (finding) return;
