@@ -3,6 +3,8 @@
 // window through the relay (useHlsVideo: <video> + hls.js) with our own
 // controls (PlayerChrome) and menus (PlayerPanels). If no stream turns up it
 // hands over to the embed player (`onFallback`) with the best page it saw.
+// A stream that dies mid-play is replaced from another source at the same
+// spot (MAX_RETRIES times) before the embed player is tried.
 //
 // Input: the player is a dialog in the app's focus engine (useDialog). While
 // its controls are hidden it claims the controller and keys
@@ -61,6 +63,7 @@ const toggleWindowFullscreen = async () => {
 };
 
 const HIDE_AFTER_MS = 3000;
+const MAX_RETRIES = 4; // sources can share a CDN that rate-limits us
 const TICK_MS = 1000;
 const SAVE_EVERY_TICKS = 5;
 // "Still watching?" counts episodes that started with no input since the
@@ -121,7 +124,12 @@ export default function DirectPlayer(props) {
   // ── Finding a stream ────────────────────────────────────────────────
   const [targets, setTargets] = useState(null); // { key, list }
   const [found, setFound] = useState(null); // { key, relayId, url, info, sourceId, subs, startAt }
-  const finding = !found || found.key !== runKey;
+  // A stream that dies mid-play: search the other sources again and carry on
+  // from the same spot (WP8). { run, n, exclude: [sourceId], at: seconds }
+  const [retry, setRetry] = useState(null);
+  const retryNow = retry?.run === runKey ? retry : null;
+  const searchKey = retryNow ? `${runKey}#retry${retryNow.n}` : runKey;
+  const finding = !found || found.key !== searchKey;
 
   useEffect(() => {
     let alive = true;
@@ -140,9 +148,17 @@ export default function DirectPlayer(props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per title
   }, [runKey]);
 
+  const searchTargets = useMemo(() => {
+    if (targets?.key !== runKey) return null;
+    if (!retryNow) return targets.list;
+    return targets.list.filter((x) => !retryNow.exclude.includes(x.id));
+  }, [targets, runKey, retryNow]);
+  live.current.searchKey = searchKey;
+  live.current.retryAt = retryNow?.at ?? null;
+
   const harvest = useHarvest({
-    runKey: finding && targets?.key === runKey ? runKey : null,
-    targets: targets?.key === runKey ? targets.list : null,
+    runKey: finding && searchTargets?.length ? searchKey : null,
+    targets: searchTargets,
     runtimeS,
     partition,
     titleKey,
@@ -151,13 +167,15 @@ export default function DirectPlayer(props) {
       const c = live.current;
       const duration = f.info?.durationS || c.runtimeS || 0;
       const startAt =
+        c.retryAt ??
         resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
           watchedThreshold: c.watchedThreshold,
-        }) ?? 0;
+        }) ??
+        0;
       setFound((prev) => {
         if (prev?.relayId && prev.relayId !== f.relayId)
           window.electron.relay.close(prev.relayId);
-        return { ...f, key: c.runKey, startAt };
+        return { ...f, key: c.searchKey, startAt };
       });
       c.onStream?.(f.originalUrl);
     },
@@ -170,8 +188,9 @@ export default function DirectPlayer(props) {
   const dubMode = props.dub?.mode || "sub";
   useEffect(() => {
     if (!finding || !animeResolve || !window.electron?.resolveHiAnime) return;
+    if (retryNow?.exclude.includes("hianime")) return;
     let alive = true;
-    const key = runKey;
+    const key = searchKey;
     (async () => {
       const res = await window.electron
         .resolveHiAnime({ ...animeResolve, translationType: dubMode })
@@ -195,12 +214,14 @@ export default function DirectPlayer(props) {
         return;
       }
       const c = live.current;
-      if (c.runKey !== key) return;
+      if (c.searchKey !== key) return;
       const duration = info?.durationS || c.runtimeS || 0;
       const startAt =
+        c.retryAt ??
         resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
           watchedThreshold: c.watchedThreshold,
-        }) ?? 0;
+        }) ??
+        0;
       setFound((prev) => {
         if (prev?.key === key) {
           window.electron.relay.close(opened.id); // the search won
@@ -224,7 +245,7 @@ export default function DirectPlayer(props) {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- per run
-  }, [finding, runKey]);
+  }, [finding, searchKey]);
 
   // Leaving: the relay forgets the stream.
   const relayRef = useRef(null);
@@ -249,13 +270,40 @@ export default function DirectPlayer(props) {
       ? ""
       : storage.get(STORAGE_KEYS.TMDB_LANG)?.split?.("-")[0] || "",
     onFatal: (why) => {
-      // The stream died: the embed player takes over with this source's
-      // page (it may still play there).
+      // The stream died. Look for another source and carry on from here
+      // (up to MAX_RETRIES times per title); after that, or when no other
+      // source is left, the embed player takes over with this source's page
+      // (it may still play there).
+      const dead = found?.sourceId ?? null;
+      const prev = retryNow;
+      const exclude = [...new Set([...(prev?.exclude || []), dead])].filter(
+        Boolean,
+      );
+      const left = (targets?.list || []).filter(
+        (x) => !exclude.includes(x.id),
+      ).length;
+      const anime = !!live.current.animeResolve && !exclude.includes("hianime");
+      if ((prev?.n || 0) < MAX_RETRIES && (left > 0 || anime)) {
+        const at = videoRef.current?.currentTime || found?.startAt || 0;
+        setRetry({ run: runKey, n: (prev?.n || 0) + 1, exclude, at });
+        return;
+      }
       setFailed(why);
-      live.current.onFallback?.(found?.sourceId ?? null);
+      live.current.onFallback?.(dead);
     },
   });
   useEffect(() => setFailed(null), [found?.url]);
+  // An empty retry list (every other source was already left out): hand over.
+  useEffect(() => {
+    if (
+      retryNow &&
+      searchTargets &&
+      !searchTargets.length &&
+      !props.animeResolve
+    )
+      live.current.onFallback?.(retryNow.exclude.at(-1) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per retry
+  }, [retryNow, searchTargets]);
 
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -610,8 +658,12 @@ export default function DirectPlayer(props) {
   };
 
   const [stillAsk, setStillAsk] = useState(false);
+  const countedRun = useRef(null);
   useEffect(() => {
     if (!active) return;
+    // Once per episode: a replaced stream (retry) isn't another start.
+    if (countedRun.current === runKey) return;
+    countedRun.current = runKey;
     const n = stillWatchingAfter();
     const now = Date.now();
     if (autoRun.lastStart && autoRun.lastInput < autoRun.lastStart)
@@ -623,9 +675,22 @@ export default function DirectPlayer(props) {
       videoRef.current?.pause();
     }
   }, [active, runKey]);
+  // While it asks, the video stays paused, even if the stream only starts
+  // after the prompt went up.
+  const stillRef = useRef(false);
+  stillRef.current = stillAsk;
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!stillAsk || !v) return;
+    const hold = () => stillRef.current && v.pause();
+    hold();
+    v.addEventListener("play", hold);
+    return () => v.removeEventListener("play", hold);
+  }, [stillAsk]);
   const stillContinue = () => {
     autoRun.count = 0;
     autoRun.lastInput = Date.now();
+    stillRef.current = false;
     setStillAsk(false);
     videoRef.current?.play().catch(() => {});
   };
@@ -786,6 +851,17 @@ export default function DirectPlayer(props) {
     zIndex: false,
     autoFocus: false,
     onPadButton: (i) => {
+      // A on a prompt (Still watching?, Up Next, Skip) presses its focused
+      // button straight away, even with no ring showing yet: it appears
+      // after a long stretch of no input, and a first A that only shows the
+      // ring would look like it did nothing.
+      if (i === 0 && promptShowing && !getGamepadFocus()) {
+        const el = promptRef.current;
+        if (el?.isConnected) {
+          el.click();
+          return true;
+        }
+      }
       if (finding || stillAsk) return false;
       poke();
       const a = padButtonAction(i, {
@@ -873,6 +949,7 @@ export default function DirectPlayer(props) {
       className={`player-direct${visible ? " player-direct--ui" : ""}`}
       data-direct-stage={finding ? "finding" : "playing"}
       data-direct-source={finding ? undefined : found.sourceId}
+      data-direct-relay={finding ? undefined : found.relayId}
       tabIndex={-1}
       onMouseMove={() => {
         if (finding) return;
@@ -934,7 +1011,9 @@ export default function DirectPlayer(props) {
             {subtitle && <div className="player-direct__sub">{subtitle}</div>}
             <div className="player-direct__status" data-direct-status>
               <span className="player-direct__spinner" />
-              {t("player.direct.finding")}
+              {retryNow
+                ? t("player.direct.findingAgain")
+                : t("player.direct.finding")}
             </div>
             {status && <div className="player-direct__tried">{status}</div>}
             <div className="player-direct__actions">

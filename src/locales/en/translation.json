@@ -1107,6 +1107,7 @@
     },
     "direct": {
       "finding": "Finding the best stream…",
+      "findingAgain": "The stream stopped. Finding another one…",
       "findingTried": "Checked {{sources}}",
       "stop": "Stop",
       "useWeb": "Use the web player",

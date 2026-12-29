@@ -630,7 +630,10 @@ export default function TVPage({
     setAnilistSeasons(null);
     if (isAnime) {
       setAnilistLoading(true);
-      fetchAnilistData(item.name || item.title, "ANIME", item.id)
+      fetchAnilistData(item.name || item.title, "ANIME", item.id, {
+        date: item.first_air_date || item.release_date || item.year || null,
+        kind: "tv",
+      })
         .then((data) => {
           if (!mounted) return;
           if (data) {
@@ -1114,8 +1117,13 @@ export default function TVPage({
   useEffect(() => {
     setSkipTimings(null);
     setSkipPrompt(null);
-    if (introSkipMode === "off" || !isAsync || !isAnime) return;
-    const anilistId = anilistData?.idMal;
+    // Our player skips on any source; the web player only on HiAnime's.
+    const ourPlayer = storage.get(STORAGE_KEYS.PLAYER_BACKEND) !== "web";
+    if (introSkipMode === "off" || !isAnime || (!isAsync && !ourPlayer)) return;
+    // The playing season's own MAL id (each AniList season is its own entry).
+    const anilistId =
+      anilistSeasons?.find((x) => x.seasonNum === selectedSeason)?.idMal ??
+      (selectedSeason === 1 || !anilistSeasons ? anilistData?.idMal : null);
     const epNum = selectedEp?.episode_number;
     if (!anilistId || !epNum) return;
 
@@ -1128,6 +1136,8 @@ export default function TVPage({
     };
   }, [
     anilistData?.idMal,
+    anilistSeasons,
+    selectedSeason,
     selectedEp?.episode_number,
     playerSource,
     isAnime,
@@ -1362,7 +1372,9 @@ export default function TVPage({
         crossSeason: true,
         season_number: next.season_number,
         episode_number: 1,
-        name: next.name || null,
+        // Only the season is known here (its name is "Season N", which the
+        // label already says); the episode's own name isn't fetched.
+        name: null,
         air_date: next.air_date || null,
         still_path: null,
       };

@@ -313,11 +313,12 @@ export default function MoviePage({
   useEffect(() => {
     let mounted = true;
     if (isAnime) {
-      fetchAnilistData(item.title || item.name, "ANIME", item.id).then(
-        (data) => {
-          if (mounted && data) setAnilistData(data);
-        },
-      );
+      fetchAnilistData(item.title || item.name, "ANIME", item.id, {
+        date: item.release_date || item.first_air_date || item.year || null,
+        kind: "movie",
+      }).then((data) => {
+        if (mounted && data) setAnilistData(data);
+      });
       // Switch to anime source if current source is not an anime source
       // (anime-only tagged sources and anime-capable ones like Vidnest are fine)
       if (!sourceIsAnimeCapable(playerSource)) {

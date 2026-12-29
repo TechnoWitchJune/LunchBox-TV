@@ -398,11 +398,15 @@ export const cleanAnilistDescription = (desc) => {
   return clean;
 };
 
+// Several matches, not AniList's first: a title search can rank a newer
+// season (or a special) above the series' first entry. pickAnilistMatch
+// chooses by the TMDB first-air / release year.
 const ANILIST_QUERY = `
 query ($search: String, $type: MediaType) {
-  Media(search: $search, type: $type, sort: SEARCH_MATCH) {
+  Page(perPage: 8) { media(search: $search, type: $type, sort: SEARCH_MATCH) {
     id
     idMal
+    format
     title { romaji english native }
     description(asHtml: false)
     coverImage { extraLarge large }
@@ -420,6 +424,7 @@ query ($search: String, $type: MediaType) {
         relationType
         node {
           id
+          idMal
           type
           format
           title { romaji english }
@@ -429,11 +434,51 @@ query ($search: String, $type: MediaType) {
         }
       }
     }
-  }
+  } }
 }`;
 
+// Preferred formats per TMDB kind, best first.
+const FORMATS = {
+  tv: ["TV", "TV_SHORT", "ONA"],
+  movie: ["MOVIE", "ONA", "TV"],
+};
+
+/**
+ * The AniList entry that is this TMDB title. Among the search matches that
+ * started within a year of TMDB's date (`date`: "YYYY-MM-DD", a year, or
+ * null): the closest year, then the format a `kind` ("tv" | "movie") title
+ * most likely is (a series over its ONA shorts), then the closest month,
+ * then AniList's order. No date, or no match: AniList's first match.
+ */
+export function pickAnilistMatch(list, date, kind = "tv") {
+  const media = (list || []).filter(Boolean);
+  if (!media.length) return null;
+  const [y, mo] = String(date ?? "")
+    .split("-")
+    .map(Number);
+  if (!(y > 1900)) return media[0];
+  const formats = FORMATS[kind] || FORMATS.tv;
+  const scored = media
+    .map((m, i) => {
+      const my = m.startDate?.year || m.seasonYear || null;
+      const rank = m.format ? formats.indexOf(m.format) : formats.length;
+      return {
+        m,
+        i,
+        dy: my ? Math.abs(my - y) : 99,
+        rank: rank < 0 ? 99 : rank,
+        dm: mo && m.startDate?.month ? Math.abs(m.startDate.month - mo) : 12,
+      };
+    })
+    .filter((x) => x.dy <= 1 && x.rank < 99)
+    .sort((a, b) => a.dy - b.dy || a.rank - b.rank || a.dm - b.dm || a.i - b.i);
+  return scored[0]?.m ?? media[0];
+}
+
 // ── AniList cache (localStorage + in-memory) ──────────────────────────────────
-const ANILIST_CACHE_KEY = "streambert_anilistCache";
+// v2: picked by year (pickAnilistMatch); the old cache could hold a
+// mismatch for a week, so it's dropped.
+const ANILIST_CACHE_KEY = "streambert_anilistCache2";
 const ANILIST_CACHE_TTL = 1000 * 60 * 60 * 24 * 7; // 7 days
 
 // loaded once on first use, flushed to localStorage on write.
@@ -441,6 +486,9 @@ let _anilistCache = null;
 
 function getAnilistCache() {
   if (_anilistCache) return _anilistCache;
+  try {
+    localStorage.removeItem("streambert_anilistCache");
+  } catch {}
   try {
     const raw = localStorage.getItem(ANILIST_CACHE_KEY);
     _anilistCache = raw ? JSON.parse(raw) : {};
@@ -473,6 +521,8 @@ export const fetchAnilistData = async (
   title,
   type = "ANIME",
   tmdbId = null,
+  // TMDB first-air / release date and kind, to pick the right match
+  { date = null, kind = "tv" } = {},
 ) => {
   const cacheKey = tmdbId
     ? `${type}__tmdb_${tmdbId}`
@@ -515,7 +565,7 @@ export const fetchAnilistData = async (
       }),
     });
     const json = await res.json();
-    const data = json?.data?.Media || null;
+    const data = pickAnilistMatch(json?.data?.Page?.media, date, kind);
 
     cache[cacheKey] = { data, ts: Date.now() };
     flushAnilistCache();
@@ -540,6 +590,7 @@ export const buildAnilistSeasons = (anilistData) => {
 
   const main = {
     id: anilistData.id,
+    idMal: anilistData.idMal || null,
     title:
       anilistData.title?.english ||
       anilistData.title?.romaji ||
@@ -559,6 +610,7 @@ export const buildAnilistSeasons = (anilistData) => {
     )
     .map((e) => ({
       id: e.node.id,
+      idMal: e.node.idMal || null,
       title: e.node.title?.english || e.node.title?.romaji,
       episodes: e.node.episodes || null,
       year: e.node.startDate?.year || e.node.seasonYear || 9999,

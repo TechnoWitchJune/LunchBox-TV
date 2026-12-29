@@ -924,7 +924,8 @@ function register(getMainWindow, { writeSecretMigration }) {
               }
             } catch (e) {}
           }
-          const v = document.querySelector('video');
+          // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
           if (!v || !v.duration || v.duration === Infinity || v.paused) return null;
           if (!v._seekTracked) {
             v._seekTracked = true;
@@ -1081,7 +1082,8 @@ function register(getMainWindow, { writeSecretMigration }) {
       };
       collect(wc.mainFrame);
       const JS = `(() => {
-        const v = document.querySelector('video');
+        // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
         if (!v || !v.duration || v.duration === Infinity) return false;
         v.currentTime = Math.min(${t}, v.duration);
         return true;
@@ -1150,7 +1152,8 @@ function registerAudioDeviceRecovery() {
         for (const ctx of ctxs) {
           try { if (ctx.state === 'suspended') await ctx.resume(); } catch {}
         }
-        const v = document.querySelector('video');
+        // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
         if (!v || v.paused) return;
         const t = v.currentTime;
         try {

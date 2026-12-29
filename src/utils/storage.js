@@ -280,6 +280,7 @@ export async function clearAppCaches() {
     } catch {}
   }
   localStorage.removeItem("streambert_anilistCache");
+  localStorage.removeItem("streambert_anilistCache2");
   localStorage.removeItem("streambert_episodeGroupCache");
   localStorage.removeItem("streambert_aniskipCache");
   for (const key of Object.keys(localStorage)) {
