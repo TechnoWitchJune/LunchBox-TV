@@ -646,7 +646,7 @@
       "webDesc": "Always the source's own page, as before. Ads are blocked, but every source looks and behaves differently.",
       "qualityTitle": "Highest quality",
       "qualityDesc": "How high Auto may go on this device. You can still pick any quality in Audio & subtitles.",
-      "qualityAuto": "As high as the stream and connection allow",
+      "qualityAuto": "As high as the screen, stream and connection allow",
       "quality1080": "Up to 1080p",
       "quality720": "Up to 720p (data saver)",
       "quality720Desc": "Less data, and easier on small TV boxes.",

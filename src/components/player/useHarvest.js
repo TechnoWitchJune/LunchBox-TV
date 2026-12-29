@@ -25,6 +25,7 @@ import {
 import { storage, STORAGE_KEYS } from "../../utils/storage";
 
 const TICK_MS = 1000;
+const MASTER_WAIT_MS = 1500; // a variant playlist waits this long for its master
 
 // What the search did, newest last (for the UI tests and for debugging a
 // source that stopped working): window.__lbxHarvestLog.
@@ -209,6 +210,44 @@ export function useHarvest({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refs only
   }, []);
 
+  // The winner: record it, end the run, hand it over.
+  const commit = (r, slot, { opened, m, info }) => {
+    const ms = Date.now() - slot.started;
+    storage.set(
+      STORAGE_KEYS.HARVEST_STATS,
+      recordAttempt(
+        storage.get(STORAGE_KEYS.HARVEST_STATS) || {},
+        slot.id,
+        true,
+        ms,
+      ),
+    );
+    const { titleKey } = cb.current;
+    if (titleKey) {
+      const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
+      // Keep the memory small: the most recent 300 titles.
+      const keys = Object.keys(memory).filter((k) => k !== titleKey);
+      const kept = Object.fromEntries(
+        keys.slice(-299).map((k) => [k, memory[k]]),
+      );
+      storage.set(STORAGE_KEYS.HARVEST_MEMORY, {
+        ...kept,
+        [titleKey]: slot.id,
+      });
+    }
+    const subs = slot.subs.slice();
+    finish(r);
+    cb.current.onFound?.({
+      sourceId: slot.id,
+      relayId: opened.id,
+      url: opened.url,
+      originalUrl: m.url,
+      info,
+      subs,
+      ms,
+    });
+  };
+
   // ── Streams the pages ask for ────────────────────────────────────────
   useEffect(() => {
     const off = window.electron?.onMediaFound?.(async (m) => {
@@ -253,45 +292,42 @@ export function useHarvest({
           })(),
           durationS: info?.durationS ?? null,
           runtimeS,
+          master: !!info?.master,
+          variants: info?.variants?.length ?? 0,
+          url: String(m.url).slice(0, 160),
         });
         if (r.done || !r.slots.has(slot.key) || !verdict.ok) {
           window.electron.relay.close(opened.id);
           return;
         }
-        const ms = Date.now() - slot.started;
-        storage.set(
-          STORAGE_KEYS.HARVEST_STATS,
-          recordAttempt(
-            storage.get(STORAGE_KEYS.HARVEST_STATS) || {},
-            slot.id,
-            true,
-            ms,
-          ),
-        );
-        const { titleKey } = cb.current;
-        if (titleKey) {
-          const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
-          // Keep the memory small: the most recent 300 titles.
-          const keys = Object.keys(memory).filter((k) => k !== titleKey);
-          const kept = Object.fromEntries(
-            keys.slice(-299).map((k) => [k, memory[k]]),
-          );
-          storage.set(STORAGE_KEYS.HARVEST_MEMORY, {
-            ...kept,
-            [titleKey]: slot.id,
-          });
+        const win = { opened, m, info };
+        // A single-variant playlist often comes just before the page's
+        // master (which lists every quality and audio track): give the
+        // master a moment to arrive before taking the variant.
+        if (!info?.master) {
+          if (slot.pending) {
+            window.electron.relay.close(opened.id); // keep the first
+            return;
+          }
+          slot.pending = win;
+          slot.pendingTimer = setTimeout(() => {
+            const w = slot.pending;
+            slot.pending = null;
+            if (!w) return;
+            if (run.current !== r || r.done || !r.slots.has(slot.key)) {
+              window.electron.relay.close(w.opened.id);
+              return;
+            }
+            commit(r, slot, w);
+          }, MASTER_WAIT_MS);
+          return;
         }
-        const subs = slot.subs.slice();
-        finish(r);
-        cb.current.onFound?.({
-          sourceId: slot.id,
-          relayId: opened.id,
-          url: opened.url,
-          originalUrl: m.url,
-          info,
-          subs,
-          ms,
-        });
+        if (slot.pending) {
+          clearTimeout(slot.pendingTimer);
+          window.electron.relay.close(slot.pending.opened.id);
+          slot.pending = null;
+        }
+        commit(r, slot, win);
       } catch {
         // try the next stream / page
       } finally {

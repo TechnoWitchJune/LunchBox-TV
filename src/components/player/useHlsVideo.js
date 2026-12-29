@@ -84,7 +84,9 @@ export function useHlsVideo(videoRef, o) {
       // Our own subtitle renderer reads the cues (tracks stay "hidden").
       renderTextTracksNatively: true,
       subtitleDisplay: false,
-      capLevelToPlayerSize: false,
+      // Auto (no cap in Settings): no higher than the screen can show, so a
+      // 4K master doesn't stream 4K into a 1080p TV. A manual pick still can.
+      capLevelToPlayerSize: !(Number(live.current.maxHeight) > 0),
       maxBufferLength: 30,
       maxMaxBufferLength: 120,
       backBufferLength: 60,
