@@ -58,7 +58,6 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
-import { buildHarvestTargets } from "../utils/harvestTargets";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -1116,9 +1115,7 @@ export default function TVPage({
   useEffect(() => {
     setSkipTimings(null);
     setSkipPrompt(null);
-    // Every anime source: mpv uses the timings whatever the source; the embed
-    // player only on HiAnime (aniSkipActive).
-    if (introSkipMode === "off" || !isAnime) return;
+    if (introSkipMode === "off" || !isAsync || !isAnime) return;
     const anilistId = anilistData?.idMal;
     const epNum = selectedEp?.episode_number;
     if (!anilistId || !epNum) return;
@@ -1662,79 +1659,6 @@ export default function TVPage({
                 onSample={handleSample}
                 onProgressSaved={handleProgressSaved}
                 webviewRef={webviewRef}
-                getHarvestTargets={() =>
-                  buildHarvestTargets({
-                    sources: TV_SOURCES,
-                    type: "tv",
-                    tmdbId: item.id,
-                    season: playerEp.season,
-                    episode: playerEp.episode,
-                    tvIds: tmdbEpisodeIds,
-                    isAnime,
-                    anilistId:
-                      anilistSeasons?.find(
-                        (s) => s.seasonNum === selectedSeason,
-                      )?.id ??
-                      anilistData?.id ??
-                      null,
-                    animeEpisode: selectedEp?.episode_number,
-                    dubMode,
-                    apiKey,
-                    titleKey: `tv:${item.id}`,
-                    accentColor: playerAccentColor,
-                    subLang: playerSubLang,
-                  })
-                }
-                runtimeS={
-                  (selectedEp?.runtime || details?.episode_run_time?.[0] || 0) *
-                    60 || null
-                }
-                skipSegments={
-                  introSkipMode !== "off" && skipTimings
-                    ? { ...skipTimings, mode: introSkipMode }
-                    : null
-                }
-                upNext={
-                  autoplayCountdown !== null && nextEp
-                    ? {
-                        label: `${t("player.mpv.menu.episodeLabel", {
-                          season: selectedSeason,
-                          episode: nextEp.episode_number,
-                        })} · ${nextEp.name || ""}`,
-                        seconds: autoplayCountdown,
-                        onPlay: playNow,
-                        onCancel: cancelAutoplay,
-                      }
-                    : null
-                }
-                episodes={{
-                  seasons: [
-                    {
-                      number: selectedSeason,
-                      title: t("player.mpv.menu.season", { n: selectedSeason }),
-                      episodes: (currentSeasonEpisodes || []).map((e) => ({
-                        number: e.episode_number,
-                        title: e.name,
-                        current:
-                          e.episode_number === selectedEp?.episode_number,
-                        disabled: restricted || isUnreleased(e.air_date),
-                      })),
-                    },
-                  ],
-                  onPick: (_season, number) => {
-                    const ep = currentSeasonEpisodes?.find(
-                      (e) => e.episode_number === number,
-                    );
-                    if (ep && !restricted && !isUnreleased(ep.air_date))
-                      playEpisode(ep);
-                  },
-                }}
-                subtitleQuery={{
-                  tmdbId: item.id,
-                  mediaType: "tv",
-                  season: playerEp.season,
-                  episode: playerEp.episode,
-                }}
               >
                 {autoplayCountdown !== null && (
                   <div

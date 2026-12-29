@@ -1,6 +1,6 @@
 // ── The source pages to look for a stream in (Phase 4) ────────────────────────
 // Every source's page URL for one title / episode, in the chain's order, for
-// the mpv harvest (useHarvest). The same URLs the embed player would load:
+// the stream finder (useHarvest). The same URLs the embed player would load:
 // TMDB, IMDb or Kinopoisk ids as each source wants, and the anime route
 // (AniList id) on sources that have one. HiAnime (async, its own resolver)
 // isn't searched here; the embed player still has it.

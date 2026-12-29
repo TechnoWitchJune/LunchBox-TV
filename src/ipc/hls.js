@@ -86,7 +86,7 @@ function rewriteMaster(text, baseUrl, mapUri, keep = () => true) {
       pendingInf = t;
       continue;
     }
-    // Trick-play renditions are no use to mpv.
+    // Trick-play renditions are no use to the player.
     if (t.startsWith("#EXT-X-I-FRAME-STREAM-INF")) continue;
     if (t.startsWith("#")) {
       out.push(
@@ -113,7 +113,7 @@ function rewriteMaster(text, baseUrl, mapUri, keep = () => true) {
 /**
  * Rewrite a media playlist: segments, init sections and keys go through the
  * relay. Segments get neutral names (`.ts`, or `.m4s` for fMP4) whatever the
- * host called them (`.jpg`, `.js`, `.html`…), so mpv's demuxer accepts them.
+ * host called them (`.jpg`, `.js`, `.html`…), so players' demuxers accept them.
  * @param mapUri (absoluteUrl, kind: "segment"|"init"|"key"|"playlist", ext)
  * @returns {{ text, durationS, segments, fmp4, ended, encrypted }}
  */

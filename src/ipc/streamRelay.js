@@ -1,5 +1,5 @@
 // ── Stream relay (Phase 4) ────────────────────────────────────────────────────
-// mpv plays every captured stream through this local server. The relay fetches
+// Our player plays every captured stream through this local server. The relay fetches
 // with the profile's player session (Chromium's network stack: its TLS, its
 // cookies), adds the Referer / Origin / User-Agent the page used, rewrites
 // playlists so every variant, segment and key comes back here under a neutral
@@ -110,7 +110,7 @@ function ref(entry, url) {
   if (n == null) {
     if (entry.urls.length >= URLS_PER_ENTRY_MAX) {
       // A very long or live stream: start over (old numbers go stale, which
-      // only matters for segments mpv already played).
+      // only matters for segments already played).
       entry.urls = [];
       entry.byUrl.clear();
     }
@@ -141,7 +141,7 @@ async function checkPlaylist(entry, url) {
 
 /**
  * Fetch the master, check each variant, measure the duration. Cached on the
- * entry: mpv re-reads the master on every reload (quality change, seek after
+ * entry: the player re-reads the master on every reload (quality change, seek after
  * a reconnect).
  */
 async function inspect(entry) {
@@ -208,7 +208,7 @@ async function inspect(entry) {
   return entry.inspected;
 }
 
-/** Variants mpv is offered: the ones that load, under the cap, or the pin. */
+/** Variants the player is offered: the ones that load, under the cap, or the pin. */
 function keptVariants(entry) {
   const ok = (entry.variants || []).filter((v) => v.ok);
   if (entry.pin != null) {
@@ -360,7 +360,7 @@ function ensureServer() {
  * Register a captured stream.
  * @param {{ url, partition, meta: { referer, origin, userAgent },
  *   kind?: "hls"|"file", maxHeight? }} o
- * @returns {Promise<{ id, url }>} the URL mpv should open
+ * @returns {Promise<{ id, url }>} the URL the player should open
  */
 async function open({
   url,

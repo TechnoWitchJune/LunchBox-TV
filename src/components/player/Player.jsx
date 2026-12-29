@@ -1,15 +1,12 @@
 // ── <Player> ──────────────────────────────────────────────────────────────────
 // One player surface for movies and episodes (design §7.1).
 //
-// Phase 4: everything plays in mpv first (<MpvStage>: find a stream in hidden
-// source pages, play it through the relay in mpv + uosc). When no stream
-// turns up in time, the embed player below takes over, starting with the
-// best page the search saw (`EmbedPlayer`: the source's own page in a
-// <webview>, with the source chain, then Tier 5 sites).
+// The source's own page in a <webview>, with the source chain, then Tier 5
+// sites. (Phase 4 will add our own in-app player in front of it, fed by the
+// stream finder in useHarvest.js and the relay.)
 //
 // Mount it only while playing; unmounting stops playback. Page-specific
-// extras for the embed player (TV autoplay overlay, AniSkip prompt) are
-// passed as children; mpv gets the same as data (`upNext`, `skip`).
+// extras (TV autoplay overlay, AniSkip prompt) are passed as children.
 // Pages that need the guest directly can pass their own `webviewRef`.
 
 import { useState, useEffect, useRef } from "react";
@@ -24,7 +21,7 @@ import {
   CLEAN_USER_AGENT,
   sourceUsesCleanUa,
 } from "../../utils/api";
-import { storage, STORAGE_KEYS, setFailoverSource } from "../../utils/storage";
+import { storage, STORAGE_KEYS } from "../../utils/storage";
 import {
   GAMEPAD_PLAYER_SCRIPT,
   gamepadPollJs,
@@ -41,7 +38,6 @@ import {
   resumeTarget,
 } from "./progress";
 import { useSourceChain } from "./useSourceChain";
-import MpvStage from "./MpvStage";
 import SitePadCursor from "./SitePadCursor";
 import { rankSites, siteUrl, siteHost, tier5Headings } from "../../utils/tier5";
 
@@ -111,7 +107,7 @@ function useGamepadEnabled() {
  * @param {object|null} [props.tier5Media]  { type, tmdbId, seasonId?,
  *   episodeId? } for "Watch on ⟨site⟩" when no source plays (Tier 5)
  */
-function EmbedPlayer({
+export default function Player({
   stream,
   directUrl,
   streamKey,
@@ -804,94 +800,6 @@ function EmbedPlayer({
       </button>
 
       {children}
-    </div>
-  );
-}
-
-// ── Which player ────────────────────────────────────────────────────────────
-
-let mpvCheck = null; // Promise<boolean>, once per run (Settings resets it)
-export function resetMpvCheck() {
-  mpvCheck = null;
-}
-function mpvAvailable() {
-  if (!mpvCheck) {
-    const path = storage.get(STORAGE_KEYS.MPV_PATH) || "";
-    mpvCheck = Promise.resolve(window.electron?.mpv?.available?.(path))
-      .then((r) => !!r?.ok)
-      .catch(() => false);
-  }
-  return mpvCheck;
-}
-
-/** "mpv" | "web" | null (still checking). */
-function useBackend() {
-  const wanted = storage.get(STORAGE_KEYS.PLAYER_BACKEND) || "mpv";
-  const [backend, setBackend] = useState(wanted === "web" ? "web" : null);
-  useEffect(() => {
-    if (wanted === "web") return;
-    let alive = true;
-    mpvAvailable().then((ok) => alive && setBackend(ok ? "mpv" : "web"));
-    return () => {
-      alive = false;
-    };
-  }, [wanted]);
-  return backend;
-}
-
-/**
- * Props as for EmbedPlayer, plus for mpv:
- * @param {() => Promise<Array<{id, url, cleanUa}>>} [props.getHarvestTargets]
- *   the source pages to look for a stream in; without it, the embed player
- * @param {number|null} [props.runtimeS]   TMDB runtime (content check)
- * @param {object|null} [props.skipSegments] AniSkip { intro, outro, mode }
- * @param {object|null} [props.upNext]     { label, seconds, onPlay, onCancel }
- * @param {object|null} [props.episodes]   { seasons, onPick(season, ep) }
- * @param {object|null} [props.subtitleQuery] { tmdbId, mediaType, season, episode }
- * @param {React.MutableRefObject} [props.controlRef] { mode, seek } while
- *   mpv plays
- */
-export default function Player(props) {
-  const { chainKey, titleKey, getHarvestTargets } = props;
-  const backend = useBackend();
-  const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
-  // The embed player took over for this chainKey (mpv found nothing).
-  const [embedFor, setEmbedFor] = useState(null);
-  const useMpv =
-    backend === "mpv" &&
-    !!getHarvestTargets &&
-    !!chainKey &&
-    embedFor !== chainKey;
-
-  // (MpvStage switches the app's own pad navigation off once mpv is open,
-  // as EmbedPlayer does for its guest.)
-
-  // Full-window layout, as EmbedPlayer's "filled".
-  useEffect(() => {
-    if (!useMpv) return;
-    const root = document.documentElement;
-    root.setAttribute("data-player-filled", "1");
-    return () => root.removeAttribute("data-player-filled");
-  }, [useMpv]);
-
-  if (backend === null && getHarvestTargets && chainKey) {
-    return <div className="player-wrap player-wrap--filled" />;
-  }
-  if (!useMpv) return <EmbedPlayer {...props} />;
-  return (
-    <div className="player-wrap player-wrap--filled" data-player-backend="mpv">
-      <MpvStage
-        {...props}
-        runKey={chainKey}
-        getTargets={getHarvestTargets}
-        partition={partition}
-        onFallback={(candidate) => {
-          // The embed player's chain starts with the page that played.
-          if (candidate && titleKey)
-            setFailoverSource(`chain:${titleKey}`, candidate);
-          setEmbedFor(chainKey);
-        }}
-      />
     </div>
   );
 }

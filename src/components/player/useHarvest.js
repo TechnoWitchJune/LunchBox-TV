@@ -1,4 +1,4 @@
-// ── Finding a stream for mpv (Phase 4) ────────────────────────────────────────
+// ── Finding a stream for our player (Phase 4) ─────────────────────────────────
 // Loads the sources' pages in hidden, muted <webview>s, a few at once, and
 // takes the first stream one of them requests that checks out (relay.info +
 // acceptStream: it loads, and it's as long as the title). Pages get a play
@@ -6,7 +6,9 @@
 // content check) are in utils/harvest.js.
 //
 // The page that played a video but gave no stream we can use is remembered as
-// the best one to show in the embed player if mpv gets nothing.
+// the best one to show in the embed player if nothing usable turns up.
+//
+// Not wired up yet: the in-app player (Phase 4) will host it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {

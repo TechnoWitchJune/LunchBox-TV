@@ -1,7 +1,7 @@
 //   A / Cross          play / pause
 //   D-pad Left/Right    seek -10s / +10s (repeats while held)
 //   D-pad Up/Down       volume down / up (repeats while held)
-//   LB / RB             skip -30s / +30s (as in mpv; decision 3)
+//   LB / RB             skip -30s / +30s (Phase 4 decision 3)
 //   Y / Triangle        toggle fullscreen
 //   B / Circle          exit fullscreen, or request the host navigate back
 //                        (sets window.__gamepadExitRequested)

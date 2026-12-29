@@ -58,7 +58,6 @@ const playerPartitions = require("./src/ipc/playerPartitions");
 const themesIpc = require("./src/ipc/themes");
 const windowPrefs = require("./src/ipc/windowPrefs");
 const streamRelay = require("./src/ipc/streamRelay");
-const mpvIpc = require("./src/ipc/mpv");
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -506,8 +505,8 @@ function setupPlayerSession(playerSession) {
       // Pass through + notify renderer
       const mw = getMainWindow();
       if (mw && !mw.isDestroyed()) {
-        // Which page found it: the hidden pages that look for a stream for
-        // mpv (Phase 4) each listen for their own.
+        // Which page found it: the hidden pages that look for a stream
+        // (useHarvest) each listen for their own.
         if (details.webContentsId != null)
           mw.webContents.send("media-found", {
             url,
@@ -744,7 +743,6 @@ streamRelay.register({
     return true;
   },
 });
-mpvIpc.register(getMainWindow, { relayUrlBase: streamRelay.urlBase });
 
 // get-block-stats lives with its data
 ipcMain.handle("get-block-stats", () => blockStats.getBlockStats());

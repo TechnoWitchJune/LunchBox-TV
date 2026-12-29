@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld("electron", {
     return () => ipcRenderer.removeListener("media-found", h);
   },
 
-  // Stream relay + mpv (Phase 4, src/ipc/streamRelay.js, src/ipc/mpv.js)
+  // Stream relay (Phase 4, src/ipc/streamRelay.js)
   relay: {
     open: (o) => ipcRenderer.invoke("relay-open", o),
     info: (id) => ipcRenderer.invoke("relay-info", id),
@@ -28,21 +28,6 @@ contextBridge.exposeInMainWorld("electron", {
     setVariant: (id, index) =>
       ipcRenderer.invoke("relay-set-variant", id, index),
     close: (id) => ipcRenderer.invoke("relay-close", id),
-  },
-  mpv: {
-    available: (customPath) => ipcRenderer.invoke("mpv-available", customPath),
-    play: (o) => ipcRenderer.invoke("mpv-play", o),
-    command: (args) => ipcRenderer.invoke("mpv-command", args),
-    get: (name) => ipcRenderer.invoke("mpv-get", name),
-    stop: () => ipcRenderer.invoke("mpv-stop"),
-    running: () => ipcRenderer.invoke("mpv-running"),
-    padLog: (line, fresh) =>
-      ipcRenderer.send("mpv-pad-log", String(line), !!fresh),
-    onEvent: (cb) => {
-      const h = (_, ev) => cb(ev);
-      ipcRenderer.on("mpv-event", h);
-      return () => ipcRenderer.removeListener("mpv-event", h);
-    },
   },
 
   // A player page or frame on FMHY's unsafe list was blocked:

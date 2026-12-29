@@ -1,4 +1,4 @@
-// ── Finding a stream for mpv: the rules (Phase 4) ─────────────────────────────
+// ── Finding a stream for our player: the rules (Phase 4) ──────────────────────
 // Pure parts of the harvest (useHarvest.js runs it): which sources to try
 // first, whether a captured stream is the title (not an ad or a trailer), and
 // how each attempt teaches the order for next time.
@@ -9,7 +9,7 @@ export const PARALLEL = 3;
 export const EXTRA_AT = [10000, 18000];
 /** One source's page gets this long to give up a stream. */
 export const SOURCE_MS = 25000;
-/** Give up on mpv after this and play the best page in the embed player. */
+/** Give up after this and play the best page in the embed player. */
 export const TOTAL_MS = 60000;
 /** Nudges (play / centre click) at these ages of a page, ms. */
 export const NUDGE_AT = [6000, 12000, 18000];
