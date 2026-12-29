@@ -7,7 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BackIcon, SubtitlesIcon } from "../Icons";
+import { BackIcon, SettingsIcon } from "../Icons";
 import { formatTime } from "../../utils/playerInput";
 
 const Svg = ({ children, size = 26 }) => (
@@ -55,12 +55,27 @@ const NextGlyph = () => (
     <rect x="16" y="6" width="2.4" height="12" rx="1" />
   </Svg>
 );
-const ListGlyph = () => (
-  <Svg>
-    <rect x="3" y="5" width="18" height="2.4" rx="1" />
-    <rect x="3" y="10.8" width="18" height="2.4" rx="1" />
-    <rect x="3" y="16.6" width="12" height="2.4" rx="1" />
-  </Svg>
+// Episodes: two screens, one behind the other (like the pad's View button).
+const EpisodesGlyph = () => (
+  <svg
+    width={26}
+    height={26}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M8 7.5V5.5a1.5 1.5 0 0 1 1.5-1.5h10A1.5 1.5 0 0 1 21 5.5v7a1.5 1.5 0 0 1-1.5 1.5h-2" />
+    <rect x="3" y="9" width="14" height="11" rx="1.5" />
+  </svg>
+);
+// Settings (quality, subtitles, sub / dub): a gear.
+const GearGlyph = () => (
+  <span className="player-btn__icon" aria-hidden="true">
+    <SettingsIcon />
+  </span>
 );
 const VolumeGlyph = ({ level }) => (
   <Svg>
@@ -311,12 +326,12 @@ export default function PlayerChrome({
                     onClick: () => onPanel("episodes"),
                     "data-player-episodes": true,
                   },
-                  <ListGlyph />,
+                  <EpisodesGlyph />,
                   "player.direct.episodes",
                 )}
               {btn(
                 { onClick: () => onPanel("av"), "data-player-av": true },
-                <SubtitlesIcon size={26} />,
+                <GearGlyph />,
                 "player.direct.av",
               )}
               {btn(

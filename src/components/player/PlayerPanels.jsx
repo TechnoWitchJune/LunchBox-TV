@@ -31,8 +31,21 @@ function Row({ selected, onClick, children, disabled, data }) {
   );
 }
 
+// Buttons a menu doesn't use close it, rather than falling through to the
+// app (Y would open Search over the player, View the quick-actions menu).
+const CLOSES_MENU = [BTN.Y, BTN.X, BTN.BACK, BTN.START];
+
 function Panel({ onClose, title, wide, children, onPadButton, data }) {
-  const ref = useDialog(onClose, { onPadButton });
+  const ref = useDialog(onClose, {
+    onPadButton: (i) => {
+      if (onPadButton?.(i)) return true;
+      if (CLOSES_MENU.includes(i)) {
+        onClose();
+        return true;
+      }
+      return false;
+    },
+  });
   // Opened from the controller (the player hides its ring while the
   // controls are down): show the ring where the focus went in.
   const own = useRef(null);
@@ -90,6 +103,7 @@ export function AvPanel({
   level,
   playingLevel,
   onLevel,
+  videoHeight,
 }) {
   const { t } = useTranslation();
   const is = (kind, key) =>
@@ -98,6 +112,8 @@ export function AvPanel({
       (kind === "stream" ? subChoice.id === key : subChoice.url === key));
   const sortedLevels = [...levels].sort((a, b) => b.height - a.height);
   const playing = levels.find((l) => l.index === playingLevel);
+  // The one quality there is: the playlist's height, else the video's own.
+  const onlyHeight = levels[0]?.height || videoHeight || 0;
   return (
     <Panel
       onClose={onClose}
@@ -107,7 +123,11 @@ export function AvPanel({
     >
       <div className="player-panel__cols">
         <section className="player-panel__col" data-av-audio>
-          <div className="player-panel__head">{t("player.direct.audio")}</div>
+          {/* Audio: only when there's a choice (anime sub / dub, or the
+              stream's own tracks). Hidden entirely otherwise. */}
+          {(dub || audioTracks.length > 1) && (
+            <div className="player-panel__head">{t("player.direct.audio")}</div>
+          )}
           {dub && (
             <>
               <Row
@@ -126,27 +146,22 @@ export function AvPanel({
               </Row>
             </>
           )}
-          {audioTracks.length > 1
-            ? audioTracks.map((a) => (
-                <Row
-                  key={a.id}
-                  selected={a.id === audioTrack}
-                  onClick={() => onAudio(a.id)}
-                  data={{ "data-av-audio-track": a.id }}
-                >
-                  {a.name}
-                </Row>
-              ))
-            : !dub && (
-                <div className="player-panel__note">
-                  {t("player.direct.oneAudio")}
-                </div>
-              )}
-          {levels.length > 1 && (
+          {audioTracks.length > 1 &&
+            audioTracks.map((a) => (
+              <Row
+                key={a.id}
+                selected={a.id === audioTrack}
+                onClick={() => onAudio(a.id)}
+                data={{ "data-av-audio-track": a.id }}
+              >
+                {a.name}
+              </Row>
+            ))}
+          {/* Quality: always shown. One quality: a single row saying what
+              it is (the detected height when known). */}
+          <div className="player-panel__head">{t("player.direct.quality")}</div>
+          {levels.length > 1 ? (
             <>
-              <div className="player-panel__head">
-                {t("player.direct.quality")}
-              </div>
               <Row
                 selected={level < 0}
                 onClick={() => onLevel(-1)}
@@ -166,6 +181,17 @@ export function AvPanel({
                 </Row>
               ))}
             </>
+          ) : (
+            <Row
+              selected
+              onClick={() => {}}
+              data={{
+                "data-av-quality": onlyHeight || "auto",
+                "data-av-quality-only": true,
+              }}
+            >
+              {onlyHeight ? `${onlyHeight}p` : t("player.direct.auto")}
+            </Row>
           )}
         </section>
         <section className="player-panel__col" data-av-subs>

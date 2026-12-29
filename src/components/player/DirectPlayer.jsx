@@ -1178,9 +1178,6 @@ export default function DirectPlayer(props) {
       {panel === "av" && (
         <AvPanel
           onClose={() => setPanel(null)}
-          audioTracks={hls.audioTracks}
-          audioTrack={hls.audioTrack}
-          onAudio={hls.setAudioTrack}
           dub={props.dub}
           subtitleTracks={hls.subtitleTracks}
           captured={captured}
@@ -1192,6 +1189,10 @@ export default function DirectPlayer(props) {
           onOnline={pickOnline}
           offset={offset}
           onOffset={setOffset}
+          audioTracks={hls.audioTracks}
+          audioTrack={hls.audioTrack}
+          onAudio={hls.setAudioTrack}
+          videoHeight={videoRef.current?.videoHeight || 0}
           levels={hls.levels}
           level={hls.level}
           playingLevel={hls.playingLevel}
