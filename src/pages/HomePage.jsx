@@ -10,7 +10,17 @@ import {
   BookmarkIcon,
   BookmarkFillIcon,
 } from "../components/Icons";
-import { imgUrl, tmdbFetch } from "../utils/api";
+import {
+  imgUrl,
+  tmdbFetch,
+  isAnimeContent,
+  PLAYER_SOURCES,
+  TV_SOURCES,
+} from "../utils/api";
+import { EPISODE_GROUP_IDS } from "../utils/episodeMappings";
+import { buildHarvestTargets } from "../utils/harvestTargets";
+import { storage, STORAGE_KEYS } from "../utils/storage";
+import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
 import { loadHomeLayout, loadHomeViewMode } from "../utils/homeLayout";
 import { useHomeRows, LOCAL_ROWS } from "../utils/useHomeRows";
 import { pickSpotlight } from "../utils/homeRows";
@@ -36,6 +46,7 @@ export default function HomePage({
   isSaved,
   onAddToken,
   onOpenRow,
+  playerSettings,
 }) {
   const { t } = useTranslation();
 
@@ -227,6 +238,8 @@ export default function HomePage({
             toggleSave={toggleSave}
             saved={isSaved ? isSaved(spot.item) : false}
             rating={getRating(spot.item)}
+            restricted={itemRestricted(spot.item)}
+            playerSettings={playerSettings}
           />
         )
       )}
@@ -253,6 +266,8 @@ function Spotlight({
   toggleSave,
   saved,
   rating,
+  restricted,
+  playerSettings,
 }) {
   const { t } = useTranslation();
   const { item, reason } = spot;
@@ -276,6 +291,77 @@ function Spotlight({
     type === "tv"
       ? seriesAction(watch, item.id, details?.seasons ? details : null)
       : movieAction(watch, item.id);
+
+  // A second on Home: start finding the stream the banner's Play would play
+  // (as a details page does). Movies and plain series only: anime and
+  // re-numbered shows need what only their page loads.
+  const season = action.season ?? item.season ?? null;
+  const episode = action.episode ?? item.episode ?? null;
+  const plain =
+    !!details &&
+    !isAnimeContent(item, details) &&
+    !EPISODE_GROUP_IDS[Number(item.id)];
+  const [seasonEps, setSeasonEps] = useState(null); // { season, episodes }
+  useEffect(() => {
+    if (type !== "tv" || !plain || season == null || !apiKey) return;
+    let live = true;
+    tmdbFetch(`/tv/${item.id}/season/${season}`, apiKey)
+      .then((s) => live && setSeasonEps({ season, data: s }))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [type, plain, item.id, season, apiKey]);
+  const ep =
+    type === "tv" && seasonEps?.season === season
+      ? seasonEps.data?.episodes?.find((e) => e.episode_number === episode)
+      : null;
+  const dubMode = storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub";
+  const released = (date) => !date || new Date(date) <= new Date();
+  const preReady =
+    plain &&
+    !restricted &&
+    (type === "movie"
+      ? released(details?.release_date)
+      : !!ep && released(ep.air_date));
+  useDetailsPreSearch({
+    runKey: !preReady
+      ? null
+      : type === "movie"
+        ? `movie:${item.id}|${dubMode}`
+        : `tv:${item.id}:s${season}e${episode}|${dubMode}`,
+    ready: preReady,
+    playing: false,
+    graceMs: 5000,
+    titleKey: `${type}:${item.id}`,
+    runtimeS:
+      type === "movie"
+        ? (details?.runtime || 0) * 60 || null
+        : (ep?.runtime || details?.episode_run_time?.[0] || 0) * 60 || null,
+    getTargets: () =>
+      buildHarvestTargets({
+        sources: type === "movie" ? PLAYER_SOURCES : TV_SOURCES,
+        type,
+        tmdbId: item.id,
+        ...(type === "tv"
+          ? {
+              season,
+              episode,
+              tvIds:
+                seasonEps?.data?.id && ep?.id
+                  ? { seasonId: seasonEps.data.id, episodeId: ep.id }
+                  : null,
+            }
+          : {}),
+        isAnime: false,
+        dubMode,
+        apiKey,
+        titleKey: `${type}:${item.id}`,
+        accentColor: playerSettings?.accentColor ?? null,
+        subLang: playerSettings?.subtitleLang ?? null,
+      }),
+  });
+
   const play = () =>
     onSelect(
       withIntent(item, {

@@ -892,6 +892,7 @@ export default function App() {
           >
             {page === "home" && (
               <HomePage
+                playerSettings={playerSettings}
                 trending={trending}
                 trendingTV={trendingTV}
                 loading={loadingHome}

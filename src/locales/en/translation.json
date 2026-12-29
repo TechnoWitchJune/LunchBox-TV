@@ -653,7 +653,7 @@
       "startTitle": "Start sooner",
       "startDesc": "Find the stream before you press Play, so it starts in about a second. Each search loads one source page in the background; turn these off on a slow TV box or a metered connection.",
       "preDetails": "On a title's page",
-      "preDetailsDesc": "After a second on a movie or show, start finding what Play would play.",
+      "preDetailsDesc": "After a second on a movie or show (or on Home, for the banner), start finding what Play would play.",
       "preNext": "Next episode",
       "preNextDesc": "Once three quarters of an episode has played, start finding the next one.",
       "subsTitle": "Subtitles",

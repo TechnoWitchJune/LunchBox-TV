@@ -29,6 +29,13 @@ export const preSearchOn = (which) =>
 //   claimed, activeIds }  status: "targets" | "finding" | "found" | "gaveUp"
 let job = null;
 const subs = new Set();
+// Into the harvest's debug log (window.__lbxHarvestLog).
+const note = (event, runKey, extra = {}) => {
+  if (typeof window === "undefined") return;
+  const l = (window.__lbxHarvestLog ||= []);
+  l.push({ at: Date.now(), event: `pre-${event}`, runKey, ...extra });
+  if (l.length > 80) l.splice(0, l.length - 80);
+};
 const emit = () => subs.forEach((fn) => fn());
 const patch = (j, p) => {
   if (job !== j) return null;
@@ -63,7 +70,11 @@ export function requestPreSearch({
   reason,
 }) {
   if (!runKey || !getTargets) return;
-  if (job?.runKey === runKey && job.status !== "gaveUp" && !stale(job)) return;
+  note("request", runKey, { reason, had: job?.runKey, status: job?.status });
+  if (job?.runKey === runKey && job.status !== "gaveUp" && !stale(job)) {
+    job.wantedAt = Date.now(); // still wanted (cancelPreSearchSoon)
+    return;
+  }
   if (job && !job.claimed) closeRelay(job.found);
   const j = (job = {
     runKey,
@@ -76,26 +87,44 @@ export function requestPreSearch({
     at: Date.now(),
     claimed: false,
     activeIds: [],
+    wantedAt: Date.now(),
   });
   emit();
   Promise.resolve()
     .then(getTargets)
     .then((list) => {
       const targets = (list || []).filter((x) => x?.url);
+      note("targets", runKey, { n: targets.length });
       patch(
         j,
         targets.length ? { targets, status: "finding" } : { status: "gaveUp" },
       );
     })
-    .catch(() => patch(j, { status: "gaveUp" }));
+    .catch((e) => {
+      note("targets-failed", runKey, { why: String(e?.message || e) });
+      patch(j, { status: "gaveUp" });
+    });
 }
 
 /** Stop the pre-search (for `runKey` only, if given) unless a player has it. */
 export function cancelPreSearch(runKey = null) {
   if (!job || job.claimed || (runKey && job.runKey !== runKey)) return;
+  note("cancel", job.runKey);
   closeRelay(job.found);
   job = null;
   emit();
+}
+
+/**
+ * Cancel after `ms` unless it's asked for again (or claimed) by then: Home
+ * hands its search to the details page / player that opens next.
+ */
+export function cancelPreSearchSoon(runKey, ms) {
+  const at = Date.now();
+  setTimeout(() => {
+    if (job?.runKey === runKey && !job.claimed && job.wantedAt <= at)
+      cancelPreSearch(runKey);
+  }, ms);
 }
 
 /**

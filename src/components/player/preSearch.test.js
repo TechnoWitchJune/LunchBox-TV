@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 import {
   requestPreSearch,
   cancelPreSearch,
+  cancelPreSearchSoon,
   claimPreSearch,
   releasePreSearch,
   preSearchFound,
@@ -109,6 +110,20 @@ describe("preSearch", () => {
     expect(claimPreSearch("b")).toBeNull();
     expect(getPreSearch()).toBeNull();
     expect(closed).toEqual(["r7"]);
+  });
+
+  it("leaving Home: kept a while for whoever asks for it next", async () => {
+    vi.useFakeTimers();
+    requestPreSearch({ runKey: "a", getTargets: async () => targets });
+    await vi.advanceTimersByTimeAsync(0);
+    cancelPreSearchSoon("a", 5000);
+    vi.advanceTimersByTime(1000);
+    requestPreSearch({ runKey: "a", getTargets: async () => targets }); // the details page
+    vi.advanceTimersByTime(5000);
+    expect(getPreSearch()?.runKey).toBe("a");
+    cancelPreSearchSoon("a", 5000);
+    vi.advanceTimersByTime(5001);
+    expect(getPreSearch()).toBeNull(); // nobody asked again
   });
 
   it("cancel only for its own title", async () => {
