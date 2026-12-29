@@ -7,7 +7,7 @@
 //   EpisodesPanel season tabs (LB / RB) and the season's episodes.
 //   MorePanel     Picture in picture, Download, Open in external player.
 
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useDialog } from "../../utils/useDialog";
 import { setGamepadFocus } from "../../utils/focusEngine";
@@ -33,12 +33,20 @@ function Row({ selected, onClick, children, disabled, data }) {
 
 // Buttons a menu doesn't use close it, rather than falling through to the
 // app (Y would open Search over the player, View the quick-actions menu).
-const CLOSES_MENU = [BTN.Y, BTN.X, BTN.BACK, BTN.START];
+const CLOSES_MENU = [BTN.Y, BTN.BACK, BTN.START];
+
+/** X in a menu: the player's play / pause (the menu stays open). */
+export const PanelPlayPause = createContext(null);
 
 function Panel({ onClose, title, wide, children, onPadButton, data }) {
+  const playPause = useContext(PanelPlayPause);
   const ref = useDialog(onClose, {
     onPadButton: (i) => {
       if (onPadButton?.(i)) return true;
+      if (i === BTN.X && playPause) {
+        playPause();
+        return true;
+      }
       if (CLOSES_MENU.includes(i)) {
         onClose();
         return true;

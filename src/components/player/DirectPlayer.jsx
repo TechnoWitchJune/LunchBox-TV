@@ -48,7 +48,12 @@ import {
   sendWatchingActivity,
 } from "../../utils/discordPresence";
 import PlayerChrome from "./PlayerChrome";
-import { AvPanel, EpisodesPanel, MorePanel } from "./PlayerPanels";
+import {
+  AvPanel,
+  EpisodesPanel,
+  MorePanel,
+  PanelPlayPause,
+} from "./PlayerPanels";
 import {
   readSubStyle,
   subStyleCss,
@@ -1236,72 +1241,74 @@ export default function DirectPlayer(props) {
         </div>
       )}
 
-      {panel === "av" && (
-        <AvPanel
-          onClose={() => setPanel(null)}
-          dub={props.dub}
-          subtitleTracks={hls.subtitleTracks}
-          captured={captured}
-          subChoice={subChoice}
-          onSub={pickSub}
-          canSearch={!!props.subtitleQuery?.tmdbId}
-          online={online}
-          onSearch={searchOnline}
-          onOnline={pickOnline}
-          offset={offset}
-          onOffset={setOffset}
-          audioTracks={hls.audioTracks}
-          audioTrack={hls.audioTrack}
-          onAudio={hls.setAudioTrack}
-          videoHeight={videoRef.current?.videoHeight || 0}
-          levels={hls.levels}
-          level={hls.level}
-          playingLevel={hls.playingLevel}
-          onLevel={hls.setLevel}
-        />
-      )}
-      {panel === "episodes" && hasEpisodes && (
-        <EpisodesPanel
-          onClose={() => setPanel(null)}
-          episodes={episodes}
-          onPick={(n) => {
-            setPanel(null);
-            autoRun.lastInput = Date.now();
-            episodes.onPick?.(n);
-          }}
-        />
-      )}
-      {panel === "more" && (
-        <MorePanel
-          onClose={() => setPanel(null)}
-          onPip={() => {
-            setPanel(null);
-            videoRef.current?.requestPictureInPicture?.().catch(() => {});
-          }}
-          download={props.download}
-          onDownload={() => {
-            setPanel(null);
-            if (props.download) props.onGoToDownload?.(props.download.id);
-            else props.onDownload?.();
-          }}
-          onExternal={async () => {
-            setPanel(null);
-            const r = await window.electron
-              ?.openStreamExternal?.({
-                url: found?.originalUrl,
-                title: subtitle ? `${title} · ${subtitle}` : title,
-                subtitles: [],
-              })
-              .catch(() => null);
-            setFlash({
-              text: r?.ok
-                ? t("player.direct.openedExternal")
-                : r?.error || t("player.direct.externalFailed"),
-              at: Date.now(),
-            });
-          }}
-        />
-      )}
+      <PanelPlayPause.Provider value={togglePause}>
+        {panel === "av" && (
+          <AvPanel
+            onClose={() => setPanel(null)}
+            dub={props.dub}
+            subtitleTracks={hls.subtitleTracks}
+            captured={captured}
+            subChoice={subChoice}
+            onSub={pickSub}
+            canSearch={!!props.subtitleQuery?.tmdbId}
+            online={online}
+            onSearch={searchOnline}
+            onOnline={pickOnline}
+            offset={offset}
+            onOffset={setOffset}
+            audioTracks={hls.audioTracks}
+            audioTrack={hls.audioTrack}
+            onAudio={hls.setAudioTrack}
+            videoHeight={videoRef.current?.videoHeight || 0}
+            levels={hls.levels}
+            level={hls.level}
+            playingLevel={hls.playingLevel}
+            onLevel={hls.setLevel}
+          />
+        )}
+        {panel === "episodes" && hasEpisodes && (
+          <EpisodesPanel
+            onClose={() => setPanel(null)}
+            episodes={episodes}
+            onPick={(n) => {
+              setPanel(null);
+              autoRun.lastInput = Date.now();
+              episodes.onPick?.(n);
+            }}
+          />
+        )}
+        {panel === "more" && (
+          <MorePanel
+            onClose={() => setPanel(null)}
+            onPip={() => {
+              setPanel(null);
+              videoRef.current?.requestPictureInPicture?.().catch(() => {});
+            }}
+            download={props.download}
+            onDownload={() => {
+              setPanel(null);
+              if (props.download) props.onGoToDownload?.(props.download.id);
+              else props.onDownload?.();
+            }}
+            onExternal={async () => {
+              setPanel(null);
+              const r = await window.electron
+                ?.openStreamExternal?.({
+                  url: found?.originalUrl,
+                  title: subtitle ? `${title} · ${subtitle}` : title,
+                  subtitles: [],
+                })
+                .catch(() => null);
+              setFlash({
+                text: r?.ok
+                  ? t("player.direct.openedExternal")
+                  : r?.error || t("player.direct.externalFailed"),
+                at: Date.now(),
+              });
+            }}
+          />
+        )}
+      </PanelPlayPause.Provider>
     </div>
   );
 }
