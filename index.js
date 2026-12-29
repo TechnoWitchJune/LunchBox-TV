@@ -45,6 +45,7 @@ const siteTweaks = require("./src/ipc/siteTweaks");
 const { installNavGuard } = require("./src/ipc/navGuard");
 const adblock = require("./src/ipc/adblock");
 const registryIpc = require("./src/ipc/registry");
+const sourceDefsIpc = require("./src/ipc/sourceDefs");
 const storageIpc = require("./src/ipc/storage");
 const downloadsIpc = require("./src/ipc/downloads");
 const downloaderInstall = require("./src/ipc/downloaderInstall");
@@ -324,8 +325,8 @@ ipcMain.on("get-clean-user-agent", (event) => {
 // window.open() on the first click and show "Remove sandboxing to enable
 // playback" when it returns null. For those hosts, hand out a real but
 // hidden, stopped window instead (window.open succeeds, nothing is shown).
-// Add a host here if another player shows the same message.
-const POPUP_STUB_HOSTS = ["vidrift.net", "vidrift.in"];
+// The hosts come from the source definitions (sources/sources.json,
+// `embed.popup_stub_hosts`, plus that source's current domain).
 
 function urlMatchesHosts(url, hosts) {
   try {
@@ -338,7 +339,7 @@ function urlMatchesHosts(url, hosts) {
 
 function installPopupHandler(wc) {
   wc.setWindowOpenHandler(() => {
-    if (!urlMatchesHosts(wc.getURL(), POPUP_STUB_HOSTS)) {
+    if (!urlMatchesHosts(wc.getURL(), sourceDefsIpc.popupStubHosts())) {
       return { action: "deny" };
     }
     return {
@@ -738,6 +739,8 @@ discordRpc.register(ipcMain);
 libraryIpc.register(getMainWindow);
 themesIpc.register(getMainWindow);
 registryIpc.register();
+sourceDefsIpc.register();
+siteTweaks.setHostFor(sourceDefsIpc.hostFor);
 windowPrefs.register(getMainWindow);
 streamRelay.register({
   metaFor: playerIpc.streamMetaFor,
@@ -952,6 +955,8 @@ if (!gotTheLock) {
     adblock.init();
     // FMHY registry: sync now if stale, then every 12 h (Phase 3 WP2).
     registryIpc.init();
+    // Signed source definitions: check for a newer bundle (Phase 4 WP1).
+    sourceDefsIpc.init();
     // Carry the shared pre-profiles player cookies (captcha clearances…)
     // into each profile once, before any player loads. Bounded so a slow
     // disk can't hold up startup.

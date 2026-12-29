@@ -916,6 +916,221 @@ function PlayerProfileSection() {
   );
 }
 
+// Source definitions (Phase 4 WP1): which bundle is in effect, the update
+// check, and a hand-set address per source (beats any bundle).
+function SourceDomainRow({ d, onSave }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(d.override || "");
+  const [err, setErr] = useState(null);
+  useEffect(() => setValue(d.override || ""), [d.override]);
+  const save = async (next) => {
+    setErr(null);
+    const r = await onSave(d.id, next);
+    if (r?.error) setErr(t("settings.sourceDefs.badDomain"));
+  };
+  const dirty = value.trim() !== (d.override || "");
+  return (
+    <div data-source-domain={d.id} style={{ marginBottom: "0.625rem" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.5rem",
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            width: "7rem",
+            fontSize: "0.8125rem",
+            color: "var(--text2)",
+          }}
+        >
+          {d.label}
+        </span>
+        <input
+          className="apikey-input"
+          style={{ flex: 1, minWidth: "12rem", marginBottom: 0 }}
+          placeholder={d.base}
+          value={value}
+          spellCheck={false}
+          aria-label={t("settings.sourceDefs.domainFor", { name: d.label })}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && dirty) save(value.trim());
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-source-domain-save
+          disabled={!dirty}
+          onClick={() => save(value.trim())}
+        >
+          {t("settings.sourceDefs.save")}
+        </button>
+        {d.override && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-source-domain-reset
+            onClick={() => save(null)}
+          >
+            {t("settings.sourceDefs.reset")}
+          </button>
+        )}
+      </div>
+      {err && (
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--red, #e5484d)",
+            margin: "0.25rem 0 0 7.5rem",
+          }}
+        >
+          {err}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SourceDefsSection() {
+  const { t } = useTranslation();
+  const api = window.electron?.sourceDefs;
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [showDomains, setShowDomains] = useState(false);
+  useEffect(() => {
+    api
+      ?.status()
+      .then(setSt)
+      .catch(() => {});
+  }, [api]);
+  if (!api) return null;
+
+  const updateNow = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.updateNow();
+      setSt(r);
+      const s = r?.last?.status;
+      setMsg(
+        s === "updated"
+          ? t("settings.sourceDefs.updated")
+          : s === "up-to-date" || s === "not-modified"
+            ? t("settings.sourceDefs.upToDate")
+            : t("settings.sourceDefs.failed"),
+      );
+    } catch {
+      setMsg(t("settings.sourceDefs.failed"));
+    }
+    setBusy(false);
+  };
+  const saveDomain = async (id, url) => {
+    const r = await api.setDomain(id, url);
+    if (r) setSt(r);
+    return r;
+  };
+
+  const date = (v) =>
+    v
+      ? new Date(v).toLocaleDateString(undefined, { dateStyle: "medium" })
+      : null;
+  const overridden = st?.domains?.filter((d) => d.override).length || 0;
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-source-defs-settings>
+      <div className="settings-section-title">
+        {t("settings.sourceDefs.title")}
+      </div>
+      <div
+        style={{
+          fontSize: "0.8125rem",
+          color: "var(--text3)",
+          marginBottom: "1rem",
+          lineHeight: 1.6,
+        }}
+      >
+        {t("settings.sourceDefs.desc")}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.75rem",
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{ fontSize: "0.8125rem", color: "var(--text2)" }}
+          data-source-defs-status
+        >
+          {st
+            ? t("settings.sourceDefs.status", {
+                version: st.version,
+                when:
+                  date(st.updated && `${st.updated}T00:00:00`) ||
+                  t("settings.fmhy.never"),
+              })
+            : ""}
+          {st && !st.remoteEnabled
+            ? ` · ${t("settings.sourceDefs.remoteOff")}`
+            : ""}
+        </span>
+        {st?.remoteEnabled && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-source-defs-update
+            disabled={busy || st?.syncing}
+            onClick={updateNow}
+          >
+            {busy
+              ? t("settings.sourceDefs.checking")
+              : t("settings.sourceDefs.updateNow")}
+          </button>
+        )}
+        {msg && (
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
+            {msg}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        style={{ marginTop: "1rem" }}
+        data-source-domains-toggle
+        aria-expanded={showDomains}
+        onClick={() => setShowDomains((v) => !v)}
+      >
+        {overridden
+          ? t("settings.sourceDefs.domainsCount", { count: overridden })
+          : t("settings.sourceDefs.domains")}
+      </button>
+      {showDomains && st?.domains && (
+        <div style={{ marginTop: "1rem" }} data-source-domains>
+          <div
+            style={{
+              fontSize: "0.8125rem",
+              color: "var(--text3)",
+              marginBottom: "0.75rem",
+              lineHeight: 1.6,
+            }}
+          >
+            {t("settings.sourceDefs.domainsDesc")}
+          </div>
+          {st.domains.map((d) => (
+            <SourceDomainRow key={d.id} d={d} onSave={saveDomain} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FmhySection() {
   const { t } = useTranslation();
   const [st, setSt] = useState(null);
@@ -5034,6 +5249,8 @@ export default function SettingsPage({
                 </div>
                 <Divider />
                 <FmhySection />
+                <Divider />
+                <SourceDefsSection />
                 <Divider />
                 <DiscordRpcSection />
               </Pane>

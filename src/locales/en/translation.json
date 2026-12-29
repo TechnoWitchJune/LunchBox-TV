@@ -618,6 +618,25 @@
       "syncNow": "Download now",
       "syncing": "Downloading…"
     },
+    "sourceDefs": {
+      "title": "Source definitions",
+      "desc": "Where each built-in source lives and how its links are built. When a source moves to a new address, a signed update fixes it without a new app version. You can also set an address yourself.",
+      "status": "Version {{version}} · updated {{when}}",
+      "remoteOff": "online updates are off in this build",
+      "updateNow": "Check for updates",
+      "checking": "Checking…",
+      "updated": "Updated",
+      "upToDate": "Already up to date",
+      "failed": "Couldn't check. Will try again later",
+      "domains": "Source addresses",
+      "domainsCount_one": "Source addresses ({{count}} changed)",
+      "domainsCount_other": "Source addresses ({{count}} changed)",
+      "domainsDesc": "Only change these if a source has moved and the update hasn't caught up. Enter the new address, like https://example.com. Your address wins over any update until you reset it.",
+      "domainFor": "Address for {{name}}",
+      "save": "Save",
+      "reset": "Reset",
+      "badDomain": "That isn't an https:// address (just the site, no path)."
+    },
     "player": {
       "title": "Player",
       "desc": "LunchBox TV finds a stream for what you pick and plays it in its own player, with the same controls on every source. If no stream turns up, the source's own web player takes over.",

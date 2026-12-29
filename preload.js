@@ -181,6 +181,21 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
+  // Source definitions (Phase 4 WP1): the bundle in effect at startup, the
+  // update check, and hand-set domains.
+  sourceDefs: {
+    initial: ipcRenderer.sendSync("source-defs-initial"),
+    onChanged: (cb) => {
+      const h = (_, bundle) => cb(bundle);
+      ipcRenderer.on("source-defs-changed", h);
+      return () => ipcRenderer.removeListener("source-defs-changed", h);
+    },
+    status: () => ipcRenderer.invoke("source-defs-status"),
+    updateNow: () => ipcRenderer.invoke("source-defs-update-now"),
+    setDomain: (id, url) =>
+      ipcRenderer.invoke("source-defs-set-domain", id, url),
+  },
+
   // FMHY registry (Phase 3)
   registry: {
     status: () => ipcRenderer.invoke("registry-status"),

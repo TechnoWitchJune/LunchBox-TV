@@ -3,7 +3,9 @@
 // window) to strip a streaming site down to just its player.
 //
 // Add a new entry to SITE_RULES to tweak another site. `hosts` matches the
-// hostname itself and all its subdomains. Optional `js` runs in the page's
+// hostname itself and all its subdomains; `source` also matches wherever
+// that source currently lives (its definition's base_url, so a rotated or
+// hand-set domain keeps its tweaks). Optional `js` runs in the page's
 // main frame as soon as each navigation commits (site preferences etc.).
 
 // Builds the CSS that hides the whole page except `selector`, which then fills
@@ -61,10 +63,12 @@ const MW_NO_ADS_JS = `(() => {
 const SITE_RULES = [
   {
     // KinoHub: player picker + player only
+    source: "kinohub",
     hosts: ["on.kinohub.vip"],
     css: onlyElementCss("section.player_section"),
   },
   {
+    source: "aether",
     hosts: ["aether.st", "aether.ist"],
     js: MW_NO_ADS_JS,
     css: hideCss(
@@ -84,20 +88,29 @@ const SITE_RULES = [
   // VidSrc: an invisible full-page div at the top z-index swallows the first
   // click for a pop-under (the window is denied, so the click just vanishes).
   {
+    source: "vidsrc",
     hosts: ["vsembed.su"],
     css: hideCss("#dontfoid"),
   },
 
   // try to remove popup ads (doesnt really work)
   {
+    source: "vidnest",
     hosts: ["vidnest.fun"],
     css: hideCss(".popup-selector", "#overlay-id"),
   },
   {
+    source: "frembed",
     hosts: ["frembed.uno"],
     css: hideCss(".popup-selector"),
   },
 ];
+
+let hostFor = () => null;
+/** (sourceId) => current hostname | null, from the source definitions. */
+function setHostFor(fn) {
+  hostFor = typeof fn === "function" ? fn : () => null;
+}
 
 function findRule(url) {
   let host;
@@ -106,9 +119,12 @@ function findRule(url) {
   } catch {
     return null;
   }
+  const matches = (h) => !!h && (host === h || host.endsWith("." + h));
   return (
-    SITE_RULES.find((rule) =>
-      rule.hosts.some((h) => host === h || host.endsWith("." + h)),
+    SITE_RULES.find(
+      (rule) =>
+        rule.hosts.some(matches) ||
+        (rule.source && matches(hostFor(rule.source))),
     ) ?? null
   );
 }
@@ -141,4 +157,4 @@ function attach(wc) {
   wc.on("did-navigate-in-page", apply);
 }
 
-module.exports = { attach, findRule, SITE_RULES, MW_NO_ADS_JS };
+module.exports = { attach, findRule, setHostFor, SITE_RULES, MW_NO_ADS_JS };

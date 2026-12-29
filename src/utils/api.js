@@ -1,3 +1,5 @@
+import BUILT_IN_SOURCES from "../../sources/sources.json";
+import { buildPlayerSources, interceptIds } from "./sourceDefs";
 import { storage, STORAGE_KEYS } from "./storage";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -112,173 +114,47 @@ export const tmdbFetch = async (path, apiKey) => {
   return data;
 };
 
-// Documentation:
-// https://vsembed.su/api/
-// https://peachify.top/
-// https://vidfast.vc
-// https://rentry.co/aetherdomains
-// https://vidrift.net/docs
-// https://vidnest.fun
-// https://devideosrc.co/docs
-// https://frembed.bar/api-docs
-// https://on.kinohub.vip/
-
-// ── Player Sources ────────────────────────────────────────────────────────────
+// ── Player Sources (Phase 4 WP1) ──────────────────────────────────────────────
+// The sources are data: sources/sources.json, one record per source (base URL,
+// URL templates, query parameters, quirks). The main process hands over the
+// bundle in effect at startup (a newer signed download, plus any domain the
+// user set by hand); without it (tests) the built-in copy is used.
+// PLAYER_SOURCES / NEEDS_INTERCEPT are swapped *in place* when a new bundle
+// arrives, so every importer sees the change.
+//
 // supportsProgress: true = executeJavaScript tracking works for this source
 // cleanUserAgent:   true = load this source with the cleaned Chromium UA
 //                   (default Electron UA minus the "Electron/x.y.z" and app
 //                   tokens). Omit/false = Electron's untouched default UA.
-//
-export const PLAYER_SOURCES = [
-  {
-    id: "vidsrc",
-    label: "VidSrc",
-    tag: null,
-    note: null,
-    supportsProgress: true,
-    progressViaFrames: true, // video is in a nested iframe, needs main-process frame query
-    colorParam: null, // vidsrc doesn't support color param
-    langParam: "ds_lang", // ISO 639-1 language code
-    params: {
-      autoplay: "1",
-    },
-    movieUrl: (id) => `https://vsembed.su/embed/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://vsembed.su/embed/tv/${id}/${season}/${ep}`,
-  },
-  {
-    id: "vidfast",
-    label: "Vidfast",
-    tag: null,
-    note: null,
-    supportsProgress: true,
-    cleanUserAgent: true,
-    colorParam: "theme", // hex without # → e.g. "e50914"
-    langParam: "sub",
-    params: {
-      autoPlay: "true",
-      poster: "true",
-      title: "true",
-      pip: "hide",
-    },
-    movieUrl: (id) => `https://vidfast.vc/movie/${id}`,
-    tvUrl: (id, season, ep) => `https://vidfast.vc/tv/${id}/${season}/${ep}`,
-  },
-  {
-    id: "aether",
-    label: "Aether",
-    tag: null,
-    note: "Multi Lang", // Has multiple audio languages
-    supportsProgress: true,
-    colorParam: null,
-    langParam: null,
-    params: {},
-    movieUrl: (id) => `https://aether.st/media/tmdb-movie-${id}`,
-    // P-Stream route: TMDB *season and episode ids*, not numbers. Numbers
-    // silently open S1E1, so without the ids we open the show and let it
-    // resume / pick instead.
-    tvUrl: (id, _season, _ep, ids) =>
-      ids?.seasonId && ids?.episodeId
-        ? `https://aether.st/media/tmdb-tv-${id}/${ids.seasonId}/${ids.episodeId}`
-        : `https://aether.st/media/tmdb-tv-${id}`,
-  },
-  {
-    id: "vidrift",
-    label: "Vidrift",
-    tag: null,
-    note: "Multi Lang, Anime ✓", // Has Anime sub/dub and multi language support but not with anilistId
-    supportsProgress: true,
-    colorParam: "brandColor",
-    langParam: "sub",
-    params: {
-      title: "true",
-      hide: "next,episodes,cast",
-    },
-    movieUrl: (id) => `https://embed.vidrift.net/embed/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://embed.vidrift.net/embed/tv/${id}/${season}/${ep}`,
-  },
-  {
-    id: "vidnest",
-    label: "Vidnest",
-    tag: null, // not anime-only -> works for movies/TV as well
-    note: "Anime ✓",
-    supportsProgress: true,
-    progressViaFrames: false,
-    supportsAnime: true, // has a dedicated anime route (AniList id + sub/dub)
-    colorParam: null, // no accent-colour query param documented
-    langParam: null,
-    params: {},
-    movieUrl: (id) => `https://vidnest.fun/movie/${id}`,
-    tvUrl: (id, season, ep) => `https://vidnest.fun/tv/${id}/${season}/${ep}`,
-    // Anime route: AniList id (not TMDB), episode number, "sub" | "dub"
-    animeUrl: (anilistId, ep, lang) =>
-      `https://vidnest.fun/anime/${anilistId}/${ep}/${lang}`,
-  },
-  {
-    id: "devideosrc",
-    label: "DeVideoSrc",
-    tag: null,
-    note: "🇩🇪",
-    supportsProgress: true,
-    progressViaFrames: true, // player may sit in a nested provider iframe -> main-process frame query
-    skipResetGuard: true, // no quality-change reset -> don't "seek back" after a manual rewind
-    idType: "imdb", // needs an IMDb ID (tt…) instead of the TMDB ID
-    colorParam: "color", // hex WITH # (URLSearchParams encodes it as %23)
-    colorWithHash: true,
-    langParam: null,
-    params: {
-      autoplay: "1",
-      muted: "0",
-    },
-    movieUrl: (id) => `https://devideosrc.co/custom/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://devideosrc.co/custom/serial/${id}/${season}/${ep}`,
-  },
-  {
-    id: "frembed",
-    label: "Frembed",
-    tag: null, // movies, TV and anime (anime uses the normal movie/serie endpoints)
-    note: "🇫🇷",
-    supportsProgress: true,
-    progressViaFrames: true,
-    skipResetGuard: true, // no quality-change reset -> don't "seek back" after a manual rewind
-    colorParam: null,
-    langParam: null,
-    params: {},
-    movieUrl: (id) => `https://frembed.uno/embed/movie/${id}`,
-    tvUrl: (id, season, ep) =>
-      `https://frembed.uno/embed/serie/${id}?sa=${season}&epi=${ep}`,
-  },
-  {
-    id: "kinohub",
-    label: "KinoHub",
-    tag: null,
-    note: "🇷🇺",
-    supportsProgress: true,
-    progressViaFrames: true, // player may sit in a nested iframe -> main-process frame query
-    idType: "kinopoisk", // needs a Kinopoisk ID (resolved via Wikidata)
-    movieOnly: true, // series support not implemented yet
-    colorParam: null,
-    langParam: null,
-    params: {},
-    movieUrl: (id) => `https://on.kinohub.vip/movie/${id}`,
-  },
-  {
-    id: "hianime",
-    label: "HiAnime",
-    tag: "ANIME",
-    note: null,
-    supportsProgress: true,
-    async: true,
-    params: {},
-    movieUrl: (_id) => "https://hianime.at",
-    tvUrl: (_id, _season, _ep) => "https://hianime.at",
-  },
-];
+
+const initialBundle =
+  (typeof window !== "undefined" && window.electron?.sourceDefs?.initial) ||
+  BUILT_IN_SOURCES;
+
+export const PLAYER_SOURCES = buildPlayerSources(initialBundle);
 
 // Sources that require a transparent webRequest intercept to load properly
-export const NEEDS_INTERCEPT = ["vidsrc", "devideosrc", "frembed", "kinohub"];
+export const NEEDS_INTERCEPT = interceptIds(PLAYER_SOURCES);
+
+// Sources with a series route (the TV page's list). A stable array: the
+// source chain keys its effects on the list's identity.
+const seriesOnly = (list) => list.filter((s) => !s.movieOnly);
+export const TV_SOURCES = seriesOnly(PLAYER_SOURCES);
+
+/** Swap in a new bundle (from the main process), keeping the same arrays. */
+export function applySourceBundle(bundle) {
+  const next = buildPlayerSources(bundle);
+  if (!next.length) return;
+  PLAYER_SOURCES.splice(0, PLAYER_SOURCES.length, ...next);
+  NEEDS_INTERCEPT.splice(0, NEEDS_INTERCEPT.length, ...interceptIds(next));
+  TV_SOURCES.splice(0, TV_SOURCES.length, ...seriesOnly(next));
+}
+
+if (typeof window !== "undefined") {
+  window.electron?.sourceDefs?.onChanged?.((bundle) =>
+    applySourceBundle(bundle),
+  );
+}
 
 export const getSourceUrl = (
   sourceId,

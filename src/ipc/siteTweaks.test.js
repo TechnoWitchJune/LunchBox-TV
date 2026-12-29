@@ -55,3 +55,22 @@ describe("siteTweaks: Aether no-ads preference", () => {
     expect(page(off, { adsLoaded: true }).ctx.reloads).toBe(0);
   });
 });
+
+describe("site tweaks follow a source's current domain", () => {
+  it("matches the host the source definitions say a source lives on", () => {
+    expect(findRule("https://vsembed.example/embed/movie/1")).toBeNull();
+    siteTweaks.setHostFor((id) => (id === "vidsrc" ? "vsembed.example" : null));
+    try {
+      expect(findRule("https://vsembed.example/embed/movie/1")?.source).toBe(
+        "vidsrc",
+      );
+      // the shipped host still matches too
+      expect(findRule("https://vsembed.su/embed/movie/1")?.source).toBe(
+        "vidsrc",
+      );
+    } finally {
+      siteTweaks.setHostFor(null);
+    }
+    expect(findRule("https://vsembed.example/embed/movie/1")).toBeNull();
+  });
+});

@@ -16,6 +16,7 @@ import {
   tmdbFetch,
   imgUrl,
   PLAYER_SOURCES,
+  TV_SOURCES,
   getSourceUrl,
   sourceSupportsAnime,
   sourceIsAnimeCapable,
@@ -301,9 +302,6 @@ const INJECT_SKIP_CONTROLS = `
   }, true);
 })();
 `;
-
-// Sources offered in the TV player (movie-only ones can't play series)
-const TV_SOURCES = PLAYER_SOURCES.filter((src) => !src.movieOnly);
 
 // ── Release-date helpers ─────────────────────────────────────────────────────
 // Parses "YYYY-MM-DD" as LOCAL midnight (new Date("YYYY-MM-DD") would be UTC
