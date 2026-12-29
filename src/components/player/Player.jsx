@@ -1,12 +1,17 @@
 // ── <Player> ──────────────────────────────────────────────────────────────────
 // One player surface for movies and episodes (design §7.1).
 //
-// The source's own page in a <webview>, with the source chain, then Tier 5
-// sites. (Phase 4 will add our own in-app player in front of it, fed by the
-// stream finder in useHarvest.js and the relay.)
+// Phase 4: our own player first (<DirectPlayer>: find a stream in hidden
+// source pages, play it in the app window through the relay). When no
+// stream turns up in time, or ours dies, the embed player below takes over
+// for that episode, starting with the best page the search saw
+// (`EmbedPlayer`: the source's own page in a <webview>, with the source
+// chain, then Tier 5 sites).
 //
 // Mount it only while playing; unmounting stops playback. Page-specific
-// extras (TV autoplay overlay, AniSkip prompt) are passed as children.
+// extras for the embed player (TV autoplay overlay, AniSkip prompt) are
+// passed as children; our player gets the same as data (`upNext`,
+// `skipSegments`).
 // Pages that need the guest directly can pass their own `webviewRef`.
 
 import { useState, useEffect, useRef } from "react";
@@ -21,7 +26,7 @@ import {
   CLEAN_USER_AGENT,
   sourceUsesCleanUa,
 } from "../../utils/api";
-import { storage, STORAGE_KEYS } from "../../utils/storage";
+import { storage, STORAGE_KEYS, setFailoverSource } from "../../utils/storage";
 import {
   GAMEPAD_PLAYER_SCRIPT,
   gamepadPollJs,
@@ -39,6 +44,7 @@ import {
 } from "./progress";
 import { useSourceChain } from "./useSourceChain";
 import SitePadCursor from "./SitePadCursor";
+import DirectPlayer from "./DirectPlayer";
 import { rankSites, siteUrl, siteHost, tier5Headings } from "../../utils/tier5";
 
 const overlayStyle = (zIndex, background) => ({
@@ -107,7 +113,7 @@ function useGamepadEnabled() {
  * @param {object|null} [props.tier5Media]  { type, tmdbId, seasonId?,
  *   episodeId? } for "Watch on ⟨site⟩" when no source plays (Tier 5)
  */
-export default function Player({
+function EmbedPlayer({
   stream,
   directUrl,
   streamKey,
@@ -800,6 +806,74 @@ export default function Player({
       </button>
 
       {children}
+    </div>
+  );
+}
+
+// ── Which player ────────────────────────────────────────────────────────────
+
+/**
+ * Props as for EmbedPlayer, plus for our player:
+ * @param {() => Promise<Array<{id, url, cleanUa}>>} [props.getHarvestTargets]
+ *   the source pages to look for a stream in; without it, the embed player
+ * @param {number|null} [props.runtimeS]   TMDB runtime (content check)
+ * @param {string} [props.subtitle]        "S1 · E2 · Name"
+ * @param {string} [props.backdrop] / [props.posterUrl]
+ * @param {object|null} [props.skipSegments] AniSkip { intro, outro, mode }
+ * @param {object|null} [props.upNext]     { label, title, still, seconds,
+ *   onPlay, onCancel }
+ * @param {object|null} [props.nextEpisode] { onPlay }
+ * @param {object|null} [props.episodes]   see DirectPlayer
+ * @param {object|null} [props.subtitleQuery] { tmdbId, mediaType, season, episode }
+ * @param {React.MutableRefObject} [props.controlRef] { mode, seek }
+ */
+export default function Player(props) {
+  const { chainKey, titleKey, getHarvestTargets, stream, showDubToggle } =
+    props;
+  const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
+  // The embed player took over for this chainKey.
+  const [embedFor, setEmbedFor] = useState(null);
+  // Settings › Player can switch our player off (web player only).
+  const ours = storage.get(STORAGE_KEYS.PLAYER_BACKEND) !== "web";
+  const direct =
+    ours && !!getHarvestTargets && !!chainKey && embedFor !== chainKey;
+
+  // Full-window layout, as EmbedPlayer's "filled".
+  useEffect(() => {
+    if (!direct) return;
+    const root = document.documentElement;
+    root.setAttribute("data-player-filled", "1");
+    return () => root.removeAttribute("data-player-filled");
+  }, [direct]);
+  useEffect(() => {
+    if (!direct) return;
+    return () => window.electron?.playerStopped?.();
+  }, [direct]);
+
+  if (!direct) return <EmbedPlayer {...props} />;
+  return (
+    <div
+      className="player-wrap player-wrap--filled"
+      data-player-backend="direct"
+    >
+      <DirectPlayer
+        {...props}
+        runKey={chainKey}
+        getTargets={getHarvestTargets}
+        partition={partition}
+        onStream={(url) => stream?.setFoundStream?.(url)}
+        dub={
+          showDubToggle
+            ? { mode: stream.dubMode, onToggle: stream.toggleDub }
+            : null
+        }
+        onFallback={(candidate) => {
+          // The embed player's chain starts with the page that played.
+          if (candidate && titleKey)
+            setFailoverSource(`chain:${titleKey}`, candidate);
+          setEmbedFor(chainKey);
+        }}
+      />
     </div>
   );
 }

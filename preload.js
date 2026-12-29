@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld("electron", {
       ipcRenderer.invoke("relay-set-variant", id, index),
     close: (id) => ipcRenderer.invoke("relay-close", id),
   },
+  // A subtitle file's text ({ url, partition } → { ok, text })
+  subtitleText: (o) => ipcRenderer.invoke("subtitle-text", o),
 
   // A player page or frame on FMHY's unsafe list was blocked:
   // cb receives { url, domain, reason, mainFrame }

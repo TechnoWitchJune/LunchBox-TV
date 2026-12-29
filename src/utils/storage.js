@@ -178,6 +178,18 @@ export const STORAGE_KEYS = {
   HARVEST_STATS: "harvestStats",
   // { [titleKey]: sourceId }: the source that gave this title's stream
   HARVEST_MEMORY: "harvestMemory",
+  // Our own player (Phase 4 WP3/WP7). Device: volume, mute, default quality
+  // ("auto" | "max" | "720"). Profile: subtitle choice and style, timing
+  // offsets per title, audio preference, "Still watching?" after N episodes.
+  PLAYER_BACKEND: "playerBackend", // "direct" (default) | "web"
+  PLAYER_VOLUME: "playerVolume",
+  PLAYER_MUTED: "playerMuted",
+  PLAYER_QUALITY: "playerQuality",
+  PLAYER_SUB_PREF: "playerSubPref", // "off" | language code
+  PLAYER_SUB_STYLE: "playerSubStyle", // { size, color, background, position }
+  PLAYER_SUB_OFFSETS: "playerSubOffsets", // { [titleKey]: seconds }
+  PLAYER_AUDIO_ORIGINAL: "playerAudioOriginal", // prefer the original audio
+  STILL_WATCHING_AFTER: "stillWatchingAfter", // 0 = off, else episodes
 };
 
 export const getApiKey = () => storage.get(STORAGE_KEYS.API_KEY);

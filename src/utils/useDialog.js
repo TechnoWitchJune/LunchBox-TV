@@ -17,7 +17,10 @@
 // had focus at open), autoFocus (default true), zIndex (default true: set
 // the stack z-index on the root), onPadButton (i => true if it handled
 // controller button i while this is the top dialog; e.g. the OSK's X/Y),
-// onEdge (dir => called when a D-pad move finds nothing further inside it).
+// onEdge (dir => called when a D-pad move finds nothing further inside it),
+// onPadDirection (dir => true if it handled a D-pad / stick direction while
+// this is the top dialog, before the ring moves; e.g. the player seeking
+// while its controls are hidden).
 
 import { useCallback, useEffect, useRef } from "react";
 import { pushDialog, isTopDialog, dialogDepth, dialogZ } from "./dialogStack";
@@ -49,12 +52,15 @@ export function useDialog(
     zIndex = true,
     onPadButton = null,
     onEdge = null,
+    onPadDirection = null,
   } = {},
 ) {
   const padRef = useRef(onPadButton);
   padRef.current = onPadButton;
   const edgeRef = useRef(onEdge);
   edgeRef.current = onEdge;
+  const dirRef = useRef(onPadDirection);
+  dirRef.current = onPadDirection;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const rootRef = useRef(null);
@@ -73,6 +79,7 @@ export function useDialog(
       close: () => closeRef.current?.(),
       padButton: (i) => !!padRef.current?.(i),
       edge: (dir) => edgeRef.current?.(dir),
+      padDir: (dir) => !!dirRef.current?.(dir),
     };
     const pop = pushDialog(entry);
     entryRef.current = zIndex ? entry : null;

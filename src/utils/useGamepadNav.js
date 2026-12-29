@@ -68,6 +68,9 @@ export function useGamepadNav({
       // starting point) rather than moving or clicking something unseen.
       onDirection: (dir, pad) => {
         notePad(pad);
+        // The top dialog may claim it (the player seeks while its controls
+        // are hidden).
+        if (topDialog()?.padDir?.(dir)) return;
         moveGamepadFocus(dir);
       },
       onScroll: (dy) => scrollByStick(dy),

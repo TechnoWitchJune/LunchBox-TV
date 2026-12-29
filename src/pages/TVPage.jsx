@@ -58,6 +58,7 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { buildHarvestTargets } from "../utils/harvestTargets";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -1353,8 +1354,31 @@ export default function TVPage({
       // Never autoplay an episode that has not aired yet
       return isUnreleased(candidate.air_date) ? null : candidate;
     }
+    // The season's last episode: the next season's first (Phase 4 WP4),
+    // played through pendingPlay (it loads that season first).
+    if (idx === currentSeasonEpisodes.length - 1 && selectedSeason > 0) {
+      const next = seasons.find((s) => s.season_number > selectedSeason);
+      if (!next || !(next.episode_count > 0)) return null;
+      if (next.air_date && isUnreleased(next.air_date)) return null;
+      return {
+        crossSeason: true,
+        season_number: next.season_number,
+        episode_number: 1,
+        name: next.name || null,
+        air_date: next.air_date || null,
+        still_path: null,
+      };
+    }
     return null;
-  }, [selectedEp, currentSeasonEpisodes]);
+  }, [selectedEp, currentSeasonEpisodes, seasons, selectedSeason]);
+  const playNextEp = useCallback(
+    (ep) => {
+      if (ep?.crossSeason)
+        setPendingPlay({ season: ep.season_number, episode: 1 });
+      else playEpisode(ep);
+    },
+    [playEpisode],
+  );
 
   const {
     autoplayCountdown,
@@ -1364,7 +1388,74 @@ export default function TVPage({
     cancelAutoplay,
     playNow,
     resetAutoplay,
-  } = useAutoplay({ nextEp, playEpisode, restricted });
+  } = useAutoplay({ nextEp, playEpisode: playNextEp, restricted });
+
+  // ── Our player's Episodes menu: browse any season without touching the
+  // page's (that would restart the search for the playing episode).
+  const [menuSeason, setMenuSeason] = useState(null);
+  const [menuSeasonEps, setMenuSeasonEps] = useState(null);
+  const plainSeasons = !episodeGroupSeasons && !useAnilistSeasons;
+  useEffect(() => {
+    setMenuSeason(null);
+    setMenuSeasonEps(null);
+  }, [selectedSeason, selectedEp?.episode_number]);
+  useEffect(() => {
+    if (menuSeason == null || menuSeason === selectedSeason || !apiKey) return;
+    let alive = true;
+    setMenuSeasonEps(null);
+    tmdbFetch(`/tv/${item.id}/season/${menuSeason}`, apiKey)
+      .then((s) => alive && setMenuSeasonEps(s?.episodes || []))
+      .catch(() => alive && setMenuSeasonEps([]));
+    return () => {
+      alive = false;
+    };
+  }, [menuSeason, selectedSeason, item.id, apiKey]);
+  const shownSeason = menuSeason ?? selectedSeason;
+  const shownEps =
+    shownSeason === selectedSeason
+      ? currentSeasonEpisodes
+      : menuSeasonEps || [];
+  const playerEpisodes = selectedEp
+    ? {
+        seasons: plainSeasons
+          ? seasons
+              .filter((s) => s.season_number > 0)
+              .map((s) => ({
+                number: s.season_number,
+                title:
+                  s.name || t("tv.seasonLabel", { number: s.season_number }),
+              }))
+          : [
+              {
+                number: selectedSeason,
+                title: t("tv.seasonLabel", { number: selectedSeason }),
+              },
+            ],
+        season: shownSeason,
+        list: (shownEps || []).map((e) => ({
+          number: e.episode_number,
+          title: e.name,
+          still: e.still_path ? imgUrl(e.still_path, "w300") : null,
+          progress:
+            progress?.[`tv_${item.id}_s${shownSeason}e${e.episode_number}`] ||
+            0,
+          current:
+            shownSeason === selectedSeason &&
+            e.episode_number === selectedEp.episode_number,
+          disabled: restricted || isUnreleased(e.air_date),
+        })),
+        onSeason: (n) => setMenuSeason(n),
+        onPick: (number) => {
+          if (shownSeason === selectedSeason) {
+            const ep = currentSeasonEpisodes.find(
+              (e) => e.episode_number === number,
+            );
+            if (ep && !restricted && !isUnreleased(ep.air_date))
+              playEpisode(ep);
+          } else setPendingPlay({ season: shownSeason, episode: number });
+        },
+      }
+    : null;
 
   useEffect(() => {
     resetAutoplayRef.current = resetAutoplay;
@@ -1659,6 +1750,90 @@ export default function TVPage({
                 onSample={handleSample}
                 onProgressSaved={handleProgressSaved}
                 webviewRef={webviewRef}
+                getHarvestTargets={() =>
+                  buildHarvestTargets({
+                    sources: TV_SOURCES,
+                    type: "tv",
+                    tmdbId: item.id,
+                    season: playerEp.season,
+                    episode: playerEp.episode,
+                    tvIds: tmdbEpisodeIds,
+                    isAnime,
+                    anilistId:
+                      anilistSeasons?.find(
+                        (s) => s.seasonNum === selectedSeason,
+                      )?.id ??
+                      anilistData?.id ??
+                      null,
+                    animeEpisode: selectedEp?.episode_number,
+                    dubMode,
+                    apiKey,
+                    titleKey: `tv:${item.id}`,
+                    accentColor: playerAccentColor,
+                    subLang: playerSubLang,
+                  })
+                }
+                runtimeS={
+                  (selectedEp?.runtime || details?.episode_run_time?.[0] || 0) *
+                    60 || null
+                }
+                subtitle={
+                  selectedEp
+                    ? [
+                        t("tv.player.seasonEpisodeShort", {
+                          season: selectedSeason,
+                          episode: selectedEp.episode_number,
+                        }),
+                        selectedEp.name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : ""
+                }
+                backdrop={
+                  selectedEp?.still_path
+                    ? imgUrl(selectedEp.still_path, "w1280")
+                    : d.backdrop_path
+                      ? imgUrl(d.backdrop_path, "w1280")
+                      : null
+                }
+                posterUrl={d.poster_path ? imgUrl(d.poster_path) : null}
+                skipSegments={
+                  introSkipMode !== "off" && skipTimings
+                    ? { ...skipTimings, mode: introSkipMode }
+                    : null
+                }
+                upNext={
+                  autoplayCountdown !== null && nextEp
+                    ? {
+                        label: t("tv.player.seasonEpisodeShort", {
+                          season: nextEp.crossSeason
+                            ? nextEp.season_number
+                            : selectedSeason,
+                          episode: nextEp.episode_number,
+                        }),
+                        title: nextEp.name || "",
+                        still: nextEp.still_path
+                          ? imgUrl(nextEp.still_path, "w300")
+                          : null,
+                        seconds: autoplayCountdown,
+                        onPlay: playNow,
+                        onCancel: cancelAutoplay,
+                      }
+                    : null
+                }
+                nextEpisode={
+                  nextEp && !restricted
+                    ? { onPlay: () => playNextEp(nextEp) }
+                    : null
+                }
+                episodes={playerEpisodes}
+                subtitleQuery={{
+                  tmdbId: item.id,
+                  mediaType: "tv",
+                  season: playerEp.season,
+                  episode: playerEp.episode,
+                }}
               >
                 {autoplayCountdown !== null && (
                   <div
@@ -1758,7 +1933,9 @@ export default function TVPage({
                         }}
                       >
                         {t("tv.autoplay.seasonEpisode", {
-                          season: selectedSeason,
+                          season: nextEp?.crossSeason
+                            ? nextEp.season_number
+                            : selectedSeason,
                           episode: nextEp?.episode_number,
                         })}
                       </div>

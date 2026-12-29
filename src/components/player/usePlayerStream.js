@@ -195,6 +195,8 @@ export function usePlayerStream({ playing, resetKey, resolve }) {
     toggleDub,
     isAsync,
     m3u8Url,
+    // Our player found the stream (the hidden pages request other m3u8s too)
+    setFoundStream: setM3u8Url,
     interceptedSubs,
     resolvedPlayerUrl,
     resolvingUrl,

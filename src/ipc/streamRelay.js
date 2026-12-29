@@ -16,6 +16,9 @@
 const http = require("http");
 const crypto = require("crypto");
 const { session, ipcMain } = require("electron");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const hls = require("./hls");
 
 const TOKEN = crypto.randomBytes(18).toString("hex");
@@ -449,6 +452,67 @@ function close(id) {
  * page used for that URL (index.js records them); `isPartition` checks the
  * partition name is a profile's player partition.
  */
+// ── Subtitle text (Phase 4: our player draws subtitles itself) ─────────────
+
+const SUB_MAX_BYTES = 3 * 1024 * 1024;
+
+/** Text from subtitle bytes: UTF-8, else Windows-1251 / -1252 (old SRTs). */
+function decodeSubtitle(buf) {
+  let b = buf;
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) b = b.subarray(3);
+  if (b[0] === 0xff && b[1] === 0xfe)
+    return new TextDecoder("utf-16le").decode(b.subarray(2));
+  if (b[0] === 0xfe && b[1] === 0xff)
+    return new TextDecoder("utf-16be").decode(b.subarray(2));
+  const utf8 = new TextDecoder("utf-8").decode(b);
+  const bad = (utf8.match(/\uFFFD/g) || []).length;
+  if (bad < 3) return utf8;
+  // Mostly Cyrillic bytes (0xC0–0xFF) → 1251; else Western 1252.
+  let high = 0;
+  for (const x of b.subarray(0, 4096)) if (x >= 0xc0) high++;
+  try {
+    return new TextDecoder(high > 64 ? "windows-1251" : "windows-1252").decode(
+      b,
+    );
+  } catch {
+    return utf8;
+  }
+}
+
+/**
+ * A subtitle file's text: a captured `.vtt` / `.srt` (fetched like the
+ * stream, with the page's headers) or one the subtitle search saved in the
+ * temp folder (`lunchbox-tv_sub_*`).
+ */
+async function subtitleText({ url, partition, meta = {} }) {
+  if (typeof url !== "string") return { ok: false, error: "bad url" };
+  if (url.startsWith("file://")) {
+    try {
+      const p = fs.realpathSync(decodeURIComponent(new URL(url).pathname));
+      const dir = fs.realpathSync(os.tmpdir());
+      if (
+        path.dirname(p) !== dir ||
+        !path.basename(p).startsWith("lunchbox-tv_sub_")
+      )
+        return { ok: false, error: "not a subtitle file" };
+      const buf = fs.readFileSync(p);
+      if (buf.length > SUB_MAX_BYTES) return { ok: false, error: "too big" };
+      return { ok: true, text: decodeSubtitle(buf) };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+  try {
+    const r = await relayFetch({ partition, meta }, url);
+    if (!r.ok) return { ok: false, error: `HTTP ${r.status}` };
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (buf.length > SUB_MAX_BYTES) return { ok: false, error: "too big" };
+    return { ok: true, text: decodeSubtitle(buf) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+}
+
 function register({ metaFor, isPartition }) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ipcMain.handle("relay-open", async (_, o = {}) => {
@@ -479,6 +543,14 @@ function register({ metaFor, isPartition }) {
     setVariant(String(id), index),
   );
   ipcMain.handle("relay-close", (_, id) => close(String(id)));
+  ipcMain.handle("subtitle-text", (_, o = {}) => {
+    if (!isPartition(o.partition)) return { ok: false, error: "bad request" };
+    return subtitleText({
+      url: o.url,
+      partition: o.partition,
+      meta: metaFor(o.url) || {},
+    });
+  });
 }
 
 /** Prefix of every relay URL ("" until the relay has started). */
@@ -495,6 +567,7 @@ module.exports = {
   variants,
   claim,
   followRedirect,
+  decodeSubtitle,
   // tests
   _blockedTarget: blockedTarget,
 };

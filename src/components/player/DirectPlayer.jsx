@@ -1,0 +1,1100 @@
+// ── <DirectPlayer>: our own player (Phase 4 WP2–WP6) ──────────────────────────
+// Finds a stream (useHarvest: hidden source pages), plays it in the app
+// window through the relay (useHlsVideo: <video> + hls.js) with our own
+// controls (PlayerChrome) and menus (PlayerPanels). If no stream turns up it
+// hands over to the embed player (`onFallback`) with the best page it saw.
+//
+// Input: the player is a dialog in the app's focus engine (useDialog). While
+// its controls are hidden it claims the controller and keys
+// (utils/playerInput.js); while they show, the ring moves between its
+// buttons as everywhere else. B / Esc: closes a menu, then a prompt, then
+// the controls, then leaves (progress is saved as it plays).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { CLEAN_USER_AGENT, PLAYER_SOURCES } from "../../utils/api";
+import { storage, STORAGE_KEYS, secureStorage } from "../../utils/storage";
+import { useHarvest } from "./useHarvest";
+import { useHlsVideo } from "./useHlsVideo";
+import {
+  evaluateProgressSample,
+  initialProgressState,
+  resumeTarget,
+} from "./progress";
+import { useDialog } from "../../utils/useDialog";
+import {
+  setGamepadFocus,
+  clearGamepadFocus,
+  getGamepadFocus,
+} from "../../utils/focusEngine";
+import { getInputDevice } from "../../utils/inputDevice";
+import { isTextField } from "../../utils/osk";
+import {
+  padButtonAction,
+  padDirAction,
+  keyAction,
+} from "../../utils/playerInput";
+import {
+  parseSubtitles,
+  fromTextTrackCues,
+  cueTextAt,
+} from "../../utils/subtitleCues";
+import {
+  readDiscordRpcSettings,
+  sendWatchingActivity,
+} from "../../utils/discordPresence";
+import PlayerChrome from "./PlayerChrome";
+import { AvPanel, EpisodesPanel, MorePanel } from "./PlayerPanels";
+import {
+  readSubStyle,
+  subStyleCss,
+  qualityCap,
+  stillWatchingAfter,
+} from "./playerPrefs";
+
+const label = (id) => PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
+
+const toggleWindowFullscreen = async () => {
+  const s = await window.electron?.getFullscreen?.().catch(() => null);
+  if (s) window.electron.setFullscreen(!s.active);
+};
+
+const HIDE_AFTER_MS = 3000;
+const TICK_MS = 1000;
+const SAVE_EVERY_TICKS = 5;
+// "Still watching?" counts episodes that started with no input since the
+// one before (shared across remounts within a run).
+const autoRun = { count: 0, lastInput: Date.now(), lastStart: 0 };
+
+/**
+ * @param props.runKey        what's playing (title + episode)
+ * @param props.getTargets    async () => [{ id, url, cleanUa }]
+ * @param props.runtimeS      TMDB runtime (content check, resume fallback)
+ * @param props.partition     the profile's player partition
+ * @param props.titleKey      series-level key (memory, subtitle offset)
+ * @param props.title         the show / movie
+ * @param props.subtitle      "S1 · E2 · Name" for episodes
+ * @param props.backdrop      image URL behind "Finding a stream…"
+ * @param props.posterUrl     for Discord
+ * @param props.progressKey / progressResetKey / resumeAt / watchedThreshold
+ *   / onSaveProgress / onMarkWatched / onSample / onProgressSaved
+ * @param props.onExit        leave the player
+ * @param props.onFallback    (sourceId | null) => use the embed player
+ * @param props.skipSegments  AniSkip { intro?, outro?, mode: auto|manual }
+ * @param props.upNext        { title, label, still, seconds, onPlay,
+ *   onCancel } while the next-episode countdown runs
+ * @param props.nextEpisode   { label, onPlay } (the Next button), or null
+ * @param props.episodes      { seasons: [{ number, title }], season,
+ *   list: [{ number, title, still, progress, current, disabled }],
+ *   onSeason(n), onPick(number) }
+ * @param props.subtitleQuery { tmdbId, mediaType, season?, episode? }
+ * @param props.dub           { mode: "sub"|"dub", onToggle } (anime)
+ * @param props.download / onDownload / onGoToDownload
+ * @param props.controlRef    set to { mode: "direct", seek(s) } while playing
+ * @param props.onStream      (url) => the found stream's own URL (Download)
+ */
+export default function DirectPlayer(props) {
+  const {
+    runKey,
+    getTargets,
+    runtimeS,
+    partition,
+    titleKey,
+    title,
+    subtitle,
+    backdrop,
+    onExit,
+    onFallback,
+    controlRef,
+    episodes,
+    upNext,
+    nextEpisode,
+    skipSegments,
+  } = props;
+  const { t } = useTranslation();
+  const live = useRef({});
+  live.current = props;
+
+  // ── Finding a stream ────────────────────────────────────────────────
+  const [targets, setTargets] = useState(null); // { key, list }
+  const [found, setFound] = useState(null); // { key, relayId, url, info, sourceId, subs, startAt }
+  const finding = !found || found.key !== runKey;
+
+  useEffect(() => {
+    let alive = true;
+    setTargets(null);
+    Promise.resolve(getTargets?.())
+      .then((list) => {
+        if (!alive) return;
+        const usable = (list || []).filter((x) => x?.url);
+        if (!usable.length) live.current.onFallback?.(null);
+        else setTargets({ key: runKey, list: usable });
+      })
+      .catch(() => alive && live.current.onFallback?.(null));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per title
+  }, [runKey]);
+
+  const harvest = useHarvest({
+    runKey: finding && targets?.key === runKey ? runKey : null,
+    targets: targets?.key === runKey ? targets.list : null,
+    runtimeS,
+    partition,
+    titleKey,
+    maxHeight: 0, // hls.js caps instead (so Quality can still go higher)
+    onFound: (f) => {
+      const c = live.current;
+      const duration = f.info?.durationS || c.runtimeS || 0;
+      const startAt =
+        resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
+          watchedThreshold: c.watchedThreshold,
+        }) ?? 0;
+      setFound((prev) => {
+        if (prev?.relayId && prev.relayId !== f.relayId)
+          window.electron.relay.close(prev.relayId);
+        return { ...f, key: c.runKey, startAt };
+      });
+      c.onStream?.(f.originalUrl);
+    },
+    onGiveUp: ({ candidate }) => live.current.onFallback?.(candidate),
+  });
+
+  // Leaving: the relay forgets the stream.
+  const relayRef = useRef(null);
+  relayRef.current = found?.relayId;
+  useEffect(
+    () => () => {
+      if (relayRef.current) window.electron?.relay?.close(relayRef.current);
+    },
+    [],
+  );
+
+  // ── Playback ────────────────────────────────────────────────────────
+  const videoRef = useRef(null);
+  const active = !finding;
+  const [failed, setFailed] = useState(null);
+  const hls = useHlsVideo(videoRef, {
+    src: active ? found.url : null,
+    kind: found?.info?.file ? "file" : "hls",
+    startPosition: found?.startAt || 0,
+    maxHeight: qualityCap(),
+    audioLang: storage.get(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL)
+      ? ""
+      : storage.get(STORAGE_KEYS.TMDB_LANG)?.split?.("-")[0] || "",
+    onFatal: (why) => {
+      // The stream died: the embed player takes over with this source's
+      // page (it may still play there).
+      setFailed(why);
+      live.current.onFallback?.(found?.sourceId ?? null);
+    },
+  });
+  useEffect(() => setFailed(null), [found?.url]);
+
+  const [time, setTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [paused, setPaused] = useState(true);
+  const [buffering, setBuffering] = useState(false);
+  const [buffered, setBuffered] = useState(0);
+  const [volume, setVolume] = useState(() => {
+    const raw = storage.get(STORAGE_KEYS.PLAYER_VOLUME);
+    const v = Number(raw);
+    return raw != null && Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
+  });
+  const [muted, setMuted] = useState(
+    () => !!storage.get(STORAGE_KEYS.PLAYER_MUTED),
+  );
+  const [flash, setFlash] = useState(null); // { text, at }
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.volume = volume;
+    v.muted = muted;
+    storage.set(STORAGE_KEYS.PLAYER_VOLUME, volume);
+    storage.set(STORAGE_KEYS.PLAYER_MUTED, muted);
+  }, [volume, muted]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const onTime = () => setTime(v.currentTime);
+    const onDur = () =>
+      setDuration(Number.isFinite(v.duration) ? v.duration : 0);
+    const onPlay = () => setPaused(false);
+    const onPause = () => setPaused(true);
+    const onWait = () => setBuffering(true);
+    const onGo = () => setBuffering(false);
+    const onProg = () => {
+      const b = v.buffered;
+      for (let i = 0; i < b.length; i++)
+        if (b.start(i) <= v.currentTime + 0.5 && b.end(i) >= v.currentTime) {
+          setBuffered(b.end(i));
+          return;
+        }
+    };
+    const onEnd = () => {
+      if (!live.current.upNext) live.current.onExit?.();
+    };
+    const map = {
+      timeupdate: onTime,
+      durationchange: onDur,
+      loadedmetadata: onDur,
+      play: onPlay,
+      playing: onGo,
+      pause: onPause,
+      waiting: onWait,
+      canplay: onGo,
+      progress: onProg,
+      ended: onEnd,
+    };
+    for (const [k, f] of Object.entries(map)) v.addEventListener(k, f);
+    return () => {
+      for (const [k, f] of Object.entries(map)) v.removeEventListener(k, f);
+    };
+  }, []);
+
+  const video = () => videoRef.current;
+  const seekTo = useCallback((s) => {
+    const v = videoRef.current;
+    if (!v) return;
+    const d = Number.isFinite(v.duration) ? v.duration : Infinity;
+    v.currentTime = Math.max(0, Math.min(d - 0.5, s));
+    setTime(v.currentTime);
+  }, []);
+  const seekBy = (by) => seekTo((video()?.currentTime || 0) + by);
+  const togglePause = () => {
+    const v = video();
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+  };
+
+  // ── Progress (one contract with the embed player, §7.5) ─────────────
+  const progressState = useRef(initialProgressState());
+  useEffect(() => {
+    progressState.current = initialProgressState();
+  }, [props.progressKey, props.progressResetKey]);
+
+  useEffect(() => {
+    if (!active) return;
+    let ticks = 0;
+    const timer = setInterval(() => {
+      const v = videoRef.current;
+      const c = live.current;
+      if (!v || !(v.duration > 0) || !Number.isFinite(v.duration)) return;
+      const sample = {
+        currentTime: v.currentTime,
+        duration: v.duration,
+        recentUserSeek: false,
+        lastUserSeekTo: null,
+      };
+      c.onSample?.(sample);
+      if (v.paused || ++ticks % SAVE_EVERY_TICKS !== 0 || !c.progressKey)
+        return;
+      const r = evaluateProgressSample(sample, progressState.current, {
+        now: Date.now(),
+        skipResetGuard: true, // we own the player: no bogus resets
+        watchedThreshold: c.watchedThreshold,
+      });
+      if (r.kind !== "save") return;
+      if (!r.finished) {
+        c.onSaveProgress?.(c.progressKey, r.pct, {
+          seconds: r.seconds,
+          duration: v.duration,
+        });
+        storage.set("dlTime_" + c.progressKey, r.seconds);
+      }
+      if (r.markWatched) c.onMarkWatched?.(c.progressKey);
+      c.onProgressSaved?.({ remaining: r.remaining, duration: v.duration });
+    }, TICK_MS);
+    return () => clearInterval(timer);
+  }, [active, runKey]);
+
+  // The page's handle (TVPage's AniSkip seeks, anything else).
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = active ? { mode: "direct", seek: seekTo } : null;
+    return () => {
+      if (controlRef) controlRef.current = null;
+    };
+  }, [active, controlRef, seekTo]);
+
+  // ── Discord: driven by real playback ────────────────────────────────
+  useEffect(() => {
+    if (!active) return;
+    const settings = readDiscordRpcSettings();
+    if (!settings.enabled) return;
+    const v = videoRef.current;
+    sendWatchingActivity(
+      {
+        title,
+        subtitle: paused
+          ? `${t("player.direct.paused")} · ${subtitle || t("player.direct.film")}`
+          : subtitle || t("player.direct.film"),
+        posterUrl: props.posterUrl || null,
+        startedAt: paused ? null : Date.now() - (v?.currentTime || 0) * 1000,
+      },
+      { ...settings, showTimestamp: settings.showTimestamp && !paused },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, paused, runKey]);
+
+  // ── Subtitles (drawn by us) ─────────────────────────────────────────
+  // choice: { kind: "off" } | { kind: "stream", id, lang } |
+  //         { kind: "file", url, lang, label }
+  const [subChoice, setSubChoice] = useState({ kind: "off" });
+  const cuesRef = useRef([]);
+  const [subText, setSubText] = useState("");
+  const [offsets, setOffsets] = useState(
+    () => storage.get(STORAGE_KEYS.PLAYER_SUB_OFFSETS) || {},
+  );
+  const offset = Number(offsets[titleKey]) || 0;
+  const setOffset = (v) => {
+    const next = { ...offsets, [titleKey]: Math.round(v * 10) / 10 };
+    if (!next[titleKey]) delete next[titleKey];
+    setOffsets(next);
+    storage.set(STORAGE_KEYS.PLAYER_SUB_OFFSETS, next);
+  };
+  const [subStyle, setSubStyleState] = useState(readSubStyle);
+  useEffect(() => {
+    const h = () => setSubStyleState(readSubStyle());
+    window.addEventListener("lbx:player-prefs", h);
+    return () => window.removeEventListener("lbx:player-prefs", h);
+  }, []);
+
+  const captured = useMemo(
+    () =>
+      (found?.subs || [])
+        .filter((u) => !/thumb|sprite|storyboard/i.test(u))
+        .map((url, i) => ({
+          url,
+          label: `${t("player.direct.captured")} ${i + 1}`,
+        })),
+    [found?.subs, t],
+  );
+
+  const loadFileSub = useCallback(
+    async (choice) => {
+      setSubChoice(choice);
+      cuesRef.current = [];
+      const r = await window.electron
+        ?.subtitleText?.({ url: choice.url, partition })
+        .catch(() => null);
+      if (!r?.ok) {
+        setFlash({ text: t("player.direct.subFailed"), at: Date.now() });
+        setSubChoice({ kind: "off" });
+        return false;
+      }
+      cuesRef.current = parseSubtitles(r.text);
+      return cuesRef.current.length > 0;
+    },
+    [partition, t],
+  );
+
+  const pickSub = useCallback(
+    (choice) => {
+      if (choice.kind !== "stream") hls.setSubtitleTrack(-1);
+      if (choice.kind === "off") {
+        setSubChoice(choice);
+        cuesRef.current = [];
+        storage.set(STORAGE_KEYS.PLAYER_SUB_PREF, "off");
+        return;
+      }
+      if (choice.lang) storage.set(STORAGE_KEYS.PLAYER_SUB_PREF, choice.lang);
+      if (choice.kind === "stream") {
+        hls.setSubtitleTrack(choice.id);
+        cuesRef.current = [];
+        setSubChoice(choice);
+        return;
+      }
+      loadFileSub(choice);
+    },
+    [hls, loadFileSub],
+  );
+
+  // A new stream: subtitles off, then the remembered language if the
+  // stream has it.
+  useEffect(() => {
+    setSubChoice({ kind: "off" });
+    cuesRef.current = [];
+    setSubText("");
+  }, [found?.url]);
+  useEffect(() => {
+    const pref = storage.get(STORAGE_KEYS.PLAYER_SUB_PREF);
+    if (!pref || pref === "off" || subChoice.kind !== "off") return;
+    const tr = hls.subtitleTracks.find((s) =>
+      s.lang.toLowerCase().startsWith(pref.toLowerCase()),
+    );
+    if (tr) pickSub({ kind: "stream", id: tr.id, lang: tr.lang });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hls.subtitleTracks]);
+
+  useEffect(() => {
+    if (subChoice.kind === "off") {
+      setSubText("");
+      return;
+    }
+    const timer = setInterval(() => {
+      const v = videoRef.current;
+      if (!v) return;
+      let cues = cuesRef.current;
+      if (subChoice.kind === "stream")
+        cues = fromTextTrackCues(hls.subtitleCues());
+      setSubText(cueTextAt(cues, v.currentTime, offset));
+    }, 120);
+    return () => clearInterval(timer);
+  }, [subChoice, offset, hls]);
+
+  const cycleCaptions = () => {
+    const opts = [
+      { kind: "off" },
+      ...hls.subtitleTracks.map((s) => ({
+        kind: "stream",
+        id: s.id,
+        lang: s.lang,
+      })),
+      ...captured.map((c) => ({ kind: "file", ...c })),
+    ];
+    const i = opts.findIndex(
+      (o) =>
+        o.kind === subChoice.kind &&
+        (o.kind === "off" || o.id === subChoice.id || o.url === subChoice.url),
+    );
+    pickSub(opts[(i + 1) % opts.length]);
+  };
+
+  // Online search (SubDL / Wyzie, the profile's language).
+  const [online, setOnline] = useState(null); // null | "searching" | []
+  const searchOnline = async () => {
+    const q = live.current.subtitleQuery;
+    if (!q?.tmdbId || !window.electron?.searchSubtitles) return;
+    setOnline("searching");
+    const [subdl, wyzie] = await Promise.all([
+      secureStorage.get(STORAGE_KEYS.SUBDL_API_KEY),
+      secureStorage.get(STORAGE_KEYS.WYZIE_API_KEY),
+    ]);
+    const res = await window.electron
+      .searchSubtitles({
+        ...q,
+        languages: storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en",
+        subdlApiKey: subdl || "",
+        wyzieApiKey: wyzie || "",
+      })
+      .catch(() => null);
+    setOnline(res?.ok ? (res.results || []).slice(0, 30) : []);
+  };
+  const pickOnline = async (r) => {
+    const got = await window.electron
+      .getSubtitleUrl({ fileId: r.file_id })
+      .catch(() => null);
+    if (!got?.ok) {
+      setFlash({ text: t("player.direct.subFailed"), at: Date.now() });
+      return;
+    }
+    const ok = await loadFileSub({
+      kind: "file",
+      url: got.url,
+      lang: r.language || "",
+      label: r.release || r.language || t("player.direct.online"),
+    });
+    if (ok) {
+      if (r.language) storage.set(STORAGE_KEYS.PLAYER_SUB_PREF, r.language);
+      setFlash({ text: t("player.direct.subLoaded"), at: Date.now() });
+    }
+  };
+
+  // ── Prompts: skip intro / credits, Up Next, Still watching ──────────
+  const [skipDismissed, setSkipDismissed] = useState(null); // "intro"|"outro"
+  useEffect(() => setSkipDismissed(null), [runKey]);
+  const segment = useMemo(() => {
+    if (!skipSegments || skipSegments.mode === "off") return null;
+    for (const kind of ["intro", "outro"]) {
+      const s = skipSegments[kind];
+      if (!s) continue;
+      const a = Number(s.startTime);
+      const b = Number(s.endTime);
+      if (Number.isFinite(a) && Number.isFinite(b) && time >= a && time < b - 1)
+        return { kind, end: b };
+    }
+    return null;
+  }, [skipSegments, time]);
+  const autoSkipped = useRef(new Set());
+  useEffect(() => {
+    if (!segment || skipSegments?.mode !== "auto") return;
+    const key = `${runKey}|${segment.kind}`;
+    if (autoSkipped.current.has(key)) return;
+    autoSkipped.current.add(key);
+    seekTo(segment.end);
+    setFlash({
+      text: t(
+        segment.kind === "intro"
+          ? "player.direct.skippedIntro"
+          : "player.direct.skippedCredits",
+      ),
+      at: Date.now(),
+    });
+  }, [segment, skipSegments?.mode, runKey, seekTo, t]);
+  const skipPrompt =
+    segment && skipSegments?.mode === "manual" && skipDismissed !== segment.kind
+      ? segment
+      : null;
+  const doSkip = () => {
+    if (skipPrompt) seekTo(skipPrompt.end);
+  };
+
+  const [stillAsk, setStillAsk] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const n = stillWatchingAfter();
+    const now = Date.now();
+    if (autoRun.lastStart && autoRun.lastInput < autoRun.lastStart)
+      autoRun.count += 1;
+    else autoRun.count = 0;
+    autoRun.lastStart = now;
+    if (n > 0 && autoRun.count >= n) {
+      setStillAsk(true);
+      videoRef.current?.pause();
+    }
+  }, [active, runKey]);
+  const stillContinue = () => {
+    autoRun.count = 0;
+    autoRun.lastInput = Date.now();
+    setStillAsk(false);
+    videoRef.current?.play().catch(() => {});
+  };
+
+  // ── Controls visibility ─────────────────────────────────────────────
+  const [controls, setControls] = useState(false);
+  const [panel, setPanel] = useState(null); // "av" | "episodes" | "more"
+  const hideTimer = useRef(null);
+  const rootRef = useRef(null);
+  const playBtnRef = useRef(null);
+  const promptRef = useRef(null);
+  const forceShow = finding || paused || buffering || !!panel || !!failed;
+
+  const focusPlay = () => {
+    const el = playBtnRef.current;
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    if (getInputDevice() === "pad") setGamepadFocus(el, { scroll: false });
+  };
+  const showControls = (focus = true) => {
+    const was = controls;
+    setControls(true);
+    // After React shows them (a hidden button can't take focus).
+    if (!was && focus)
+      requestAnimationFrame(() => requestAnimationFrame(focusPlay));
+  };
+  const hideControls = () => {
+    setControls(false);
+    const el = getGamepadFocus();
+    if (el && rootRef.current?.contains(el) && el !== promptRef.current)
+      clearGamepadFocus();
+    if (promptRef.current) promptRef.current.focus({ preventScroll: true });
+    else rootRef.current?.focus({ preventScroll: true });
+  };
+  const poke = () => {
+    autoRun.lastInput = Date.now();
+    clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      if (!live.current.__forceShow) hideControlsRef.current();
+    }, HIDE_AFTER_MS);
+  };
+  // A seek shows the timeline for a moment without taking the D-pad (the
+  // next ←/→ seeks again).
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef(null);
+  const peekTimeline = () => {
+    setPeek(true);
+    clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => setPeek(false), 1800);
+  };
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
+  const hideControlsRef = useRef(hideControls);
+  hideControlsRef.current = hideControls;
+  live.current.__forceShow = forceShow;
+  useEffect(() => {
+    if (forceShow) clearTimeout(hideTimer.current);
+    else if (controls) poke();
+  }, [forceShow, controls]);
+  useEffect(() => () => clearTimeout(hideTimer.current), []);
+  const visible = controls || (forceShow && !stillAsk);
+
+  // A prompt takes the focus (A presses it).
+  useEffect(() => {
+    if (!(skipPrompt || upNext || stillAsk)) return;
+    const id = requestAnimationFrame(() => {
+      const el = promptRef.current;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      if (getInputDevice() === "pad") setGamepadFocus(el, { scroll: false });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [!!skipPrompt, !!upNext, stillAsk]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Actions ─────────────────────────────────────────────────────────
+  const hasEpisodes = !!episodes?.list?.length;
+  const act = (a) => {
+    poke();
+    switch (a.type) {
+      case "pause":
+        togglePause();
+        // Paused: the controls stay up with the ring on Play (A resumes).
+        if (!controls) showControls();
+        break;
+      case "seek":
+        seekBy(a.by);
+        peekTimeline();
+        break;
+      case "volume":
+        setMuted(false);
+        setVolume((v) =>
+          Math.max(0, Math.min(1, Math.round((v + a.by) * 10) / 10)),
+        );
+        setFlash({ text: "volume", at: Date.now() });
+        break;
+      case "mute":
+        setMuted((m) => !m);
+        break;
+      case "show":
+        showControls();
+        break;
+      case "toggle":
+        if (controls) hideControls();
+        else showControls();
+        break;
+      case "av":
+        setPanel("av");
+        break;
+      case "episodes":
+        if (hasEpisodes) setPanel("episodes");
+        break;
+      case "next":
+        live.current.nextEpisode?.onPlay?.();
+        break;
+      case "jump":
+        if (duration > 0) seekTo((duration * a.pct) / 100);
+        peekTimeline();
+        break;
+      case "captions":
+        cycleCaptions();
+        break;
+      case "fullscreen":
+        toggleWindowFullscreen();
+        break;
+      default:
+    }
+  };
+
+  const repeat = useRef({ dir: null, at: 0, n: 0 });
+  const onScrubber = () => {
+    const el = getGamepadFocus() || document.activeElement;
+    return !!el?.closest?.("[data-player-scrubber]");
+  };
+  const promptShowing = !!(skipPrompt || upNext || stillAsk);
+
+  // B / Esc: menu (its own dialog) → prompt → controls → leave.
+  const onClose = () => {
+    poke();
+    if (stillAsk) {
+      live.current.onExit?.();
+      return;
+    }
+    if (skipPrompt) {
+      setSkipDismissed(skipPrompt.kind);
+      return;
+    }
+    if (upNext) {
+      upNext.onCancel?.();
+      return;
+    }
+    if (controls && !paused && !finding) {
+      hideControls();
+      return;
+    }
+    live.current.onExit?.();
+  };
+
+  const dialogRef = useDialog(onClose, {
+    zIndex: false,
+    autoFocus: false,
+    onPadButton: (i) => {
+      if (finding || stillAsk) return false;
+      poke();
+      const a = padButtonAction(i, {
+        controls: visible,
+        prompt: promptShowing,
+        hasEpisodes,
+      });
+      if (!a) return false;
+      act(a);
+      return true;
+    },
+    onPadDirection: (dir) => {
+      if (finding || stillAsk) return false;
+      poke();
+      const now = performance.now();
+      const r = repeat.current;
+      r.n = r.dir === dir && now - r.at < 400 ? r.n + 1 : 0;
+      r.dir = dir;
+      r.at = now;
+      const a = padDirAction(dir, {
+        controls: visible,
+        prompt: promptShowing,
+        scrubber: onScrubber(),
+        repeat: r.n,
+      });
+      if (!a) return false;
+      act(a);
+      return true;
+    },
+  });
+  const setRoot = (el) => {
+    rootRef.current = el;
+    dialogRef(el);
+  };
+
+  // Keys (capture: before the app's arrow-key focus moves).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (finding || stillAsk || panel) return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (isTextField(e.target)) return;
+      const root = rootRef.current;
+      if (!root || !root.isConnected) return;
+      poke();
+      const a = keyAction(e.key, e.shiftKey, {
+        controls: visible,
+        scrubber: !!e.target?.closest?.("[data-player-scrubber]"),
+        hasEpisodes,
+        hasNext: !!live.current.nextEpisode,
+        onButton: e.target?.tagName === "BUTTON",
+      });
+      if (!a) {
+        // Any other key shows the controls (arrows then move the focus).
+        if (!visible && /^Arrow/.test(e.key)) {
+          e.preventDefault();
+          e.stopPropagation();
+          showControls();
+        }
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      act(a);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+
+  // Focus starts on the player (keys reach it) once it's playing.
+  useEffect(() => {
+    if (active) rootRef.current?.focus({ preventScroll: true });
+  }, [active]);
+
+  const status = finding
+    ? harvest.tried.length
+      ? t("player.direct.findingTried", {
+          sources: [...new Set(harvest.tried)].map(label).join(", "),
+        })
+      : null
+    : null;
+
+  return (
+    <div
+      ref={setRoot}
+      className={`player-direct${visible ? " player-direct--ui" : ""}`}
+      data-direct-stage={finding ? "finding" : "playing"}
+      tabIndex={-1}
+      onMouseMove={() => {
+        if (finding) return;
+        poke();
+        if (!controls) showControls(false);
+      }}
+    >
+      {/* The source pages being searched: invisible, muted */}
+      <div className="player-direct__pages" aria-hidden="true">
+        {harvest.slots.map((s) => (
+          <webview
+            key={s.key}
+            ref={harvest.bind(s.key)}
+            data-harvest={s.id}
+            src={s.url}
+            partition={partition}
+            useragent={s.cleanUa ? CLEAN_USER_AGENT : undefined}
+            allowpopups="false"
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            tabIndex={-1}
+          />
+        ))}
+      </div>
+
+      <video
+        ref={videoRef}
+        className="player-direct__video"
+        data-direct-video
+        playsInline
+        onClick={() => {
+          poke();
+          togglePause();
+        }}
+        onDoubleClick={() => toggleWindowFullscreen()}
+      />
+
+      {subText && (
+        <div
+          className="player-direct__subs"
+          data-direct-subs
+          style={subStyleCss(subStyle, visible)}
+        >
+          {subText.split("\n").map((line, i) => (
+            <span key={i}>{line}</span>
+          ))}
+        </div>
+      )}
+
+      {finding && (
+        <div className="player-direct__finding" data-direct-finding>
+          {backdrop && (
+            <div
+              className="player-direct__backdrop"
+              style={{ backgroundImage: `url("${backdrop}")` }}
+            />
+          )}
+          <div className="player-direct__finding-panel">
+            <div className="player-direct__title">{title}</div>
+            {subtitle && <div className="player-direct__sub">{subtitle}</div>}
+            <div className="player-direct__status" data-direct-status>
+              <span className="player-direct__spinner" />
+              {t("player.direct.finding")}
+            </div>
+            {status && <div className="player-direct__tried">{status}</div>}
+            <div className="player-direct__actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-direct-stop
+                data-autofocus
+                onClick={() => onExit?.()}
+              >
+                {t("player.direct.stop")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-direct-use-web
+                onClick={() => onFallback?.(null)}
+              >
+                {t("player.direct.useWeb")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {active && buffering && !paused && (
+        <div className="player-direct__buffering" data-direct-buffering>
+          <span className="player-direct__spinner player-direct__spinner--big" />
+        </div>
+      )}
+
+      {active && (
+        <PlayerChrome
+          visible={visible}
+          peek={peek && !visible}
+          title={title}
+          subtitle={subtitle}
+          time={time}
+          duration={duration}
+          buffered={buffered}
+          paused={paused}
+          volume={muted ? 0 : volume}
+          markers={skipSegments}
+          playBtnRef={playBtnRef}
+          hasEpisodes={hasEpisodes}
+          nextEpisode={nextEpisode}
+          onBack={() => onExit?.()}
+          onPause={() => {
+            poke();
+            togglePause();
+          }}
+          onSeek={(s) => {
+            poke();
+            seekTo(s);
+          }}
+          onSeekBy={(by) => {
+            poke();
+            seekBy(by);
+          }}
+          onVolume={(v) => {
+            poke();
+            setMuted(false);
+            setVolume(v);
+          }}
+          onMute={() => setMuted((m) => !m)}
+          onPanel={(p) => {
+            poke();
+            setPanel(p);
+          }}
+          flash={flash}
+        />
+      )}
+
+      {active && skipPrompt && (
+        <button
+          type="button"
+          ref={promptRef}
+          className="player-direct__skip"
+          data-direct-skip={skipPrompt.kind}
+          onClick={doSkip}
+        >
+          {t(
+            skipPrompt.kind === "intro"
+              ? "player.direct.skipIntro"
+              : "player.direct.skipCredits",
+          )}
+        </button>
+      )}
+
+      {active && upNext && !skipPrompt && (
+        <div className="player-direct__upnext" data-direct-upnext>
+          {upNext.still && (
+            <div
+              className="player-direct__upnext-still"
+              style={{ backgroundImage: `url("${upNext.still}")` }}
+            />
+          )}
+          <div className="player-direct__upnext-body">
+            <div className="player-direct__upnext-kicker">
+              {upNext.seconds > 0
+                ? t("player.direct.upNextIn", { seconds: upNext.seconds })
+                : t("player.direct.upNext")}
+            </div>
+            <div className="player-direct__upnext-label">{upNext.label}</div>
+            {upNext.title && (
+              <div className="player-direct__upnext-title">{upNext.title}</div>
+            )}
+            <div className="player-direct__actions">
+              <button
+                type="button"
+                ref={promptRef}
+                className="btn btn-primary"
+                data-direct-upnext-play
+                onClick={() => {
+                  autoRun.lastInput = Date.now();
+                  upNext.onPlay?.();
+                }}
+              >
+                {t("player.direct.playNow")}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                data-direct-upnext-cancel
+                onClick={() => upNext.onCancel?.()}
+              >
+                {t("player.direct.cancel")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {active && stillAsk && (
+        <div className="player-direct__still" data-direct-still role="dialog">
+          <div className="player-direct__title">
+            {t("player.direct.stillTitle")}
+          </div>
+          <div className="player-direct__sub">{subtitle || title}</div>
+          <div className="player-direct__actions">
+            <button
+              type="button"
+              ref={promptRef}
+              className="btn btn-primary"
+              data-direct-still-continue
+              onClick={stillContinue}
+            >
+              {t("player.direct.stillContinue")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              data-direct-still-back
+              onClick={() => onExit?.()}
+            >
+              {t("player.direct.stillBack")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === "av" && (
+        <AvPanel
+          onClose={() => setPanel(null)}
+          audioTracks={hls.audioTracks}
+          audioTrack={hls.audioTrack}
+          onAudio={hls.setAudioTrack}
+          dub={props.dub}
+          subtitleTracks={hls.subtitleTracks}
+          captured={captured}
+          subChoice={subChoice}
+          onSub={pickSub}
+          canSearch={!!props.subtitleQuery?.tmdbId}
+          online={online}
+          onSearch={searchOnline}
+          onOnline={pickOnline}
+          offset={offset}
+          onOffset={setOffset}
+          levels={hls.levels}
+          level={hls.level}
+          playingLevel={hls.playingLevel}
+          onLevel={hls.setLevel}
+        />
+      )}
+      {panel === "episodes" && hasEpisodes && (
+        <EpisodesPanel
+          onClose={() => setPanel(null)}
+          episodes={episodes}
+          onPick={(n) => {
+            setPanel(null);
+            autoRun.lastInput = Date.now();
+            episodes.onPick?.(n);
+          }}
+        />
+      )}
+      {panel === "more" && (
+        <MorePanel
+          onClose={() => setPanel(null)}
+          onPip={() => {
+            setPanel(null);
+            videoRef.current?.requestPictureInPicture?.().catch(() => {});
+          }}
+          download={props.download}
+          onDownload={() => {
+            setPanel(null);
+            if (props.download) props.onGoToDownload?.(props.download.id);
+            else props.onDownload?.();
+          }}
+          onExternal={async () => {
+            setPanel(null);
+            const r = await window.electron
+              ?.openStreamExternal?.({
+                url: found?.originalUrl,
+                title: subtitle ? `${title} · ${subtitle}` : title,
+                subtitles: [],
+              })
+              .catch(() => null);
+            setFlash({
+              text: r?.ok
+                ? t("player.direct.openedExternal")
+                : r?.error || t("player.direct.externalFailed"),
+              at: Date.now(),
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}

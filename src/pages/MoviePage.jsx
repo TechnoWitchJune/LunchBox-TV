@@ -41,6 +41,7 @@ import CastModal from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
+import { buildHarvestTargets } from "../utils/harvestTargets";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -659,6 +660,26 @@ export default function MoviePage({
             resumeAt={libraryStore.getState().resumePositionOf(progressKey)}
             onMarkWatched={onMarkWatched}
             watchedThreshold={watchedThreshold}
+            getHarvestTargets={() =>
+              buildHarvestTargets({
+                sources: PLAYER_SOURCES,
+                type: "movie",
+                tmdbId: item.id,
+                isAnime,
+                anilistId: anilistData?.id ?? null,
+                animeEpisode: 1,
+                dubMode,
+                apiKey,
+                titleKey: `movie:${item.id}`,
+                accentColor: playerAccentColor,
+                subLang: playerSubLang,
+              })
+            }
+            runtimeS={details?.runtime ? details.runtime * 60 : null}
+            subtitle={d.release_date ? d.release_date.slice(0, 4) : ""}
+            backdrop={d.backdrop_path ? imgUrl(d.backdrop_path, "w1280") : null}
+            posterUrl={d.poster_path ? imgUrl(d.poster_path) : null}
+            subtitleQuery={{ tmdbId: item.id, mediaType: "movie" }}
           />
 
           {displayPct > 0 && (

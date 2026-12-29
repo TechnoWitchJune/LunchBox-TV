@@ -59,6 +59,10 @@ const themesIpc = require("./src/ipc/themes");
 const windowPrefs = require("./src/ipc/windowPrefs");
 const streamRelay = require("./src/ipc/streamRelay");
 
+// UI test runs (tools/drive.mjs) are silent: every page starts muted.
+if (process.env.LUNCHBOX_TEST_MUTE === "1")
+  app.on("web-contents-created", (_e, wc) => wc.setAudioMuted(true));
+
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
   "*://www.google-analytics.com/*",

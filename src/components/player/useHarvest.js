@@ -44,7 +44,9 @@ function log(entry) {
  * @param o.partition the profile's player partition
  * @param o.titleKey  series-level key, for the remembered source
  * @param o.maxHeight resolution cap for the relay
- * @param o.onFound   ({ sourceId, relayId, url, info, subs }) => void
+ * @param o.onFound   ({ sourceId, relayId, url, originalUrl, info, subs })
+ *                    => void (url: the relay's; originalUrl: what the page
+ *                    fetched, for Download / the external player)
  * @param o.onGiveUp  ({ candidate, tried }) => void
  * @returns {{ slots, bind, tried, startedAt }}
  */
@@ -285,6 +287,7 @@ export function useHarvest({
           sourceId: slot.id,
           relayId: opened.id,
           url: opened.url,
+          originalUrl: m.url,
           info,
           subs,
           ms,
