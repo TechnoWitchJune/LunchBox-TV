@@ -1689,6 +1689,14 @@ body.no-anim *::after {
     font-size: 1rem;
     pointer-events: none;
 }
+/* Find a better stream: under the short notes */
+.player-osd--better {
+    top: calc(4.75rem + var(--safe-y, 0px));
+}
+.player-osd--better .player-direct__spinner {
+    width: 1rem;
+    height: 1rem;
+}
 .player-osd__bar {
     width: 8rem;
     height: 0.3125rem;

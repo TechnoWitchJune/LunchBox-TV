@@ -112,6 +112,7 @@ export function AvPanel({
   playingLevel,
   onLevel,
   videoHeight,
+  better,
 }) {
   const { t } = useTranslation();
   const is = (kind, key) =>
@@ -200,6 +201,36 @@ export function AvPanel({
             >
               {onlyHeight ? `${onlyHeight}p` : t("player.direct.auto")}
             </Row>
+          )}
+          {/* Find a better stream (S3): searches the other sources while
+              this one plays; its minimum applies only to it. */}
+          {better && (
+            <>
+              <button
+                type="button"
+                className="player-panel__row player-panel__row--action"
+                data-av-better
+                onClick={better.onFind}
+                disabled={better.searching}
+              >
+                <span className="player-panel__check">⇅</span>
+                <span className="player-panel__text">
+                  {better.searching
+                    ? t("player.direct.betterLooking")
+                    : t("player.direct.better")}
+                </span>
+              </button>
+              <Row
+                onClick={better.onMin}
+                data={{ "data-av-better-min": better.min }}
+              >
+                {t("player.direct.betterMin", {
+                  value: better.min
+                    ? `${better.min}p`
+                    : t("player.direct.betterMinAny"),
+                })}
+              </Row>
+            </>
           )}
         </section>
         <section className="player-panel__col" data-av-subs>

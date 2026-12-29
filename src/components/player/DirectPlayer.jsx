@@ -19,7 +19,23 @@ import { CLEAN_USER_AGENT, PLAYER_SOURCES } from "../../utils/api";
 import { storage, STORAGE_KEYS, secureStorage } from "../../utils/storage";
 import { useHarvest } from "./useHarvest";
 import { acceptStream } from "../../utils/harvest";
-import { boardKeyFor, isDubRun, recordResults } from "../../utils/sourceCache";
+import {
+  boardKeyFor,
+  isDubRun,
+  recordResults,
+  getBoard,
+  rate,
+} from "../../utils/sourceCache";
+import {
+  MIN_QUALITIES,
+  BETTER_MS,
+  bestCandidate,
+  isTop,
+  pickBetter,
+  compareCap,
+  currentStream,
+  speedTest,
+} from "../../utils/betterStream";
 import { useHlsVideo } from "./useHlsVideo";
 import {
   claimPreSearch,
@@ -72,6 +88,13 @@ import {
 } from "./playerPrefs";
 
 const label = (id) => PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
+
+// Find a better stream's steps, in the harvest log (window.__lbxHarvestLog).
+const logBetter = (entry) => {
+  const l = (window.__lbxHarvestLog ||= []);
+  l.push({ at: Date.now(), ...entry });
+  if (l.length > 80) l.splice(0, l.length - 80);
+};
 
 const toggleWindowFullscreen = async () => {
   const s = await window.electron?.getFullscreen?.().catch(() => null);
@@ -387,6 +410,181 @@ export default function DirectPlayer(props) {
     () => !!storage.get(STORAGE_KEYS.PLAYER_MUTED),
   );
   const [flash, setFlash] = useState(null); // { text, at }
+
+  // ── Find a better stream (S3) ───────────────────────────────────────
+  // Gear panel › Find a better stream: the other sources' pages are
+  // searched (not stopping at the first stream) while this one keeps
+  // playing. Each stream found gets a short speed test, and the best one,
+  // if it beats what's playing (utils/betterStream.js), takes over at the
+  // same spot. Only when asked; "Minimum quality" (the row under it, this
+  // device) only applies here.
+  const [betterMin, setBetterMin] = useState(() => {
+    const v = Number(storage.get(STORAGE_KEYS.PLAYER_BETTER_MIN));
+    return MIN_QUALITIES.includes(v) ? v : 0;
+  });
+  const cycleBetterMin = () => {
+    const i = MIN_QUALITIES.indexOf(betterMin);
+    const v = MIN_QUALITIES[(i + 1) % MIN_QUALITIES.length];
+    setBetterMin(v);
+    storage.set(STORAGE_KEYS.PLAYER_BETTER_MIN, v);
+  };
+  // { key (the search it's for), n, sourceId (playing when asked) }
+  const [better, setBetter] = useState(null);
+  // The run's working state: { n, best, pending: Set, found, done }
+  const betterRef = useRef(null);
+  const betterSeq = useRef(0);
+  const betterOn = !!better && better.key === searchKey && !finding;
+  const betterTargets = useMemo(
+    () =>
+      betterOn
+        ? (targets?.list || []).filter((x) => x.id !== better.sourceId)
+        : null,
+    [betterOn, targets, better],
+  );
+  const betterOpts = () => ({
+    min: betterMin,
+    cap: compareCap(qualityCap()),
+  });
+  const closeRelay = (id) => id && window.electron?.relay?.close(id);
+  const betterCandidate = (f) => {
+    const b = betterRef.current;
+    if (!b || b.done) return closeRelay(f.relayId);
+    const p = (
+      f.info?.file
+        ? Promise.resolve({ height: 0, x: null })
+        : speedTest(f.url, { cap: betterOpts().cap })
+    ).then((s) => {
+      const cand = {
+        ...f,
+        height: s.height || 0,
+        x: s.x ?? null,
+        rate: rate(getBoard(boardKey)[f.sourceId]),
+      };
+      logBetter({ event: "better-test", source: f.sourceId, ...s });
+      if (s.error || b.done) return closeRelay(f.relayId);
+      b.found++;
+      const keep = bestCandidate(
+        b.best ? [b.best, cand] : [cand],
+        betterOpts(),
+      );
+      const drop = keep === cand ? b.best : cand;
+      b.best = keep;
+      if (drop) closeRelay(drop.relayId);
+      // As good as it gets: no need to wait for the other pages.
+      if (isTop(keep, betterOpts())) betterDone();
+    });
+    b.pending.add(p);
+    p.finally(() => b.pending.delete(p));
+  };
+  const betterDone = async () => {
+    const b = betterRef.current;
+    if (!b || b.done) return;
+    b.done = true;
+    await Promise.all([...b.pending]);
+    if (betterRef.current !== b) return closeRelay(b.best?.relayId);
+    betterRef.current = null;
+    setBetter(null);
+    const opts = betterOpts();
+    const cur = currentStream(hls.connection(), opts.cap);
+    const pick = b.best ? pickBetter(cur, [b.best], opts) : null;
+    logBetter({
+      event: "better-done",
+      current: cur,
+      best: b.best && {
+        source: b.best.sourceId,
+        height: b.best.height,
+        x: b.best.x,
+      },
+      switched: !!pick,
+    });
+    if (!pick || live.current.searchKey !== b.key) {
+      closeRelay(b.best?.relayId);
+      setFlash({
+        text: t(
+          b.found ? "player.direct.betterNone" : "player.direct.betterNoOther",
+        ),
+        at: Date.now(),
+      });
+      return;
+    }
+    const at = videoRef.current?.currentTime || 0;
+    setFound((prev) => {
+      if (!prev || prev.key !== b.key) {
+        closeRelay(pick.relayId);
+        return prev;
+      }
+      if (prev.relayId && prev.relayId !== pick.relayId)
+        closeRelay(prev.relayId);
+      return { ...pick, key: prev.key, startAt: at };
+    });
+    live.current.onStream?.(pick.originalUrl);
+    // Chosen over the others: one more success for this show.
+    recordResults(boardKey, [
+      { id: pick.sourceId, ok: true, height: pick.height || undefined },
+    ]);
+    setFlash({
+      text: pick.height
+        ? t("player.direct.betterSwitched", {
+            height: pick.height,
+            source: label(pick.sourceId),
+          })
+        : t("player.direct.betterSwitchedTo", { source: label(pick.sourceId) }),
+      at: Date.now(),
+    });
+  };
+  const startBetter = () => {
+    if (finding || betterRef.current) return;
+    const n = ++betterSeq.current;
+    betterRef.current = {
+      n,
+      key: searchKey,
+      best: null,
+      pending: new Set(),
+      found: 0,
+      done: false,
+    };
+    setBetter({ key: searchKey, n, sourceId: found.sourceId });
+    logBetter({ event: "better-start", from: found.sourceId });
+  };
+  const betterRun = useHarvest({
+    runKey:
+      betterOn && betterTargets?.length
+        ? `${searchKey}#better${better.n}`
+        : null,
+    targets: betterTargets,
+    runtimeS,
+    partition,
+    boardKey,
+    maxHeight: 0,
+    collect: true,
+    totalMs: BETTER_MS,
+    onFound: (f) => betterCandidate(f),
+    onGiveUp: () => betterDone(),
+  });
+  // No other source to try: done at once.
+  useEffect(() => {
+    if (betterOn && betterTargets && !betterTargets.length) betterDone();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per run
+  }, [betterOn, betterTargets]);
+  // Another episode / a retry / leaving: the search stops, its best goes.
+  useEffect(() => {
+    if (betterRef.current && betterRef.current.key !== searchKey) {
+      betterRef.current.done = true;
+      closeRelay(betterRef.current.best?.relayId);
+      betterRef.current = null;
+      setBetter(null);
+    }
+  }, [searchKey]);
+  useEffect(
+    () => () => {
+      const b = betterRef.current;
+      if (b) {
+        b.done = true;
+        closeRelay(b.best?.relayId);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const v = videoRef.current;
@@ -1097,8 +1295,34 @@ export default function DirectPlayer(props) {
         if (!controls) showControls(false);
       }}
     >
+      {betterOn && (
+        <div
+          className="player-osd player-osd--better"
+          data-better-status
+          role="status"
+        >
+          <span className="player-direct__spinner" />
+          {t("player.direct.betterSearching", {
+            n: betterRun.tried.length,
+            total: betterTargets?.length || 0,
+          })}
+        </div>
+      )}
       {/* The source pages being searched: invisible, muted */}
       <div className="player-direct__pages" aria-hidden="true">
+        {betterRun.slots.map((s) => (
+          <webview
+            key={s.key}
+            ref={betterRun.bind(s.key)}
+            data-better={s.id}
+            src={s.url}
+            partition={partition}
+            useragent={s.cleanUa ? CLEAN_USER_AGENT : undefined}
+            allowpopups="false"
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            tabIndex={-1}
+          />
+        ))}
         {harvest.slots.map((s) => (
           <webview
             key={s.key}
@@ -1338,6 +1562,15 @@ export default function DirectPlayer(props) {
             level={hls.level}
             playingLevel={hls.playingLevel}
             onLevel={hls.setLevel}
+            better={{
+              searching: betterOn,
+              onFind: () => {
+                setPanel(null);
+                startBetter();
+              },
+              min: betterMin,
+              onMin: cycleBetterMin,
+            }}
           />
         )}
         {panel === "episodes" && hasEpisodes && (

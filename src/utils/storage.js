@@ -191,6 +191,7 @@ export const STORAGE_KEYS = {
   PLAYER_AUDIO_ORIGINAL: "playerAudioOriginal", // prefer the original audio
   PLAYER_PRESEARCH_DETAILS: "playerPreSearchDetails", // false: off (device)
   PLAYER_PRESEARCH_NEXT: "playerPreSearchNext", // false: off (device)
+  PLAYER_BETTER_MIN: "playerBetterMin", // Find a better stream's minimum, p (0 = any; device)
   STILL_WATCHING_AFTER: "stillWatchingAfter", // 0 = off, else episodes
 };
 

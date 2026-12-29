@@ -63,6 +63,28 @@ describe("ranking", () => {
       }),
     ).toEqual(["fast", "slow"]);
   });
+  it("within 0.10, the higher picture (up to 1080p) before the faster", () => {
+    expect(
+      rankBoard({
+        fast720: { ok: 3, fail: 0, ms: 1000, height: 720 },
+        slow1080: { ok: 3, fail: 0, ms: 5000, height: 1080 },
+      }),
+    ).toEqual(["slow1080", "fast720"]);
+    // 2160 shows as 1080 on a 1080p screen: speed decides.
+    expect(
+      rankBoard({
+        uhd: { ok: 3, fail: 0, ms: 5000, height: 2160 },
+        hd: { ok: 3, fail: 0, ms: 1000, height: 1080 },
+      }),
+    ).toEqual(["hd", "uhd"]);
+    // Reliability still comes first.
+    expect(
+      rankBoard({
+        flaky1080: { ok: 1, fail: 3, ms: 1000, height: 1080 },
+        solid480: { ok: 5, fail: 0, ms: 9000, height: 480 },
+      }),
+    ).toEqual(["solid480", "flaky1080"]);
+  });
   it("a timed success beats an untimed one at the same rate", () => {
     expect(
       rankBoard({
@@ -83,6 +105,14 @@ describe("foldResult", () => {
     let s = foldResult(null, { ok: false });
     s = foldResult(s, { ok: false, weight: TRANSIENT_WEIGHT });
     expect(s.fail).toBe(1.5);
+  });
+  it("keeps the height of the latest success", () => {
+    const s = foldResult(
+      { ok: 1, fail: 0, ms: 1, height: 720 },
+      { ok: true, height: 1080 },
+    );
+    expect(s.height).toBe(1080);
+    expect(foldResult(s, { ok: false }).height).toBe(1080);
   });
   it("a success without a time keeps the time", () => {
     const s = foldResult({ ok: 1, fail: 0, ms: 4000 }, { ok: true });

@@ -643,13 +643,29 @@ describe("remembered sources (source_cache)", () => {
         vidsrc: { ok: 0, fail: 1, ms: null },
       }),
     ).toBe(2);
-    repo.saveSourceStats("tv:1", { vidking: { ok: 3, fail: 0.5, ms: 3900 } });
+    repo.saveSourceStats("tv:1", {
+      vidking: { ok: 3, fail: 0.5, ms: 3900, height: 1080 },
+    });
     const rows = repo
       .listSourceStats()
       .sort((a, b) => a.source_id.localeCompare(b.source_id));
     expect(rows).toEqual([
-      { title_key: "tv:1", source_id: "vidking", ok: 3, fail: 0.5, ms: 3900 },
-      { title_key: "tv:1", source_id: "vidsrc", ok: 0, fail: 1, ms: null },
+      {
+        title_key: "tv:1",
+        source_id: "vidking",
+        ok: 3,
+        fail: 0.5,
+        ms: 3900,
+        height: 1080,
+      },
+      {
+        title_key: "tv:1",
+        source_id: "vidsrc",
+        ok: 0,
+        fail: 1,
+        ms: null,
+        height: null,
+      },
     ]);
     // Synced like the rest: every write is a change record.
     expect(changes.filter((c) => c.entity === "source_cache")).toHaveLength(3);
@@ -689,7 +705,14 @@ describe("remembered sources (source_cache)", () => {
     const repo2 = createRepo(db2, { now: () => clock });
     repo2.importBundle(bundle);
     expect(repo2.listSourceStats()).toEqual([
-      { title_key: "tv:1", source_id: "a", ok: 2, fail: 0, ms: 50 },
+      {
+        title_key: "tv:1",
+        source_id: "a",
+        ok: 2,
+        fail: 0,
+        ms: 50,
+        height: null,
+      },
     ]);
   });
 });

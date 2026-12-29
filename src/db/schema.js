@@ -158,6 +158,11 @@ const MIGRATIONS = [
     PRIMARY KEY (account_id, title_key, source_id)
   );
   `,
+  // 7 — The height (p) of the stream a source last gave for the show (S3):
+  // a tiebreak after reliability. NULL = not known.
+  `
+  ALTER TABLE source_cache ADD COLUMN height INTEGER;
+  `,
 ];
 
 /** Bring `db` (a node:sqlite DatabaseSync) up to the latest schema. */

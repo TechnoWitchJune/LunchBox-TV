@@ -38,6 +38,14 @@ import {
 } from "../../utils/sourceCache";
 
 const TICK_MS = 1000;
+
+/** The stream's best working height (p), or null. */
+const bestHeight = (info) => {
+  const hs = (info?.variants || [])
+    .filter((v) => v.ok !== false && v.height > 0)
+    .map((v) => v.height);
+  return hs.length ? Math.max(...hs) : null;
+};
 const MASTER_WAIT_MS = 1500; // a variant playlist waits this long for its master
 
 // What the search did, newest last (for the UI tests and for debugging a
@@ -67,6 +75,11 @@ function log(entry) {
  * @param o.extraAt   run ages that let one more page join (EXTRA_AT)
  * @param o.queueOpen false: no new pages (the ones open carry on); read on
  *                    each fill
+ * @param o.collect   true: don't stop at the first stream. Every one that
+ *                    checks out goes to onFound (one per page) and the run
+ *                    carries on; onGiveUp then means "done" (Find a better
+ *                    stream)
+ * @param o.totalMs   the run's time limit (TOTAL_MS)
  * @returns {{ slots, bind, tried, startedAt }}
  */
 export function useHarvest({
@@ -81,6 +94,8 @@ export function useHarvest({
   parallel = PARALLEL,
   extraAt = EXTRA_AT,
   queueOpen = true,
+  collect = false,
+  totalMs = TOTAL_MS,
 }) {
   const [slots, setSlots] = useState([]);
   const [tried, setTried] = useState([]);
@@ -96,6 +111,8 @@ export function useHarvest({
     parallel,
     extraAt,
     queueOpen,
+    collect,
+    totalMs,
   };
   const refs = useRef(new Map());
 
@@ -124,7 +141,13 @@ export function useHarvest({
     }
     recordResults(
       r.boardKey,
-      res.map(({ id, ok, weight, ms }) => ({ id, ok, weight, ms })),
+      res.map(({ id, ok, weight, ms, height }) => ({
+        id,
+        ok,
+        weight,
+        ms,
+        height,
+      })),
     );
     log({ event: "board", key: r.boardKey, results: res });
   };
@@ -303,9 +326,13 @@ export function useHarvest({
         ms,
       ),
     );
-    r.results.push({ id: slot.id, ok: true, ms });
+    r.results.push({ id: slot.id, ok: true, ms, height: bestHeight(info) });
     const subs = slot.subs.slice();
-    finish(r);
+    if (cb.current.collect) {
+      // This page is done; the others carry on.
+      r.slots.delete(slot.key);
+      refs.current.delete(slot.key);
+    } else finish(r);
     cb.current.onFound?.({
       sourceId: slot.id,
       relayId: opened.id,
@@ -315,6 +342,7 @@ export function useHarvest({
       subs,
       ms,
     });
+    if (cb.current.collect) fill(r);
   };
 
   // ── Streams the pages ask for ────────────────────────────────────────
@@ -417,7 +445,7 @@ export function useHarvest({
       const r = run.current;
       if (!r || r.done) return;
       const now = Date.now();
-      if (now - r.started > TOTAL_MS) {
+      if (now - r.started > cb.current.totalMs) {
         // Pages still going count as candidates if they're playing.
         for (const s of r.slots.values())
           if (s.playing && !r.candidates.includes(s.id))

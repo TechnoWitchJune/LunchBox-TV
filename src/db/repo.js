@@ -101,6 +101,7 @@ const ENTITIES = {
       "ok",
       "fail",
       "ms",
+      "height",
       "updated_at",
     ],
     defaults: { ok: 0, fail: 0 },
@@ -700,7 +701,7 @@ function createRepo(db, { now = Date.now } = {}) {
 
   const listSourceStats = () =>
     all(
-      "SELECT title_key, source_id, ok, fail, ms FROM source_cache WHERE account_id=?",
+      "SELECT title_key, source_id, ok, fail, ms, height FROM source_cache WHERE account_id=?",
       HOUSEHOLD_ID,
     );
 
@@ -721,17 +722,20 @@ function createRepo(db, { now = Date.now } = {}) {
             ? Math.round(s.ms)
             : null;
         const cur = get(
-          "SELECT ok, fail, ms FROM source_cache WHERE account_id=? AND title_key=? AND source_id=?",
+          "SELECT ok, fail, ms, height FROM source_cache WHERE account_id=? AND title_key=? AND source_id=?",
           HOUSEHOLD_ID,
           titleKey,
           id,
         );
-        const row = { ok: num(s.ok), fail: num(s.fail), ms };
+        const height =
+          Number(s.height) > 0 ? Math.min(Math.round(s.height), 10000) : null;
+        const row = { ok: num(s.ok), fail: num(s.fail), ms, height };
         if (
           cur &&
           cur.ok === row.ok &&
           cur.fail === row.fail &&
-          cur.ms === row.ms
+          cur.ms === row.ms &&
+          cur.height === row.height
         )
           continue;
         put("source_cache", {

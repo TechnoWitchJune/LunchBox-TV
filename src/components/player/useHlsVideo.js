@@ -44,6 +44,9 @@ export function useHlsVideo(videoRef, o) {
   const live = useRef(o);
   live.current = o;
   const hlsRef = useRef(null);
+  // Times playback stalled waiting for data (this stream), for Find a better
+  // stream.
+  const stalls = useRef(0);
   const [levels, setLevels] = useState([]); // [{ index, height, bitrate }]
   const [level, setLevelState] = useState(-1); // chosen; -1 = auto
   const [playingLevel, setPlayingLevel] = useState(-1);
@@ -60,6 +63,7 @@ export function useHlsVideo(videoRef, o) {
     setAudioTracks([]);
     setAudioTrackState(-1);
     setSubtitleTracks([]);
+    stalls.current = 0;
     const fatal = (why) => live.current.onFatal?.(why);
 
     if (kind === "file" || !Hls.isSupported()) {
@@ -67,13 +71,20 @@ export function useHlsVideo(videoRef, o) {
         if (startPosition > 0) video.currentTime = startPosition;
       };
       const onErr = () => fatal(`media error ${video.error?.code ?? "?"}`);
+      let started = false;
+      const onPlaying = () => (started = true);
+      const onWaiting = () => started && stalls.current++;
       video.addEventListener("loadedmetadata", onMeta, { once: true });
       video.addEventListener("error", onErr);
+      video.addEventListener("playing", onPlaying);
+      video.addEventListener("waiting", onWaiting);
       video.src = src;
       video.play().catch(() => {});
       return () => {
         video.removeEventListener("loadedmetadata", onMeta);
         video.removeEventListener("error", onErr);
+        video.removeEventListener("playing", onPlaying);
+        video.removeEventListener("waiting", onWaiting);
         video.removeAttribute("src");
         video.load();
       };
@@ -160,6 +171,7 @@ export function useHlsVideo(videoRef, o) {
         details: d.details,
         code: d.response?.code,
       });
+      if (d.details === Hls.ErrorDetails.BUFFER_STALLED_ERROR) stalls.current++;
       if (!d.fatal) return;
       if (
         d.type === Hls.ErrorTypes.NETWORK_ERROR &&
@@ -239,7 +251,19 @@ export function useHlsVideo(videoRef, o) {
     return null;
   }, [videoRef]);
 
+  /** The connection as hls.js sees it, for Find a better stream. */
+  const connection = useCallback(
+    () => ({
+      levels,
+      bandwidth: hlsRef.current?.bandwidthEstimate || 0,
+      stalls: stalls.current,
+      videoHeight: videoRef.current?.videoHeight || 0,
+    }),
+    [levels, videoRef],
+  );
+
   return {
+    connection,
     levels,
     level,
     playingLevel,

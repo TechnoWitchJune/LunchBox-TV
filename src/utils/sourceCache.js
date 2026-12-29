@@ -40,13 +40,23 @@ export const isDubRun = (runKey) => String(runKey || "").endsWith("|dub");
 export const rate = (s) =>
   ((s?.ok || 0) + 1) / ((s?.ok || 0) + (s?.fail || 0) + 2);
 
+/** Heights above this count as this (what a 1080p screen shows). */
+export const HEIGHT_CAP = 1080;
+const shownHeight = (s) =>
+  s?.ok > 0 && s.height > 0 ? Math.min(s.height, HEIGHT_CAP) : null;
+
 /**
  * Compare two sources' stats for one show: negative = `a` first, 0 = no
- * preference (fall through to the next rule).
+ * preference (fall through to the next rule). Most reliable first; within
+ * RELIABLE_EPSILON, the higher picture (capped at HEIGHT_CAP), then the
+ * faster.
  */
 export function compareBoard(a, b) {
   const d = rate(b) - rate(a);
   if (Math.abs(d) > RELIABLE_EPSILON + 1e-9) return d;
+  const ha = shownHeight(a);
+  const hb = shownHeight(b);
+  if (ha != null && hb != null && ha !== hb) return hb - ha;
   const ta = a?.ok > 0 && a.ms != null ? a.ms : null;
   const tb = b?.ok > 0 && b.ms != null ? b.ms : null;
   if (ta != null && tb != null && ta !== tb) return ta - tb;
@@ -61,7 +71,8 @@ export const rankBoard = (stats = {}) =>
 
 /**
  * Fold one result into a source's stats.
- * @param r { ok: boolean, weight?: number (failures), ms?: number }
+ * @param r { ok: boolean, weight?: number (failures), ms?: number,
+ *            height?: number (the stream's best, p) }
  */
 export function foldResult(s, r) {
   const out = { ok: 0, fail: 0, ms: null, ...(s || {}) };
@@ -72,6 +83,7 @@ export function foldResult(s, r) {
         out.ms == null
           ? Math.round(r.ms)
           : Math.round(out.ms * 0.7 + r.ms * 0.3);
+    if (r.height > 0) out.height = Math.round(r.height);
   } else {
     out.fail += r.weight ?? 1;
   }
@@ -187,6 +199,7 @@ export function loadSourceCache(b = electronBackend()) {
         ok: r.ok,
         fail: r.fail,
         ms: r.ms ?? null,
+        ...(r.height > 0 ? { height: r.height } : {}),
       };
     }
     // Results recorded while loading win over what was stored.
