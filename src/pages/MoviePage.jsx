@@ -43,6 +43,7 @@ import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
 import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
+import { animeDate, animeTitle } from "../utils/episodeTargets";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -310,16 +311,19 @@ export default function MoviePage({
     setAnilistData(null);
   }, [item.id, playerSource, dubMode]);
 
-  // Fetch AniList data + auto-set source for anime/non-anime
+  // Fetch AniList data + auto-set source for anime/non-anime. The match is
+  // picked by TMDB's release date: it waits for the details.
+  const detailsSettled = !!details || detailsError;
   useEffect(() => {
     let mounted = true;
     if (isAnime) {
-      fetchAnilistData(item.title || item.name, "ANIME", item.id, {
-        date: item.release_date || item.first_air_date || item.year || null,
-        kind: "movie",
-      }).then((data) => {
-        if (mounted && data) setAnilistData(data);
-      });
+      if (detailsSettled)
+        fetchAnilistData(animeTitle(item, details), "ANIME", item.id, {
+          date: animeDate(item, details),
+          kind: "movie",
+        }).then((data) => {
+          if (mounted && data) setAnilistData(data);
+        });
       // Switch to anime source if current source is not an anime source
       // (anime-only tagged sources and anime-capable ones like Vidnest are fine)
       if (!sourceIsAnimeCapable(playerSource)) {
@@ -340,7 +344,8 @@ export default function MoviePage({
     return () => {
       mounted = false;
     };
-  }, [item.id, isAnime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once details are in
+  }, [item.id, isAnime, detailsSettled]);
 
   const handlePlay = useCallback(() => {
     clearCaptured();
@@ -439,6 +444,15 @@ export default function MoviePage({
     getTargets: getHarvestTargets,
     runtimeS,
     titleKey: `movie:${item.id}`,
+    anime: isAnime
+      ? {
+          title: playTitle,
+          seasonNumber: 1,
+          episodeNumber: 1,
+          isMovie: true,
+          translationType: dubMode,
+        }
+      : null,
   });
 
   // Check if this movie is already downloaded or currently downloading

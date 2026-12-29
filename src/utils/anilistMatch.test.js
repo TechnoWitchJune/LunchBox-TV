@@ -42,6 +42,26 @@ describe("pickAnilistMatch", () => {
   it("allows a year either side (late-December / early-January premieres)", () => {
     expect(pickAnilistMatch([m(1, 2019), m(2, 2021)], "2022").id).toBe(2);
   });
+  it("no date: the series, not the ONA shorts AniList lists first (Frieren)", () => {
+    // AniList's answer for "Frieren: Beyond Journey's End" (2026-12-29).
+    const list = [
+      { id: 189513, format: "ONA", startDate: { year: 2025, month: 4 } },
+      { id: 170068, format: "ONA", startDate: { year: 2023, month: 10 } },
+      { id: 154587, format: "TV", startDate: { year: 2023, month: 9 } },
+      { id: 182255, format: "TV", startDate: { year: 2026, month: 1 } },
+      { id: 206425, format: "ONA", startDate: { year: 2026, month: 1 } },
+      { id: 209939, format: "TV", startDate: { year: 2027 } },
+    ];
+    expect(pickAnilistMatch(list, null).id).toBe(154587);
+    expect(pickAnilistMatch(list, "2023-09-29").id).toBe(154587);
+    expect(pickAnilistMatch(list, "2023").id).toBe(154587);
+    // A movie with no date: the MOVIE entry.
+    const movie = [
+      { id: 1, format: "ONA", startDate: { year: 2020 } },
+      { id: 2, format: "MOVIE", startDate: { year: 2020 } },
+    ];
+    expect(pickAnilistMatch(movie, null, "movie").id).toBe(2);
+  });
   it("falls back to the first match", () => {
     expect(pickAnilistMatch([m(1, 2010), m(2, 2011)], "2023").id).toBe(1);
     expect(pickAnilistMatch([m(1, 2010), m(2, 2011)], null).id).toBe(1);

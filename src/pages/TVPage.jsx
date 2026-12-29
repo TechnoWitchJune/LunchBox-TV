@@ -9,7 +9,6 @@ import { useTranslation, Trans } from "react-i18next";
 import i18n from "../i18n";
 import {
   EPISODE_GROUP_IDS,
-  applyEpisodeMapping,
   buildEpisodeGroupMap,
 } from "../utils/episodeMappings";
 import {
@@ -60,6 +59,20 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
+import {
+  realSeasons,
+  usesAnilistSeasons,
+  tmdbSeasonFor,
+  groupSeasons,
+  groupEpisodes,
+  sliceAnilistEpisodes,
+  sourceEpisode,
+  anilistIdFor,
+  loadShow,
+  resolveEpisode,
+  animeDate,
+  animeTitle,
+} from "../utils/episodeTargets";
 import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
@@ -598,10 +611,12 @@ export default function TVPage({
     setPlaying(false);
     setSeasonData(null); // clear stale episodes immediately
     // AniList virtual seasons on a single-season show: always fetch TMDB S1.
-    const tmdbSeasonToFetch =
-      isAnime && anilistSeasons?.length > 0 && tmdbSeasons.length <= 1
-        ? 1
-        : selectedSeason;
+    const tmdbSeasonToFetch = tmdbSeasonFor({
+      isAnime,
+      anilistSeasons,
+      tmdbSeasons,
+      season: selectedSeason,
+    });
     let mounted = true;
     tmdbFetch(`/tv/${item.id}/season/${tmdbSeasonToFetch}`, apiKey)
       .then((d) => {
@@ -624,29 +639,45 @@ export default function TVPage({
     };
   }, [item.id, selectedSeason, apiKey, anilistSeasons]);
 
-  // Fetch AniList metadata + auto-set anime source
+  // Fetch AniList metadata + auto-set anime source. The match is picked by
+  // TMDB's first-air date, so it waits for the details (the route's item can
+  // lack a date, and AniList's first hit is often a side series: Frieren's
+  // is a 6-episode ONA).
+  const detailsSettled = !!details || detailsError;
+  // Which lookup has finished: { id, anime }. A "play this" waits for it
+  // (anilistReady), or it would start on TMDB's episodes and be stopped when
+  // AniList's seasons arrive and the season reloads. (anilistLoading turns
+  // on a render too late for that: the details and isAnime land first.)
+  const [anilistFor, setAnilistFor] = useState(null);
+  const anilistReady =
+    anilistFor?.id === item.id && anilistFor.anime === isAnime;
   useEffect(() => {
     let mounted = true;
     setAnilistData(null);
     setAnilistSeasons(null);
+    const done = () =>
+      mounted && setAnilistFor({ id: item.id, anime: isAnime });
     if (isAnime) {
       setAnilistLoading(true);
-      fetchAnilistData(item.name || item.title, "ANIME", item.id, {
-        date: item.first_air_date || item.release_date || item.year || null,
-        kind: "tv",
-      })
-        .then((data) => {
-          if (!mounted) return;
-          if (data) {
-            setAnilistData(data);
-            const seasons = buildAnilistSeasons(data);
-            if (seasons?.length) setAnilistSeasons(seasons);
-          }
-          if (mounted) setAnilistLoading(false);
+      if (detailsSettled)
+        fetchAnilistData(animeTitle(item, details), "ANIME", item.id, {
+          date: animeDate(item, details),
+          kind: "tv",
         })
-        .catch(() => {
-          if (mounted) setAnilistLoading(false);
-        });
+          .then((data) => {
+            if (!mounted) return;
+            if (data) {
+              setAnilistData(data);
+              const seasons = buildAnilistSeasons(data);
+              if (seasons?.length) setAnilistSeasons(seasons);
+            }
+            if (mounted) setAnilistLoading(false);
+            done();
+          })
+          .catch(() => {
+            if (mounted) setAnilistLoading(false);
+            done();
+          });
       // Switch to anime source if current source is not an anime source
       // (anime-only tagged sources and anime-capable ones like Vidnest are fine)
       if (!sourceIsAnimeCapable(playerSource)) {
@@ -657,6 +688,7 @@ export default function TVPage({
       }
     } else {
       setAnilistLoading(false);
+      done();
       // Switch back to non-anime source if current source is anime-only
       const currentSrc = PLAYER_SOURCES.find((s) => s.id === playerSource);
       if (currentSrc?.tag) {
@@ -668,7 +700,8 @@ export default function TVPage({
     return () => {
       mounted = false;
     };
-  }, [item.id, isAnime]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once details are in
+  }, [item.id, isAnime, detailsSettled]);
 
   // Movie-only sources (e.g. KinoHub) can't play series -> fall back to the
   // default source for this page (the saved choice is kept for the movie page)
@@ -686,7 +719,7 @@ export default function TVPage({
   // ── Season list: prefer episode-group > AniList > TMDB ──────────────────
   // tmdbSeasons excludes specials (season 0) (only for AniList)
   const tmdbSeasons = useMemo(
-    () => (d.seasons || []).filter((s) => s.season_number > 0),
+    () => realSeasons({ seasons: d.seasons }),
     [d.seasons],
   );
   // tmdbSeasonsWithSpecials includes season 0 for display purposes.
@@ -698,24 +731,15 @@ export default function TVPage({
     return [...tmdbSeasons, ...specials];
   }, [d.seasons, tmdbSeasons, isAnime, failedSeasons]);
   const useAnilistSeasons = useMemo(
-    () =>
-      isAnime &&
-      anilistSeasons?.length > 0 &&
-      (tmdbSeasons.length <= 1 || anilistSeasons.length > tmdbSeasons.length),
+    () => usesAnilistSeasons({ isAnime, anilistSeasons, tmdbSeasons }),
     [isAnime, anilistSeasons, tmdbSeasons],
   );
 
   // Episode-group virtual seasons (highest priority, e.g. Netflix order)
-  const episodeGroupSeasons = useMemo(() => {
-    if (!episodeGroupData?.groups) return null;
-    return [...episodeGroupData.groups]
-      .sort((a, b) => a.order - b.order)
-      .map((g, i) => ({
-        season_number: i + 1,
-        name: g.name || `Season ${i + 1}`,
-        episode_count: (g.episodes || []).length,
-      }));
-  }, [episodeGroupData]);
+  const episodeGroupSeasons = useMemo(
+    () => groupSeasons(episodeGroupData),
+    [episodeGroupData],
+  );
 
   const seasons = useMemo(() => {
     if (episodeGroupSeasons) return episodeGroupSeasons;
@@ -741,67 +765,43 @@ export default function TVPage({
   }, seasons.length > 1);
 
   // Episodes for the currently selected season from episode group
-  const episodeGroupCurrentEpisodes = useMemo(() => {
-    if (!episodeGroupData?.groups) return null;
-    const sortedGroups = [...episodeGroupData.groups].sort(
-      (a, b) => a.order - b.order,
-    );
-    const group = sortedGroups[selectedSeason - 1];
-    if (!group) return null;
-    return [...(group.episodes || [])]
-      .sort((a, b) => a.order - b.order)
-      .map((ep, i) => ({
-        ...ep,
-        episode_number: i + 1, // display number within this group-season
-        _tmdbSeason: ep.season_number, // real TMDB season for player mapping
-        _tmdbAbsolute: ep.episode_number, // real TMDB episode for player mapping
-      }));
-  }, [episodeGroupData, selectedSeason]);
+  const episodeGroupCurrentEpisodes = useMemo(
+    () => groupEpisodes(episodeGroupData, selectedSeason),
+    [episodeGroupData, selectedSeason],
+  );
 
   // ── Episode slice (AniList virtual seasons only) ───────────────────────────
   const getSeasonEpisodes = useCallback(
-    (rawEpisodes) => {
-      if (!useAnilistSeasons || !rawEpisodes) return rawEpisodes;
-      if (tmdbSeasons.length > 1) return rawEpisodes;
-      let offset = 0;
-      for (const s of anilistSeasons) {
-        if (s.seasonNum < selectedSeason) offset += s.episodes || 0;
-      }
-      const count =
-        anilistSeasons.find((s) => s.seasonNum === selectedSeason)?.episodes ||
-        rawEpisodes.length;
-      return rawEpisodes.slice(offset, offset + count).map((ep, i) => ({
-        ...ep,
-        episode_number: i + 1,
-        _tmdbAbsolute: ep.episode_number,
-      }));
-    },
+    (rawEpisodes) =>
+      sliceAnilistEpisodes(rawEpisodes, {
+        useAnilist: useAnilistSeasons,
+        tmdbSeasonCount: tmdbSeasons.length,
+        anilistSeasons,
+        season: selectedSeason,
+      }),
     [useAnilistSeasons, tmdbSeasons.length, anilistSeasons, selectedSeason],
   );
 
   // ── Player episode mapping
-  const playerEp = useMemo(() => {
-    if (!selectedEp) return { season: selectedSeason, episode: undefined };
-    // In episode-group mode: use the real TMDB season/episode stored on the ep
-    const rawSeason = selectedEp._tmdbSeason ?? selectedSeason;
-    const rawEpisode = selectedEp._tmdbAbsolute ?? selectedEp.episode_number;
-    return applyEpisodeMapping(item.id, rawSeason, rawEpisode, episodeGroupMap);
-  }, [selectedEp, selectedSeason, item.id, episodeGroupMap]);
-
-  // TMDB season / episode ids, only when the episode plays under its own
-  // TMDB numbers (no episode-group / mapping rewrite). Aether and other
-  // P-Stream sites route by these.
-  const tmdbEpisodeIds = useMemo(
+  // (utils/episodeTargets.js) The episode group's / TMDB's numbers, and the
+  // TMDB season / episode ids when it plays under its own TMDB numbers
+  // (Aether and other P-Stream sites route by these).
+  const selectedSrc = useMemo(
     () =>
-      seasonData?.id &&
-      selectedEp?.id &&
-      seasonData.season_number === playerEp.season &&
-      selectedEp.season_number === playerEp.season &&
-      selectedEp.episode_number === playerEp.episode
-        ? { seasonId: seasonData.id, episodeId: selectedEp.id }
-        : null,
-    [seasonData, selectedEp, playerEp],
+      sourceEpisode({
+        tmdbId: item.id,
+        ep: selectedEp,
+        season: selectedSeason,
+        groupMap: episodeGroupMap,
+        seasonData,
+      }),
+    [selectedEp, selectedSeason, item.id, episodeGroupMap, seasonData],
   );
+  const playerEp = useMemo(
+    () => ({ season: selectedSrc.season, episode: selectedSrc.episode }),
+    [selectedSrc.season, selectedSrc.episode],
+  );
+  const tmdbEpisodeIds = selectedSrc.tvIds;
 
   // ── Direct (non-async) player URL ─────────────────────────────────────────
   // Anime-capable sources (Vidnest) use their anime route: AniList id of the
@@ -1292,7 +1292,7 @@ export default function TVPage({
   }, [item]);
 
   useEffect(() => {
-    if (!pendingPlay || loading) return;
+    if (!pendingPlay || loading || !anilistReady) return;
     let { season, episode } = pendingPlay;
     if (season == null || episode == null) {
       const a = seriesAction(
@@ -1324,6 +1324,7 @@ export default function TVPage({
   }, [
     pendingPlay,
     loading,
+    anilistReady,
     details,
     item.id,
     selectedSeason,
@@ -1357,34 +1358,22 @@ export default function TVPage({
   // later season's first episode, plain seasons only): the player, and the
   // searches that start before Play (details page, next episode).
   const harvestTargetsFor = (ep, season = selectedSeason) => {
-    const mapped = ep
-      ? applyEpisodeMapping(
-          item.id,
-          ep._tmdbSeason ?? season,
-          ep._tmdbAbsolute ?? ep.episode_number,
-          episodeGroupMap,
-        )
-      : { season, episode: undefined };
-    const tvIds =
-      seasonData?.id &&
-      ep?.id &&
-      seasonData.season_number === mapped.season &&
-      ep.season_number === mapped.season &&
-      ep.episode_number === mapped.episode
-        ? { seasonId: seasonData.id, episodeId: ep.id }
-        : null;
+    const src = sourceEpisode({
+      tmdbId: item.id,
+      ep,
+      season,
+      groupMap: episodeGroupMap,
+      seasonData,
+    });
     return buildHarvestTargets({
       sources: TV_SOURCES,
       type: "tv",
       tmdbId: item.id,
-      season: mapped.season,
-      episode: mapped.episode,
-      tvIds,
+      season: src.season,
+      episode: src.episode,
+      tvIds: src.tvIds,
       isAnime,
-      anilistId:
-        anilistSeasons?.find((s) => s.seasonNum === season)?.id ??
-        anilistData?.id ??
-        null,
+      anilistId: anilistIdFor({ anilistSeasons, anilistData, season }),
       animeEpisode: ep?.episode_number,
       dubMode,
       apiKey,
@@ -1397,6 +1386,16 @@ export default function TVPage({
     (ep?.runtime || details?.episode_run_time?.[0] || 0) * 60 || null;
   const preRunKey = (season, episode) =>
     `tv:${item.id}:s${season}e${episode}|${dubMode || ""}`;
+  // HiAnime's resolver for an anime episode (as the player's animeResolve).
+  const preAnime = (season, episode) =>
+    isAnime
+      ? {
+          title: (details || item).name || (details || item).title,
+          seasonNumber: season,
+          episodeNumber: episode,
+          translationType: dubMode,
+        }
+      : null;
 
   // A second on this page: start finding the stream Play would play (when
   // that episode is in the season on show).
@@ -1413,6 +1412,9 @@ export default function TVPage({
     getTargets: () => harvestTargetsFor(primaryEp),
     runtimeS: epRuntimeS(primaryEp),
     titleKey: `tv:${item.id}`,
+    anime: primaryEp
+      ? preAnime(selectedSeason, primaryEp.episode_number)
+      : null,
   });
 
   const nextEp = useMemo(() => {
@@ -1469,7 +1471,9 @@ export default function TVPage({
   const [menuSeasonEps, setMenuSeasonEps] = useState(null);
   const plainSeasons = !episodeGroupSeasons && !useAnilistSeasons;
 
-  // The next episode's search starts once most of this one has played.
+  // The next episode's search starts once most of this one has played. The
+  // next season's first episode isn't loaded: episodeTargets fetches it the
+  // way this page would (episode groups and AniList seasons included).
   const nextPreSearch =
     !nextEp || restricted
       ? null
@@ -1479,19 +1483,40 @@ export default function TVPage({
             getTargets: () => harvestTargetsFor(nextEp),
             runtimeS: epRuntimeS(nextEp),
             titleKey: `tv:${item.id}`,
+            anime: preAnime(selectedSeason, nextEp.episode_number),
           }
-        : plainSeasons
-          ? {
-              runKey: preRunKey(nextEp.season_number, 1),
-              getTargets: () =>
-                harvestTargetsFor(
-                  { season_number: nextEp.season_number, episode_number: 1 },
-                  nextEp.season_number,
-                ),
-              runtimeS: epRuntimeS(null),
-              titleKey: `tv:${item.id}`,
-            }
-          : null;
+        : {
+            runKey: preRunKey(nextEp.season_number, 1),
+            getTargets: async () => {
+              const show = await loadShow(item, apiKey);
+              const r = await resolveEpisode(
+                show,
+                nextEp.season_number,
+                1,
+                apiKey,
+              );
+              if (!r) return [];
+              return buildHarvestTargets({
+                sources: TV_SOURCES,
+                type: "tv",
+                tmdbId: item.id,
+                season: r.season,
+                episode: r.episode,
+                tvIds: r.tvIds,
+                isAnime,
+                anilistId: r.anilistId,
+                animeEpisode: r.animeEpisode,
+                dubMode,
+                apiKey,
+                titleKey: `tv:${item.id}`,
+                accentColor: playerAccentColor,
+                subLang: playerSubLang,
+              });
+            },
+            runtimeS: epRuntimeS(null),
+            titleKey: `tv:${item.id}`,
+            anime: preAnime(nextEp.season_number, 1),
+          };
   useEffect(() => {
     setMenuSeason(null);
     setMenuSeasonEps(null);

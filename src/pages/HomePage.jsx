@@ -14,10 +14,16 @@ import {
   imgUrl,
   tmdbFetch,
   isAnimeContent,
+  fetchAnilistData,
   PLAYER_SOURCES,
   TV_SOURCES,
 } from "../utils/api";
-import { EPISODE_GROUP_IDS } from "../utils/episodeMappings";
+import {
+  loadShow,
+  resolveEpisode,
+  animeDate,
+  animeTitle,
+} from "../utils/episodeTargets";
 import { buildHarvestTargets } from "../utils/harvestTargets";
 import { storage, STORAGE_KEYS } from "../utils/storage";
 import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
@@ -292,74 +298,108 @@ function Spotlight({
       ? seriesAction(watch, item.id, details?.seasons ? details : null)
       : movieAction(watch, item.id);
 
-  // A second on Home: start finding the stream the banner's Play would play
-  // (as a details page does). Movies and plain series only: anime and
-  // re-numbered shows need what only their page loads.
+  // A second on Home: start finding the stream the banner's Play would play,
+  // with the same pages its details page would search (episodeTargets maps
+  // episode groups and AniList seasons the way TVPage does).
   const season = action.season ?? item.season ?? null;
   const episode = action.episode ?? item.episode ?? null;
-  const plain =
-    !!details &&
-    !isAnimeContent(item, details) &&
-    !EPISODE_GROUP_IDS[Number(item.id)];
-  const [seasonEps, setSeasonEps] = useState(null); // { season, episodes }
+  const dubMode = storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub";
+  const [pre, setPre] = useState(null); // { runKey, runtimeS, args, anime }
   useEffect(() => {
-    if (type !== "tv" || !plain || season == null || !apiKey) return;
+    setPre(null);
+    if (!details || restricted || !apiKey) return;
+    if (type === "tv" && (season == null || episode == null)) return;
     let live = true;
-    tmdbFetch(`/tv/${item.id}/season/${season}`, apiKey)
-      .then((s) => live && setSeasonEps({ season, data: s }))
-      .catch(() => {});
+    const released = (date) => !date || new Date(date) <= new Date();
+    const base = {
+      type,
+      tmdbId: item.id,
+      dubMode,
+      apiKey,
+      titleKey: `${type}:${item.id}`,
+      accentColor: playerSettings?.accentColor ?? null,
+      subLang: playerSettings?.subtitleLang ?? null,
+    };
+    (async () => {
+      const isAnime = isAnimeContent(item, details);
+      if (type === "movie") {
+        if (!released(details.release_date)) return;
+        // As MoviePage: an anime movie waits for its AniList match.
+        const ani = isAnime
+          ? await fetchAnilistData(
+              animeTitle(item, details),
+              "ANIME",
+              item.id,
+              {
+                date: animeDate(item, details),
+                kind: "movie",
+              },
+            ).catch(() => null)
+          : null;
+        if (!live || (isAnime && !ani)) return;
+        setPre({
+          runKey: `movie:${item.id}|${dubMode}`,
+          runtimeS: (details.runtime || 0) * 60 || null,
+          args: {
+            ...base,
+            sources: PLAYER_SOURCES,
+            isAnime,
+            anilistId: ani?.id ?? null,
+            animeEpisode: 1,
+          },
+          anime: isAnime
+            ? {
+                title: details.title || details.name,
+                seasonNumber: 1,
+                episodeNumber: 1,
+                isMovie: true,
+                translationType: dubMode,
+              }
+            : null,
+        });
+        return;
+      }
+      const show = await loadShow(item, apiKey);
+      const r = await resolveEpisode(show, season, episode, apiKey);
+      if (!live || !r || !released(r.ep.air_date)) return;
+      setPre({
+        runKey: `tv:${item.id}:s${season}e${episode}|${dubMode}`,
+        runtimeS: r.runtimeS,
+        args: {
+          ...base,
+          sources: TV_SOURCES,
+          season: r.season,
+          episode: r.episode,
+          tvIds: r.tvIds,
+          isAnime: show.isAnime,
+          anilistId: r.anilistId,
+          animeEpisode: r.animeEpisode,
+        },
+        anime: show.isAnime
+          ? {
+              title: details.name || details.title,
+              seasonNumber: season,
+              episodeNumber: episode,
+              translationType: dubMode,
+            }
+          : null,
+      });
+    })().catch(() => {});
     return () => {
       live = false;
     };
-  }, [type, plain, item.id, season, apiKey]);
-  const ep =
-    type === "tv" && seasonEps?.season === season
-      ? seasonEps.data?.episodes?.find((e) => e.episode_number === episode)
-      : null;
-  const dubMode = storage.get(STORAGE_KEYS.HIANIME_DUB_MODE) || "sub";
-  const released = (date) => !date || new Date(date) <= new Date();
-  const preReady =
-    plain &&
-    !restricted &&
-    (type === "movie"
-      ? released(details?.release_date)
-      : !!ep && released(ep.air_date));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- per title / episode
+  }, [type, item.id, details, restricted, apiKey, season, episode]);
   useDetailsPreSearch({
-    runKey: !preReady
-      ? null
-      : type === "movie"
-        ? `movie:${item.id}|${dubMode}`
-        : `tv:${item.id}:s${season}e${episode}|${dubMode}`,
-    ready: preReady,
+    runKey: pre?.runKey ?? null,
+    ready: !!pre,
     playing: false,
     graceMs: 5000,
+    reason: "home",
     titleKey: `${type}:${item.id}`,
-    runtimeS:
-      type === "movie"
-        ? (details?.runtime || 0) * 60 || null
-        : (ep?.runtime || details?.episode_run_time?.[0] || 0) * 60 || null,
-    getTargets: () =>
-      buildHarvestTargets({
-        sources: type === "movie" ? PLAYER_SOURCES : TV_SOURCES,
-        type,
-        tmdbId: item.id,
-        ...(type === "tv"
-          ? {
-              season,
-              episode,
-              tvIds:
-                seasonEps?.data?.id && ep?.id
-                  ? { seasonId: seasonEps.data.id, episodeId: ep.id }
-                  : null,
-            }
-          : {}),
-        isAnime: false,
-        dubMode,
-        apiKey,
-        titleKey: `${type}:${item.id}`,
-        accentColor: playerSettings?.accentColor ?? null,
-        subLang: playerSettings?.subtitleLang ?? null,
-      }),
+    runtimeS: pre?.runtimeS ?? null,
+    anime: pre?.anime ?? null,
+    getTargets: () => buildHarvestTargets(pre.args),
   });
 
   const play = () =>

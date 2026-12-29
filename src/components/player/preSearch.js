@@ -16,6 +16,7 @@ import { storage, STORAGE_KEYS } from "../../utils/storage";
 export const PRESEARCH_DELAY_MS = 1000; // on a details page before it starts
 export const PRESEARCH_NEXT_AT = 0.75; // of the episode played
 export const PRESEARCH_TTL_MS = 8 * 60 * 1000;
+const OTHER_TITLE_GRACE_MS = 3000;
 
 /** Settings › Player (device): each pre-search can be turned off. */
 export const preSearchOn = (which) =>
@@ -60,7 +61,10 @@ export function onPreSearch(fn) {
  * @param o.runKey      the player's runKey (`${chainKey}|${dubMode}`)
  * @param o.getTargets  async () => [{ id, url, cleanUa }]
  * @param o.runtimeS / o.titleKey   as for useHarvest
- * @param o.reason      "details" | "next" (the log)
+ * @param o.reason      "details" | "next" | "home" (the log)
+ * @param o.anime       anime: HiAnime's resolver too, as the player runs it
+ *                      ({ title, seasonNumber, episodeNumber, isMovie?,
+ *                      translationType })
  */
 export function requestPreSearch({
   runKey,
@@ -68,6 +72,7 @@ export function requestPreSearch({
   runtimeS,
   titleKey,
   reason,
+  anime = null,
 }) {
   if (!runKey || !getTargets) return;
   note("request", runKey, { reason, had: job?.runKey, status: job?.status });
@@ -88,6 +93,7 @@ export function requestPreSearch({
     claimed: false,
     activeIds: [],
     wantedAt: Date.now(),
+    anime,
   });
   emit();
   Promise.resolve()
@@ -129,17 +135,20 @@ export function cancelPreSearchSoon(runKey, ms) {
 
 /**
  * The player opening on `runKey`: take the pre-search if it's for this
- * (one for another title nobody has is dropped).
+ * (one for another title nobody claims within a few seconds is dropped).
  * @returns {null | { found: object|null, activeIds: string[] }}
  *   found: a stream to play now (the player owns its relay from here)
  */
 export function claimPreSearch(runKey) {
   if (job && job.runKey !== runKey && !job.claimed) {
-    // Playing something else: that search is no use now.
-    closeRelay(job.found);
-    job = null;
-    emit();
+    // Playing something else: that search is no use now, unless this is a
+    // passing state (a season change mounts the player on the new season
+    // with the old episode for a moment) and its own player follows.
+    cancelPreSearchSoon(job.runKey, OTHER_TITLE_GRACE_MS);
   }
+  note("claim", runKey, {
+    status: job?.runKey === runKey ? job.status : "none",
+  });
   if (!job || job.runKey !== runKey) return null;
   if (job.status === "gaveUp" || stale(job)) {
     if (!job.claimed) closeRelay(job.found);
@@ -167,10 +176,12 @@ export function releasePreSearch(runKey) {
 
 // ── From the host ──────────────────────────────────────────────────────────
 export function preSearchFound(runKey, found) {
-  if (job?.runKey !== runKey) {
+  // Not wanted any more, or the other half (pages / HiAnime) was first.
+  if (job?.runKey !== runKey || job.status === "found") {
     closeRelay(found);
     return;
   }
+  note("found", runKey, { source: found?.sourceId });
   patch(job, { status: "found", found, at: Date.now() });
   // Nobody claimed it in time: let the stream go.
   const j = job;

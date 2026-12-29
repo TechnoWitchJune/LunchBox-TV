@@ -448,7 +448,10 @@ const FORMATS = {
  * started within a year of TMDB's date (`date`: "YYYY-MM-DD", a year, or
  * null): the closest year, then the format a `kind` ("tv" | "movie") title
  * most likely is (a series over its ONA shorts), then the closest month,
- * then AniList's order. No date, or no match: AniList's first match.
+ * then AniList's order. No date, or none within a year: the first match
+ * of the best format (a TV series over the ONA shorts AniList often lists
+ * first: "Frieren: Beyond Journey's End" finds a 6-episode ONA first), then
+ * AniList's first match.
  */
 export function pickAnilistMatch(list, date, kind = "tv") {
   const media = (list || []).filter(Boolean);
@@ -456,8 +459,15 @@ export function pickAnilistMatch(list, date, kind = "tv") {
   const [y, mo] = String(date ?? "")
     .split("-")
     .map(Number);
-  if (!(y > 1900)) return media[0];
   const formats = FORMATS[kind] || FORMATS.tv;
+  const byFormat = () => {
+    for (const f of formats) {
+      const hit = media.find((m) => m.format === f);
+      if (hit) return hit;
+    }
+    return media[0];
+  };
+  if (!(y > 1900)) return byFormat();
   const scored = media
     .map((m, i) => {
       const my = m.startDate?.year || m.seasonYear || null;
@@ -472,13 +482,15 @@ export function pickAnilistMatch(list, date, kind = "tv") {
     })
     .filter((x) => x.dy <= 1 && x.rank < 99)
     .sort((a, b) => a.dy - b.dy || a.rank - b.rank || a.dm - b.dm || a.i - b.i);
-  return scored[0]?.m ?? media[0];
+  return scored[0]?.m ?? byFormat();
 }
 
 // ── AniList cache (localStorage + in-memory) ──────────────────────────────────
 // v2: picked by year (pickAnilistMatch); the old cache could hold a
 // mismatch for a week, so it's dropped.
-const ANILIST_CACHE_KEY = "streambert_anilistCache2";
+// v3: picked by TMDB's date even when the page's item has none (v2 could
+// hold a dateless pick: Frieren as its 6-episode ONA).
+const ANILIST_CACHE_KEY = "streambert_anilistCache3";
 const ANILIST_CACHE_TTL = 1000 * 60 * 60 * 24 * 7; // 7 days
 
 // loaded once on first use, flushed to localStorage on write.
@@ -488,6 +500,7 @@ function getAnilistCache() {
   if (_anilistCache) return _anilistCache;
   try {
     localStorage.removeItem("streambert_anilistCache");
+    localStorage.removeItem("streambert_anilistCache2");
   } catch {}
   try {
     const raw = localStorage.getItem(ANILIST_CACHE_KEY);
@@ -524,6 +537,9 @@ export const fetchAnilistData = async (
   // TMDB first-air / release date and kind, to pick the right match
   { date = null, kind = "tv" } = {},
 ) => {
+  // A saved item can come without a title: nothing to search by.
+  title = String(title || "").trim();
+  if (!title) return null;
   const cacheKey = tmdbId
     ? `${type}__tmdb_${tmdbId}`
     : `${type}__${title.toLowerCase().trim()}`;
@@ -546,7 +562,9 @@ export const fetchAnilistData = async (
       !cachedTitles.some(
         (t) => t.includes(searchTitle) || searchTitle.includes(t),
       );
-    if (!isMismatch) return entry.data;
+    // Picked without a date: pick again now that there is one.
+    const undated = !entry.dated && !!date;
+    if (!isMismatch && !undated) return entry.data;
     // Mismatch detected
     delete cache[cacheKey];
     flushAnilistCache();
@@ -567,7 +585,7 @@ export const fetchAnilistData = async (
     const json = await res.json();
     const data = pickAnilistMatch(json?.data?.Page?.media, date, kind);
 
-    cache[cacheKey] = { data, ts: Date.now() };
+    cache[cacheKey] = { data, ts: Date.now(), dated: !!date };
     flushAnilistCache();
 
     return data;

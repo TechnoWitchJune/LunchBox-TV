@@ -104,12 +104,21 @@ describe("preSearch", () => {
     expect(closed).toEqual(["r4"]);
   });
 
-  it("a player opening on another title drops an unclaimed one", async () => {
-    await start("a");
+  it("a player opening on another title drops an unclaimed one (soon)", async () => {
+    vi.useFakeTimers();
+    requestPreSearch({ runKey: "a", getTargets: async () => targets });
+    await vi.advanceTimersByTimeAsync(0);
     preSearchFound("a", { relayId: "r7" });
     expect(claimPreSearch("b")).toBeNull();
+    // A passing state: its own player follows at once and still gets it.
+    expect(claimPreSearch("a").found.relayId).toBe("r7");
+    requestPreSearch({ runKey: "c", getTargets: async () => targets });
+    await vi.advanceTimersByTimeAsync(0);
+    preSearchFound("c", { relayId: "r8" });
+    expect(claimPreSearch("d")).toBeNull();
+    vi.advanceTimersByTime(3001);
     expect(getPreSearch()).toBeNull();
-    expect(closed).toEqual(["r7"]);
+    expect(closed).toEqual(["r8"]);
   });
 
   it("leaving Home: kept a while for whoever asks for it next", async () => {

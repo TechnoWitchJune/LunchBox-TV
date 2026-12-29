@@ -20,6 +20,7 @@ import {
  * @param o.ready       the page has what the targets need
  * @param o.playing     the player is open (nothing to start then)
  * @param o.getTargets / o.runtimeS / o.titleKey   as for the player
+ * @param o.anime       HiAnime's resolver args (anime), see requestPreSearch
  * @param o.graceMs     leaving: keep it this long for whoever opens next
  *                      (Home → the details page / player); 0: cancel now
  */
@@ -40,7 +41,8 @@ export function useDetailsPreSearch(o) {
         getTargets: c.getTargets,
         runtimeS: c.runtimeS,
         titleKey: c.titleKey,
-        reason: "details",
+        anime: c.anime || null,
+        reason: c.reason || "details",
       });
     }, PRESEARCH_DELAY_MS);
     return () => clearTimeout(timer);

@@ -5,6 +5,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { CLEAN_USER_AGENT } from "../../utils/api";
+import { acceptStream } from "../../utils/harvest";
 import { useSession, playerPartitionFor } from "../../store/session";
 import { useHarvest } from "./useHarvest";
 import {
@@ -39,6 +40,48 @@ export default function PreSearchHost() {
     onFound: (f) => preSearchFound(runKey, f),
     onGiveUp: () => preSearchGaveUp(runKey),
   });
+
+  // Anime: HiAnime's resolver (no page) next to the pages, as the player
+  // does; whichever stream is first is the one.
+  const animeKey = job?.anime ? job.runKey : null;
+  useEffect(() => {
+    const j = getPreSearch();
+    if (!animeKey || !j?.anime || !window.electron?.resolveHiAnime) return;
+    let alive = true;
+    (async () => {
+      const res = await window.electron
+        .resolveHiAnime(j.anime)
+        .catch(() => null);
+      if (!alive || !res?.ok || !res.url) return;
+      const opened = await window.electron.relay
+        .open({
+          url: res.url,
+          partition,
+          kind: res.isDirectMp4 ? "file" : "hls",
+          referer: res.referer || "https://hianime.at/",
+        })
+        .catch(() => null);
+      if (!opened?.ok) return;
+      const info = await window.electron.relay
+        .info(opened.id)
+        .catch(() => null);
+      if (!alive || !acceptStream(info, j.runtimeS).ok) {
+        window.electron.relay.close(opened.id);
+        return;
+      }
+      preSearchFound(animeKey, {
+        sourceId: "hianime",
+        relayId: opened.id,
+        url: opened.url,
+        originalUrl: res.url,
+        info,
+        subs: res.subtitle ? [res.subtitle] : [],
+      });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [animeKey, partition]);
 
   const ids = harvest.slots.map((s) => s.id);
   useEffect(() => {
