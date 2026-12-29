@@ -1498,6 +1498,18 @@ body.no-anim *::after {
     visibility: visible;
     transition: opacity 0.18s ease;
 }
+/* Settings › Player: what subtitles will look like */
+.player-sub-preview {
+    position: relative;
+    height: 9rem;
+    margin-bottom: 1.25rem;
+    border-radius: 0.625rem;
+    overflow: hidden;
+    background: linear-gradient(135deg, #3a4a63, #c9b48a 60%, #f3efe4);
+    color: #fff;
+}
+.player-sub-preview .player-direct__subs { font-size: 1.25rem !important; bottom: 1rem !important; }
+
 /* A seek: just the timeline and the time, for a moment (no buttons). */
 .player-chrome[data-player-chrome="peek"] {
     opacity: 1;

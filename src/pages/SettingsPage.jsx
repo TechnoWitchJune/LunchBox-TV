@@ -6,6 +6,12 @@ import ColorPicker, { HexInput } from "../components/settings/ColorPicker";
 import GradientEditor from "../components/settings/GradientEditor";
 import Toggle from "../components/Toggle";
 import { useWindowFullscreen, setFullscreen } from "../utils/windowFullscreen";
+import {
+  readSubStyle,
+  saveSubStyle,
+  subStyleCss,
+  stillWatchingAfter,
+} from "../components/player/playerPrefs";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
@@ -648,6 +654,268 @@ function AboutBrand() {
 
 // FMHY site list (Phase 3): when it last synced, how much it holds, Sync now.
 // Feeds the "no source played" site list and the unsafe-site block.
+// ── Our player (Phase 4 WP7) ──────────────────────────────────────────────────
+function RadioRows({ value, options, onPick, name }) {
+  return (
+    <div role="radiogroup" data-radio={name}>
+      {options.map((o, i) => (
+        <div
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          data-value={o.value}
+          {...pressable(() => onPick(o.value))}
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: "0.875rem",
+            padding: "0.75rem 0",
+            borderBottom:
+              i < options.length - 1 ? "1px solid var(--border)" : "none",
+            cursor: "pointer",
+          }}
+        >
+          <div
+            style={{
+              width: "1.125rem",
+              height: "1.125rem",
+              borderRadius: "50%",
+              border: `2px solid ${value === o.value ? "var(--accent)" : "var(--border)"}`,
+              background: value === o.value ? "var(--accent)" : "transparent",
+              flexShrink: 0,
+              marginTop: 1,
+            }}
+          />
+          <div style={{ flex: 1 }}>
+            <div
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
+            >
+              {o.label}
+            </div>
+            {o.desc && (
+              <div
+                style={{
+                  fontSize: "0.8125rem",
+                  color: "var(--text3)",
+                  marginTop: "0.125rem",
+                }}
+              >
+                {o.desc}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const playerPrefsChanged = () =>
+  window.dispatchEvent(new Event("lbx:player-prefs"));
+
+const sectionDesc = {
+  fontSize: "0.8125rem",
+  color: "var(--text3)",
+  marginBottom: "1rem",
+  lineHeight: 1.6,
+};
+const subLabel = {
+  fontSize: "0.8125rem",
+  fontWeight: 600,
+  color: "var(--text2)",
+  margin: "0 0 0.5rem",
+};
+const radioBox = {
+  background: "var(--surface)",
+  border: "1px solid var(--border)",
+  borderRadius: "0.625rem",
+  padding: "0 1rem",
+};
+
+/** Device: which player, and the quality Auto may reach. */
+function PlayerDeviceSection() {
+  const { t } = useTranslation();
+  const [backend, setBackend] = useState(
+    () => storage.get(STORAGE_KEYS.PLAYER_BACKEND) || "direct",
+  );
+  const [quality, setQuality] = useState(
+    () => storage.get(STORAGE_KEYS.PLAYER_QUALITY) || "auto",
+  );
+  const save = (key, set) => (v) => {
+    set(v);
+    storage.set(key, v);
+    playerPrefsChanged();
+  };
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-player-settings>
+      <div className="settings-section-title">{t("settings.player.title")}</div>
+      <div style={sectionDesc}>{t("settings.player.desc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-backend"
+          value={backend}
+          onPick={save(STORAGE_KEYS.PLAYER_BACKEND, setBackend)}
+          options={[
+            {
+              value: "direct",
+              label: t("settings.player.ours"),
+              desc: t("settings.player.oursDesc"),
+            },
+            {
+              value: "web",
+              label: t("settings.player.web"),
+              desc: t("settings.player.webDesc"),
+            },
+          ]}
+        />
+      </div>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.qualityTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.qualityDesc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-quality"
+          value={quality}
+          onPick={save(STORAGE_KEYS.PLAYER_QUALITY, setQuality)}
+          options={[
+            { value: "auto", label: t("settings.player.qualityAuto") },
+            { value: "1080", label: t("settings.player.quality1080") },
+            {
+              value: "720",
+              label: t("settings.player.quality720"),
+              desc: t("settings.player.quality720Desc"),
+            },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Profile › Playback: "Still watching?". */
+function StillWatchingSection() {
+  const { t } = useTranslation();
+  const [still, setStill] = useState(() => String(stillWatchingAfter()));
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-still-settings>
+      <div className="settings-section-title">
+        {t("settings.player.stillTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.stillDesc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="still-watching"
+          value={still}
+          onPick={(v) => {
+            setStill(v);
+            storage.set(STORAGE_KEYS.STILL_WATCHING_AFTER, Number(v));
+          }}
+          options={[
+            { value: "0", label: t("settings.player.stillOff") },
+            { value: "2", label: t("settings.player.stillN", { n: 2 }) },
+            { value: "3", label: t("settings.player.stillN", { n: 3 }) },
+            { value: "5", label: t("settings.player.stillN", { n: 5 }) },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Profile › Subtitles & audio: how our player's subtitles look, audio. */
+function PlayerProfileSection() {
+  const { t } = useTranslation();
+  const [style, setStyle] = useState(readSubStyle);
+  const [original, setOriginal] = useState(
+    () => !!storage.get(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL),
+  );
+  const setSub = (patch) => {
+    saveSubStyle(patch);
+    setStyle(readSubStyle());
+  };
+  const pick = (name, value, options) => (
+    <div style={{ ...radioBox, marginBottom: "1rem" }}>
+      <RadioRows
+        name={`sub-${name}`}
+        value={value}
+        onPick={(v) => setSub({ [name]: v })}
+        options={options}
+      />
+    </div>
+  );
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-player-profile-settings>
+      <div className="settings-section-title">
+        {t("settings.player.subsTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.subsDesc")}</div>
+      <div className="player-sub-preview" data-sub-preview>
+        <div
+          className="player-direct__subs"
+          style={{ ...subStyleCss(style), position: "absolute" }}
+        >
+          <span>{t("settings.player.subsSample")}</span>
+        </div>
+      </div>
+      <div style={subLabel}>{t("settings.player.subsSize")}</div>
+      {pick("size", style.size, [
+        { value: "s", label: t("settings.player.sizeS") },
+        { value: "m", label: t("settings.player.sizeM") },
+        { value: "l", label: t("settings.player.sizeL") },
+        { value: "xl", label: t("settings.player.sizeXl") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsColor")}</div>
+      {pick("color", style.color, [
+        { value: "white", label: t("settings.player.colorWhite") },
+        { value: "yellow", label: t("settings.player.colorYellow") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsBackground")}</div>
+      {pick("background", style.background, [
+        { value: "shadow", label: t("settings.player.bgShadow") },
+        { value: "box", label: t("settings.player.bgBox") },
+        { value: "none", label: t("settings.player.bgNone") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsPosition")}</div>
+      {pick("position", style.position, [
+        { value: "bottom", label: t("settings.player.posBottom") },
+        { value: "raised", label: t("settings.player.posRaised") },
+      ])}
+
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.audioTitle")}
+      </div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-audio"
+          value={original ? "original" : "language"}
+          onPick={(v) => {
+            setOriginal(v === "original");
+            storage.set(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL, v === "original");
+            playerPrefsChanged();
+          }}
+          options={[
+            {
+              value: "language",
+              label: t("settings.player.audioLanguage"),
+              desc: t("settings.player.audioLanguageDesc"),
+            },
+            {
+              value: "original",
+              label: t("settings.player.audioOriginal"),
+              desc: t("settings.player.audioOriginalDesc"),
+            },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
 function FmhySection() {
   const { t } = useTranslation();
   const [st, setSt] = useState(null);
@@ -4149,6 +4417,8 @@ export default function SettingsPage({
                 </div>
               </Pane>
               <Pane scope="profile" cat="playback" view={view}>
+                <StillWatchingSection />
+                <Divider />
                 {/* Auto-Watched Threshold */}
                 <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
@@ -4518,6 +4788,8 @@ export default function SettingsPage({
                 </div>
               </Pane>
               <Pane scope="profile" cat="subtitles" view={view}>
+                <PlayerProfileSection />
+                <Divider />
                 <SubtitleSettingsSection scope="profile" />
               </Pane>
               <Pane scope="profile" cat="home" view={view}>
@@ -4560,6 +4832,8 @@ export default function SettingsPage({
               active={view.scope === "all"}
             >
               <Pane scope="all" cat="playback" view={view}>
+                <PlayerDeviceSection />
+                <Divider />
                 <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.invidiousTitle")}
