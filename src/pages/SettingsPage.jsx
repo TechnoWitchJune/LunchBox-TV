@@ -1008,6 +1008,19 @@ function SourceDefsSection() {
       .then(setSt)
       .catch(() => {});
   }, [api]);
+  // A check is running (e.g. the one at launch): look again when it's done.
+  useEffect(() => {
+    if (!st?.syncing) return;
+    const id = setTimeout(
+      () =>
+        api
+          ?.status()
+          .then(setSt)
+          .catch(() => {}),
+      1000,
+    );
+    return () => clearTimeout(id);
+  }, [api, st]);
   if (!api) return null;
 
   const updateNow = async () => {
