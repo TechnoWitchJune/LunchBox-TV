@@ -238,7 +238,6 @@ export default function PlayerChrome({
       type="button"
       className="player-btn"
       aria-label={t(labelKey)}
-      title={t(labelKey)}
       tabIndex={visible ? 0 : -1}
       {...props}
       {...extra}
