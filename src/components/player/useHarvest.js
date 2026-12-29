@@ -8,6 +8,13 @@
 // The page that played a video but gave no stream we can use is remembered as
 // the best one to show in the embed player if nothing usable turns up.
 //
+// Each run's results go on the show's board (utils/sourceCache.js), which
+// orders the next search: the winner a success with its time; a page that
+// loaded and gave nothing usable a failure; one that didn't load, timed out
+// loading or was turned away (429, 5xx) half a failure. Pages still going
+// when another won count for nothing, and nor does a run where no page
+// loaded at all (the network, not the sources).
+//
 // Used by the player (DirectPlayer) and by the pre-search (PreSearchHost:
 // one page at a time, before Play).
 
@@ -24,6 +31,11 @@ import {
   isCandidateUrl,
 } from "../../utils/harvest";
 import { storage, STORAGE_KEYS } from "../../utils/storage";
+import {
+  getBoard,
+  recordResults,
+  TRANSIENT_WEIGHT,
+} from "../../utils/sourceCache";
 
 const TICK_MS = 1000;
 const MASTER_WAIT_MS = 1500; // a variant playlist waits this long for its master
@@ -44,7 +56,8 @@ function log(entry) {
  *                    they're being worked out
  * @param o.runtimeS  TMDB runtime, for the content check
  * @param o.partition the profile's player partition
- * @param o.titleKey  series-level key, for the remembered source
+ * @param o.boardKey  the show's key on the remembered-sources board
+ *                    (sourceCache.boardKeyFor)
  * @param o.maxHeight resolution cap for the relay
  * @param o.onFound   ({ sourceId, relayId, url, originalUrl, info, subs })
  *                    => void (url: the relay's; originalUrl: what the page
@@ -61,7 +74,7 @@ export function useHarvest({
   targets,
   runtimeS,
   partition,
-  titleKey,
+  boardKey,
   maxHeight = 0,
   onFound,
   onGiveUp,
@@ -79,7 +92,7 @@ export function useHarvest({
     runtimeS,
     partition,
     maxHeight,
-    titleKey,
+    boardKey,
     parallel,
     extraAt,
     queueOpen,
@@ -99,10 +112,28 @@ export function useHarvest({
     setTried([...r.tried]);
   };
 
+  // The run's results onto the show's board (once).
+  const flush = (r) => {
+    if (r.flushed) return;
+    r.flushed = true;
+    const res = r.results;
+    if (!res.length) return;
+    if (!res.some((x) => x.ok) && res.every((x) => x.network)) {
+      log({ event: "board-skip", why: "no page loaded" });
+      return;
+    }
+    recordResults(
+      r.boardKey,
+      res.map(({ id, ok, weight, ms }) => ({ id, ok, weight, ms })),
+    );
+    log({ event: "board", key: r.boardKey, results: res });
+  };
+
   const finish = (r) => {
     r.done = true;
     r.slots.clear();
     publish(r);
+    flush(r);
   };
 
   const giveUp = (r) => {
@@ -130,6 +161,9 @@ export function useHarvest({
         el: null,
         nudged: 0,
         checking: 0,
+        loaded: false,
+        http: 0,
+        transient: false,
         playing: false,
         lastT: null,
         subs: [],
@@ -140,12 +174,22 @@ export function useHarvest({
     publish(r);
   };
 
-  const drop = (r, slot, ok) => {
+  // why: "load" (the page didn't load) | "time" (no usable stream in time)
+  const drop = (r, slot, ok, why = "time") => {
     if (!r.slots.has(slot.key)) return;
-    if (!ok) log({ source: slot.id, event: "drop", playing: slot.playing });
+    if (!ok)
+      log({ source: slot.id, event: "drop", playing: slot.playing, why });
     r.slots.delete(slot.key);
     refs.current.delete(slot.key);
     if (!ok) {
+      const transient =
+        why === "load" || !slot.loaded || slot.transient || slot.http >= 429;
+      r.results.push({
+        id: slot.id,
+        ok: false,
+        weight: transient ? TRANSIENT_WEIGHT : 1,
+        network: why === "load",
+      });
       storage.set(
         STORAGE_KEYS.HARVEST_STATS,
         recordAttempt(
@@ -164,15 +208,18 @@ export function useHarvest({
   useEffect(() => {
     if (!runKey || !targets) return;
     const stats = storage.get(STORAGE_KEYS.HARVEST_STATS) || {};
-    const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
+    const boardKey = cb.current.boardKey || null;
     const byId = new Map(targets.map((t) => [t.id, t]));
     const order = harvestOrder(
       targets.map((t) => t.id),
       stats,
-      cb.current.titleKey ? memory[cb.current.titleKey] : null,
+      getBoard(boardKey),
     );
     const r = {
       key: runKey,
+      boardKey,
+      results: [],
+      flushed: false,
       queue: order.map((id) => byId.get(id)),
       slots: new Map(),
       seen: new Set(),
@@ -183,10 +230,17 @@ export function useHarvest({
       started: Date.now(),
     };
     run.current = r;
-    log({ event: "start", runKey, order, urls: targets.map((t) => t.url) });
+    log({
+      event: "start",
+      runKey,
+      order,
+      ids: targets.map((t) => t.id),
+      urls: targets.map((t) => t.url),
+    });
     fill(r);
     return () => {
       r.done = true;
+      flush(r); // left or moved on: what's known so far still counts
       if (run.current === r) {
         run.current = null;
         setSlots([]);
@@ -218,11 +272,18 @@ export function useHarvest({
           wcIdOf(slot);
         };
         el.addEventListener("did-attach", mute);
-        el.addEventListener("dom-ready", mute);
+        el.addEventListener("dom-ready", () => {
+          slot.loaded = true;
+          mute();
+        });
+        el.addEventListener("did-navigate", (e) => {
+          if (Number.isFinite(e.httpResponseCode))
+            slot.http = e.httpResponseCode;
+        });
         el.addEventListener("did-fail-load", (e) => {
           if (!e.isMainFrame || e.errorCode === -3) return;
           const r = run.current;
-          if (r && !r.done) drop(r, slot, false);
+          if (r && !r.done) drop(r, slot, false, "load");
         });
       });
     }
@@ -242,19 +303,7 @@ export function useHarvest({
         ms,
       ),
     );
-    const { titleKey } = cb.current;
-    if (titleKey) {
-      const memory = storage.get(STORAGE_KEYS.HARVEST_MEMORY) || {};
-      // Keep the memory small: the most recent 300 titles.
-      const keys = Object.keys(memory).filter((k) => k !== titleKey);
-      const kept = Object.fromEntries(
-        keys.slice(-299).map((k) => [k, memory[k]]),
-      );
-      storage.set(STORAGE_KEYS.HARVEST_MEMORY, {
-        ...kept,
-        [titleKey]: slot.id,
-      });
-    }
+    r.results.push({ id: slot.id, ok: true, ms });
     const subs = slot.subs.slice();
     finish(r);
     cb.current.onFound?.({
@@ -299,6 +348,9 @@ export function useHarvest({
         }
         const info = await window.electron.relay.info(opened.id);
         const verdict = acceptStream(info, runtimeS);
+        // Turned away or too slow: maybe not the source's fault.
+        if (!verdict.ok && /HTTP (429|5\d\d)|timeout/.test(verdict.why || ""))
+          slot.transient = true;
         log({
           source: slot.id,
           event: verdict.ok ? "accept" : "reject",

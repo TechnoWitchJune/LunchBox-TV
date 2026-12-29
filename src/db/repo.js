@@ -92,6 +92,19 @@ const ENTITIES = {
     pk: ["profile_id", "key"],
     cols: ["profile_id", "key", "value", "updated_at"],
   },
+  source_cache: {
+    pk: ["account_id", "title_key", "source_id"],
+    cols: [
+      "account_id",
+      "title_key",
+      "source_id",
+      "ok",
+      "fail",
+      "ms",
+      "updated_at",
+    ],
+    defaults: { ok: 0, fail: 0 },
+  },
 };
 
 const plain = (row) => (row ? { ...row } : null);
@@ -676,6 +689,76 @@ function createRepo(db, { now = Date.now } = {}) {
     put("profile_settings", { profile_id: profileId, key, value: json });
   }
 
+  // ── Remembered sources (Phase 4 S2a) ─────────────────────────────────
+  // Per household and show: how each source did. The renderer does the
+  // scoring (src/utils/sourceCache.js) and keeps a copy in memory; these
+  // store and list the rows.
+
+  const SOURCE_KEY_RE = /^(movie|tv):\d+(\|dub)?$/;
+  const SOURCE_ID_RE = /^[a-z0-9_-]{1,40}$/i;
+  const num = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+
+  const listSourceStats = () =>
+    all(
+      "SELECT title_key, source_id, ok, fail, ms FROM source_cache WHERE account_id=?",
+      HOUSEHOLD_ID,
+    );
+
+  /**
+   * Store `titleKey`'s stats for the sources given (others are untouched).
+   * @param {string} titleKey
+   * @param {Record<string, {ok:number, fail:number, ms:number|null}>} stats
+   */
+  function saveSourceStats(titleKey, stats) {
+    if (!SOURCE_KEY_RE.test(String(titleKey))) return 0;
+    let n = 0;
+    tx(() => {
+      ensureHousehold();
+      for (const [id, s] of Object.entries(stats || {})) {
+        if (!SOURCE_ID_RE.test(id) || !s) continue;
+        const ms =
+          Number.isFinite(Number(s.ms)) && s.ms != null
+            ? Math.round(s.ms)
+            : null;
+        const cur = get(
+          "SELECT ok, fail, ms FROM source_cache WHERE account_id=? AND title_key=? AND source_id=?",
+          HOUSEHOLD_ID,
+          titleKey,
+          id,
+        );
+        const row = { ok: num(s.ok), fail: num(s.fail), ms };
+        if (
+          cur &&
+          cur.ok === row.ok &&
+          cur.fail === row.fail &&
+          cur.ms === row.ms
+        )
+          continue;
+        put("source_cache", {
+          account_id: HOUSEHOLD_ID,
+          title_key: titleKey,
+          source_id: id,
+          ...row,
+        });
+        n++;
+      }
+    });
+    return n;
+  }
+
+  /** Forget every remembered source (Settings › Player). */
+  function forgetSourceStats() {
+    return tx(() => {
+      const rows = all(
+        "SELECT title_key, source_id FROM source_cache WHERE account_id=?",
+        HOUSEHOLD_ID,
+      );
+      for (const r of rows)
+        remove("source_cache", [HOUSEHOLD_ID, r.title_key, r.source_id]);
+      return rows.length;
+    });
+  }
+
   // ── Media display cache (device-local, not synced) ─────────────────────
 
   function upsertMeta(entries) {
@@ -829,6 +912,7 @@ function createRepo(db, { now = Date.now } = {}) {
     "playlist_items",
     "watch_state",
     "profile_settings",
+    "source_cache",
   ];
 
   function exportBundle() {
@@ -1187,6 +1271,10 @@ function createRepo(db, { now = Date.now } = {}) {
     // settings
     getSettings,
     setSetting,
+    // remembered sources
+    listSourceStats,
+    saveSourceStats,
+    forgetSourceStats,
     // meta
     upsertMeta,
     metaForProfile,

@@ -26,7 +26,8 @@ import {
   CLEAN_USER_AGENT,
   sourceUsesCleanUa,
 } from "../../utils/api";
-import { storage, STORAGE_KEYS, setFailoverSource } from "../../utils/storage";
+import { storage, STORAGE_KEYS } from "../../utils/storage";
+import { setEmbedHandoff } from "../../utils/sourceCache";
 import {
   GAMEPAD_PLAYER_SCRIPT,
   gamepadPollJs,
@@ -870,8 +871,7 @@ export default function Player(props) {
         }
         onFallback={(candidate) => {
           // The embed player's chain starts with the page that played.
-          if (candidate && titleKey)
-            setFailoverSource(`chain:${titleKey}`, candidate);
+          if (candidate && titleKey) setEmbedHandoff(titleKey, candidate);
           setEmbedFor(chainKey);
         }}
       />

@@ -3,6 +3,8 @@
 // first, whether a captured stream is the title (not an ad or a trailer), and
 // how each attempt teaches the order for next time.
 
+import { compareBoard } from "./sourceCache";
+
 /** Hidden pages open at once… */
 export const PARALLEL = 3;
 /** …and one more at each of these run ages while nothing has turned up. */
@@ -17,16 +19,19 @@ export const NUDGE_AT = [6000, 12000, 18000];
 const prior = (s) => ((s?.ok || 0) + 1) / ((s?.ok || 0) + (s?.fail || 0) + 2);
 
 /**
- * Order the sources to try: the one that played this title last time first,
- * then by how often each has given a stream (Laplace-smoothed), faster ones
- * first on a tie, then the base order.
+ * Order the sources to try: by how each did for this show (the remembered
+ * sources, utils/sourceCache.js: the best one first), then by how often each
+ * gives a stream overall (Laplace-smoothed), faster ones first on a tie,
+ * then the base order.
  * @param {string[]} base    chainOrder()'s order
- * @param {object} stats     { [id]: { ok, fail, ms } }
- * @param {string|null} remembered
+ * @param {object} stats     overall: { [id]: { ok, fail, ms } }
+ * @param {object} show      this show's board: { [id]: { ok, fail, ms } }
  */
-export function harvestOrder(base, stats = {}, remembered = null) {
+export function harvestOrder(base, stats = {}, show = {}) {
   const idx = new Map(base.map((id, i) => [id, i]));
-  const sorted = [...base].sort((a, b) => {
+  return [...base].sort((a, b) => {
+    const byShow = compareBoard(show?.[a], show?.[b]);
+    if (byShow) return byShow;
     const d = prior(stats[b]) - prior(stats[a]);
     if (Math.abs(d) > 0.05) return d;
     const ta = stats[a]?.ms ?? SOURCE_MS;
@@ -34,10 +39,6 @@ export function harvestOrder(base, stats = {}, remembered = null) {
     if (Math.abs(ta - tb) > 3000) return ta - tb;
     return idx.get(a) - idx.get(b);
   });
-  if (remembered && idx.has(remembered)) {
-    return [remembered, ...sorted.filter((id) => id !== remembered)];
-  }
-  return sorted;
 }
 
 /** Record one attempt: ok (with ms to a stream) or failed. */

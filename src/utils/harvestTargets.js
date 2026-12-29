@@ -15,7 +15,7 @@ import {
   fetchKinopoiskId,
 } from "./api";
 import { chainOrder } from "./sourceChain";
-import { getFailoverSource } from "./storage";
+import { bestSource, sourceCacheReady } from "./sourceCache";
 
 /**
  * @param o.sources     the title type's source list (TV_SOURCES / …)
@@ -33,11 +33,10 @@ import { getFailoverSource } from "./storage";
  * @returns {Promise<Array<{ id, url, cleanUa }>>}
  */
 export async function buildHarvestTargets(o) {
-  const remembered = o.titleKey
-    ? getFailoverSource(`chain:${o.titleKey}`)
-    : null;
+  // The search orders by the show's board; wait for it to load at startup.
+  await sourceCacheReady();
   const ids = chainOrder(o.sources, {
-    start: remembered,
+    start: o.titleKey ? bestSource(o.titleKey) : null,
     isAnime: o.isAnime,
   }).filter((id) => !o.sources.find((s) => s.id === id)?.async);
   const idFor = async (sourceId) => {

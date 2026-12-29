@@ -19,6 +19,7 @@ import { CLEAN_USER_AGENT, PLAYER_SOURCES } from "../../utils/api";
 import { storage, STORAGE_KEYS, secureStorage } from "../../utils/storage";
 import { useHarvest } from "./useHarvest";
 import { acceptStream } from "../../utils/harvest";
+import { boardKeyFor, isDubRun, recordResults } from "../../utils/sourceCache";
 import { useHlsVideo } from "./useHlsVideo";
 import {
   claimPreSearch,
@@ -239,12 +240,16 @@ export default function DirectPlayer(props) {
   live.current.searchKey = searchKey;
   live.current.retryAt = retryNow?.at ?? null;
 
+  const boardKey = boardKeyFor(
+    titleKey,
+    !!props.animeResolve && isDubRun(runKey),
+  );
   const harvest = useHarvest({
     runKey: finding && searchTargets?.length ? searchKey : null,
     targets: searchTargets,
     runtimeS,
     partition,
-    titleKey,
+    boardKey,
     maxHeight: 0, // hls.js caps instead (so Quality can still go higher)
     onFound: (f) => {
       const key = live.current.searchKey;
@@ -335,6 +340,9 @@ export default function DirectPlayer(props) {
       // source is left, the embed player takes over with this source's page
       // (it may still play there).
       const dead = found?.sourceId ?? null;
+      // A stream that dies counts against its source for this show.
+      if (dead && dead !== "hianime")
+        recordResults(boardKey, [{ id: dead, ok: false }]);
       const prev = retryNow;
       const exclude = [...new Set([...(prev?.exclude || []), dead])].filter(
         Boolean,

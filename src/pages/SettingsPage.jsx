@@ -24,6 +24,11 @@ import {
 } from "../utils/storage";
 import { clearTmdbCache } from "../utils/api";
 import {
+  forgetSourceCache,
+  onSourceCache,
+  sourceCacheSize,
+} from "../utils/sourceCache";
+import {
   ACCENT_PRESETS,
   normalizeHex,
   THEME_PRESETS,
@@ -811,7 +816,47 @@ function PlayerDeviceSection() {
           data="next"
         />
       </div>
+      <RememberedSources />
     </div>
+  );
+}
+
+/** Settings › Player: forget the source each show played from. */
+function RememberedSources() {
+  const { t } = useTranslation();
+  const [n, setN] = useState(sourceCacheSize);
+  useEffect(() => onSourceCache(() => setN(sourceCacheSize())), []);
+  return (
+    <>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.rememberTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.rememberDesc")}</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.875rem",
+          marginTop: "0.75rem",
+        }}
+      >
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-forget-sources
+          disabled={!n}
+          onClick={() => forgetSourceCache()}
+        >
+          {t("settings.player.rememberForget")}
+        </button>
+        <span
+          style={{ fontSize: "0.8125rem", color: "var(--text3)" }}
+          data-remembered-count={n}
+        >
+          {t("settings.player.rememberCount", { count: n })}
+        </span>
+      </div>
+    </>
   );
 }
 

@@ -60,6 +60,9 @@ const ALLOWED_OPS = new Set([
   "importLegacy",
   "importLegacyInto",
   "snapshot",
+  "listSourceStats",
+  "saveSourceStats",
+  "forgetSourceStats",
 ]);
 
 // ── PINs ─────────────────────────────────────────────────────────────────────

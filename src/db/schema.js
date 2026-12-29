@@ -141,6 +141,23 @@ const MIGRATIONS = [
   `
   ALTER TABLE profiles ADD COLUMN avatar_style TEXT;
   `,
+  // 6 — Remembered sources (Phase 4 S2a): per account and show, how each
+  // source did — successes, failures (weighted: a 429 or a page that never
+  // loaded counts half) and its time to a stream (ms, a moving average).
+  // The best one is tried first next time. No expiry: a source is only
+  // overtaken by one that does better. Plain LWW per row (§16.1).
+  `
+  CREATE TABLE source_cache (
+    account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    title_key  TEXT NOT NULL,              -- 'movie:<id>' | 'tv:<id>', '|dub' for dubbed anime
+    source_id  TEXT NOT NULL,
+    ok         REAL NOT NULL DEFAULT 0,
+    fail       REAL NOT NULL DEFAULT 0,
+    ms         INTEGER,                    -- NULL: no timed success yet
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (account_id, title_key, source_id)
+  );
+  `,
 ];
 
 /** Bring `db` (a node:sqlite DatabaseSync) up to the latest schema. */

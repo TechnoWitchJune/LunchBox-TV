@@ -19,6 +19,7 @@ import { resolveAccent } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
 import { tmdbFetch, setApiErrorHandlers, imgUrl } from "./utils/api";
 import { clearAppCaches } from "./utils/storage";
+import { loadSourceCache } from "./utils/sourceCache";
 import {
   readDiscordRpcSettings,
   applyDiscordRpcEnabled,
@@ -110,6 +111,10 @@ export default function App() {
   );
   // First-run subtitle keys step (after downloads), once per device.
   const [subtitlesGate, setSubtitlesGate] = useState("checking");
+  // The remembered sources (shared by every profile), for the stream search.
+  useEffect(() => {
+    if (window.electron?.library) loadSourceCache();
+  }, []);
   useEffect(() => {
     subtitlesSetupNeeded().then((need) =>
       setSubtitlesGate(need ? "show" : "done"),

@@ -8,6 +8,7 @@ import { CLEAN_USER_AGENT } from "../../utils/api";
 import { acceptStream } from "../../utils/harvest";
 import { useSession, playerPartitionFor } from "../../store/session";
 import { useHarvest } from "./useHarvest";
+import { boardKeyFor, isDubRun } from "../../utils/sourceCache";
 import {
   getPreSearch,
   onPreSearch,
@@ -32,7 +33,7 @@ export default function PreSearchHost() {
     targets: runKey ? job.targets : null,
     runtimeS: job?.runtimeS,
     partition,
-    titleKey: job?.titleKey,
+    boardKey: boardKeyFor(job?.titleKey, !!job?.anime && isDubRun(job?.runKey)),
     maxHeight: 0,
     parallel: 1,
     extraAt: ONE_AT_A_TIME,

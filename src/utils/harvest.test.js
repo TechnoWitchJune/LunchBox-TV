@@ -22,10 +22,21 @@ describe("harvestOrder", () => {
     };
     expect(harvestOrder(base, stats).slice(0, 2)).toEqual(["b", "a"]);
   });
-  it("the title's remembered source goes first", () => {
+  it("the show's remembered best source goes first", () => {
     const stats = { c: { ok: 5, fail: 0 } };
-    expect(harvestOrder(base, stats, "d")[0]).toBe("d");
-    expect(harvestOrder(base, stats, "zz")[0]).toBe("c");
+    expect(
+      harvestOrder(base, stats, { d: { ok: 1, fail: 0, ms: 9000 } })[0],
+    ).toBe("d");
+    expect(harvestOrder(base, stats, { zz: { ok: 3, fail: 0 } })[0]).toBe("c");
+  });
+  it("the show's board beats the overall stats; unseen sources sit in between", () => {
+    const stats = { a: { ok: 20, fail: 0, ms: 1000 } };
+    const show = {
+      a: { ok: 0, fail: 2, ms: null }, // fails for this show
+      b: { ok: 2, fail: 0, ms: 5000 },
+      d: { ok: 2, fail: 0, ms: 3000 }, // as reliable, faster
+    };
+    expect(harvestOrder(base, stats, show)).toEqual(["d", "b", "c", "a"]);
   });
 });
 
