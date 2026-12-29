@@ -8,7 +8,8 @@
 // The page that played a video but gave no stream we can use is remembered as
 // the best one to show in the embed player if nothing usable turns up.
 //
-// Not wired up yet: the in-app player (Phase 4) will host it.
+// Used by the player (DirectPlayer) and by the pre-search (PreSearchHost:
+// one page at a time, before Play).
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -49,6 +50,10 @@ function log(entry) {
  *                    => void (url: the relay's; originalUrl: what the page
  *                    fetched, for Download / the external player)
  * @param o.onGiveUp  ({ candidate, tried }) => void
+ * @param o.parallel  pages at once (PARALLEL)
+ * @param o.extraAt   run ages that let one more page join (EXTRA_AT)
+ * @param o.queueOpen false: no new pages (the ones open carry on); read on
+ *                    each fill
  * @returns {{ slots, bind, tried, startedAt }}
  */
 export function useHarvest({
@@ -60,12 +65,25 @@ export function useHarvest({
   maxHeight = 0,
   onFound,
   onGiveUp,
+  parallel = PARALLEL,
+  extraAt = EXTRA_AT,
+  queueOpen = true,
 }) {
   const [slots, setSlots] = useState([]);
   const [tried, setTried] = useState([]);
   const run = useRef(null);
   const cb = useRef({});
-  cb.current = { onFound, onGiveUp, runtimeS, partition, maxHeight, titleKey };
+  cb.current = {
+    onFound,
+    onGiveUp,
+    runtimeS,
+    partition,
+    maxHeight,
+    titleKey,
+    parallel,
+    extraAt,
+    queueOpen,
+  };
   const refs = useRef(new Map());
 
   const publish = (r) => {
@@ -98,7 +116,9 @@ export function useHarvest({
 
   const fill = (r) => {
     const age = Date.now() - r.started;
-    const limit = PARALLEL + EXTRA_AT.filter((at) => age >= at).length;
+    const { parallel: n, extraAt: extra, queueOpen: open } = cb.current;
+    if (!open) r.queue.length = 0;
+    const limit = n + extra.filter((at) => age >= at).length;
     while (!r.done && r.slots.size < limit && r.queue.length) {
       const t = r.queue.shift();
       const key = `${t.id}-${++r.n}`;

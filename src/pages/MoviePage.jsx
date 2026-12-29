@@ -42,6 +42,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
+import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -403,6 +404,24 @@ export default function MoviePage({
       ? anilistData.genres.map((g, i) => ({ id: i, name: g }))
       : d.genres || [];
 
+  // Our player's source pages for this movie (the player, and the search
+  // that starts while this page is open).
+  const getHarvestTargets = () =>
+    buildHarvestTargets({
+      sources: PLAYER_SOURCES,
+      type: "movie",
+      tmdbId: item.id,
+      isAnime,
+      anilistId: anilistData?.id ?? null,
+      animeEpisode: 1,
+      dubMode,
+      apiKey,
+      titleKey: `movie:${item.id}`,
+      accentColor: playerAccentColor,
+      subLang: playerSubLang,
+    });
+  const runtimeS = details?.runtime ? details.runtime * 60 : null;
+
   // Unreleased detection
   const isUnreleased = useMemo(() => {
     if (!d.release_date) return false;
@@ -410,6 +429,17 @@ export default function MoviePage({
     today.setHours(0, 0, 0, 0);
     return new Date(d.release_date) > today;
   }, [d.release_date]);
+
+  // A second on this page: start finding the stream before Play.
+  useDetailsPreSearch({
+    runKey: `movie:${item.id}|${dubMode || ""}`,
+    ready:
+      !!details && !restricted && !isUnreleased && (!isAnime || !!anilistData),
+    playing,
+    getTargets: getHarvestTargets,
+    runtimeS,
+    titleKey: `movie:${item.id}`,
+  });
 
   // Check if this movie is already downloaded or currently downloading
   const movieDownload = (downloads || []).find(
@@ -661,22 +691,8 @@ export default function MoviePage({
             resumeAt={libraryStore.getState().resumePositionOf(progressKey)}
             onMarkWatched={onMarkWatched}
             watchedThreshold={watchedThreshold}
-            getHarvestTargets={() =>
-              buildHarvestTargets({
-                sources: PLAYER_SOURCES,
-                type: "movie",
-                tmdbId: item.id,
-                isAnime,
-                anilistId: anilistData?.id ?? null,
-                animeEpisode: 1,
-                dubMode,
-                apiKey,
-                titleKey: `movie:${item.id}`,
-                accentColor: playerAccentColor,
-                subLang: playerSubLang,
-              })
-            }
-            runtimeS={details?.runtime ? details.runtime * 60 : null}
+            getHarvestTargets={getHarvestTargets}
+            runtimeS={runtimeS}
             subtitle={d.release_date ? d.release_date.slice(0, 4) : ""}
             backdrop={d.backdrop_path ? imgUrl(d.backdrop_path, "w1280") : null}
             posterUrl={d.poster_path ? imgUrl(d.poster_path) : null}

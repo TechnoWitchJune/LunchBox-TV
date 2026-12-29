@@ -793,6 +793,70 @@ function PlayerDeviceSection() {
           ]}
         />
       </div>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.startTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.startDesc")}</div>
+      <div style={radioBox}>
+        <PreSearchToggle
+          storageKey={STORAGE_KEYS.PLAYER_PRESEARCH_DETAILS}
+          label={t("settings.player.preDetails")}
+          desc={t("settings.player.preDetailsDesc")}
+          data="details"
+        />
+        <PreSearchToggle
+          storageKey={STORAGE_KEYS.PLAYER_PRESEARCH_NEXT}
+          label={t("settings.player.preNext")}
+          desc={t("settings.player.preNextDesc")}
+          data="next"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** One "Start sooner" switch (on unless turned off). */
+function PreSearchToggle({ storageKey, label, desc, data }) {
+  const [on, setOn] = useState(() => storage.get(storageKey) !== false);
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: "0.875rem",
+        padding: "1rem 0",
+      }}
+      data-presearch-setting={data}
+    >
+      <Toggle
+        value={on}
+        onChange={(v) => {
+          setOn(v);
+          storage.set(storageKey, v);
+        }}
+        aria-label={label}
+      />
+      <div style={{ flex: 1 }}>
+        <div
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
+          {label}
+        </div>
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--text3)",
+            marginTop: "0.1875rem",
+            lineHeight: 1.5,
+          }}
+        >
+          {desc}
+        </div>
+      </div>
     </div>
   );
 }

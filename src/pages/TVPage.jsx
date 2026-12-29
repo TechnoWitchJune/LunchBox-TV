@@ -60,6 +60,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
+import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
 import { libraryStore, useLibrary } from "../store/library";
 import QuickActionsMenu from "../components/quickActions/QuickActionsMenu";
 import PlaylistPicker from "../components/quickActions/PlaylistPicker";
@@ -1352,6 +1353,68 @@ export default function TVPage({
     else startPrimary({ download: true });
   };
 
+  // ── Our player's source pages for one episode of the loaded season (or a
+  // later season's first episode, plain seasons only): the player, and the
+  // searches that start before Play (details page, next episode).
+  const harvestTargetsFor = (ep, season = selectedSeason) => {
+    const mapped = ep
+      ? applyEpisodeMapping(
+          item.id,
+          ep._tmdbSeason ?? season,
+          ep._tmdbAbsolute ?? ep.episode_number,
+          episodeGroupMap,
+        )
+      : { season, episode: undefined };
+    const tvIds =
+      seasonData?.id &&
+      ep?.id &&
+      seasonData.season_number === mapped.season &&
+      ep.season_number === mapped.season &&
+      ep.episode_number === mapped.episode
+        ? { seasonId: seasonData.id, episodeId: ep.id }
+        : null;
+    return buildHarvestTargets({
+      sources: TV_SOURCES,
+      type: "tv",
+      tmdbId: item.id,
+      season: mapped.season,
+      episode: mapped.episode,
+      tvIds,
+      isAnime,
+      anilistId:
+        anilistSeasons?.find((s) => s.seasonNum === season)?.id ??
+        anilistData?.id ??
+        null,
+      animeEpisode: ep?.episode_number,
+      dubMode,
+      apiKey,
+      titleKey: `tv:${item.id}`,
+      accentColor: playerAccentColor,
+      subLang: playerSubLang,
+    });
+  };
+  const epRuntimeS = (ep) =>
+    (ep?.runtime || details?.episode_run_time?.[0] || 0) * 60 || null;
+  const preRunKey = (season, episode) =>
+    `tv:${item.id}:s${season}e${episode}|${dubMode || ""}`;
+
+  // A second on this page: start finding the stream Play would play (when
+  // that episode is in the season on show).
+  const primaryEp =
+    primary?.season === selectedSeason
+      ? currentSeasonEpisodes.find((e) => e.episode_number === primary.episode)
+      : null;
+  useDetailsPreSearch({
+    runKey: primaryEp
+      ? preRunKey(selectedSeason, primaryEp.episode_number)
+      : null,
+    ready: !!primaryEp && !restricted && !showUnreleased && !anilistLoading,
+    playing,
+    getTargets: () => harvestTargetsFor(primaryEp),
+    runtimeS: epRuntimeS(primaryEp),
+    titleKey: `tv:${item.id}`,
+  });
+
   const nextEp = useMemo(() => {
     if (!selectedEp || !currentSeasonEpisodes) return null;
     const idx = currentSeasonEpisodes.findIndex(
@@ -1405,6 +1468,30 @@ export default function TVPage({
   const [menuSeason, setMenuSeason] = useState(null);
   const [menuSeasonEps, setMenuSeasonEps] = useState(null);
   const plainSeasons = !episodeGroupSeasons && !useAnilistSeasons;
+
+  // The next episode's search starts once most of this one has played.
+  const nextPreSearch =
+    !nextEp || restricted
+      ? null
+      : !nextEp.crossSeason
+        ? {
+            runKey: preRunKey(selectedSeason, nextEp.episode_number),
+            getTargets: () => harvestTargetsFor(nextEp),
+            runtimeS: epRuntimeS(nextEp),
+            titleKey: `tv:${item.id}`,
+          }
+        : plainSeasons
+          ? {
+              runKey: preRunKey(nextEp.season_number, 1),
+              getTargets: () =>
+                harvestTargetsFor(
+                  { season_number: nextEp.season_number, episode_number: 1 },
+                  nextEp.season_number,
+                ),
+              runtimeS: epRuntimeS(null),
+              titleKey: `tv:${item.id}`,
+            }
+          : null;
   useEffect(() => {
     setMenuSeason(null);
     setMenuSeasonEps(null);
@@ -1760,33 +1847,9 @@ export default function TVPage({
                 onSample={handleSample}
                 onProgressSaved={handleProgressSaved}
                 webviewRef={webviewRef}
-                getHarvestTargets={() =>
-                  buildHarvestTargets({
-                    sources: TV_SOURCES,
-                    type: "tv",
-                    tmdbId: item.id,
-                    season: playerEp.season,
-                    episode: playerEp.episode,
-                    tvIds: tmdbEpisodeIds,
-                    isAnime,
-                    anilistId:
-                      anilistSeasons?.find(
-                        (s) => s.seasonNum === selectedSeason,
-                      )?.id ??
-                      anilistData?.id ??
-                      null,
-                    animeEpisode: selectedEp?.episode_number,
-                    dubMode,
-                    apiKey,
-                    titleKey: `tv:${item.id}`,
-                    accentColor: playerAccentColor,
-                    subLang: playerSubLang,
-                  })
-                }
-                runtimeS={
-                  (selectedEp?.runtime || details?.episode_run_time?.[0] || 0) *
-                    60 || null
-                }
+                getHarvestTargets={() => harvestTargetsFor(selectedEp)}
+                runtimeS={epRuntimeS(selectedEp)}
+                preSearchNext={nextPreSearch}
                 subtitle={
                   selectedEp
                     ? [

@@ -189,6 +189,8 @@ export const STORAGE_KEYS = {
   PLAYER_SUB_STYLE: "playerSubStyle", // { size, color, background, position }
   PLAYER_SUB_OFFSETS: "playerSubOffsets", // { [titleKey]: seconds }
   PLAYER_AUDIO_ORIGINAL: "playerAudioOriginal", // prefer the original audio
+  PLAYER_PRESEARCH_DETAILS: "playerPreSearchDetails", // false: off (device)
+  PLAYER_PRESEARCH_NEXT: "playerPreSearchNext", // false: off (device)
   STILL_WATCHING_AFTER: "stillWatchingAfter", // 0 = off, else episodes
 };
 

@@ -21,6 +21,15 @@ import { useHarvest } from "./useHarvest";
 import { acceptStream } from "../../utils/harvest";
 import { useHlsVideo } from "./useHlsVideo";
 import {
+  claimPreSearch,
+  releasePreSearch,
+  requestPreSearch,
+  getPreSearch,
+  onPreSearch,
+  preSearchOn,
+  PRESEARCH_NEXT_AT,
+} from "./preSearch";
+import {
   evaluateProgressSample,
   initialProgressState,
   resumeTarget,
@@ -104,6 +113,8 @@ const autoRun = { count: 0, lastInput: Date.now(), lastStart: 0 };
  * @param props.onStream      (url) => the found stream's own URL (Download)
  * @param props.animeResolve  { title, seasonNumber, episodeNumber, isMovie? }
  *   for HiAnime's resolver (anime only)
+ * @param props.preSearchNext { runKey, getTargets, runtimeS, titleKey } for
+ *   the next episode: its search starts once PRESEARCH_NEXT_AT has played
  */
 export default function DirectPlayer(props) {
   const {
@@ -137,6 +148,67 @@ export default function DirectPlayer(props) {
   const searchKey = retryNow ? `${runKey}#retry${retryNow.n}` : runKey;
   const finding = !found || found.key !== searchKey;
 
+  // A stream found (by our search, the pre-search or HiAnime's resolver) for
+  // the search `key`: play it from the resume point.
+  const takeFound = (f, key) => {
+    const c = live.current;
+    const duration = f.info?.durationS || c.runtimeS || 0;
+    const startAt =
+      c.retryAt ??
+      resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
+        watchedThreshold: c.watchedThreshold,
+      }) ??
+      0;
+    setFound((prev) => {
+      if (prev?.key === key) {
+        // Already have one for this search: keep it.
+        if (prev.relayId !== f.relayId) window.electron.relay.close(f.relayId);
+        return prev;
+      }
+      if (prev?.relayId && prev.relayId !== f.relayId)
+        window.electron.relay.close(prev.relayId);
+      return { ...f, key, startAt };
+    });
+    c.onStream?.(f.originalUrl);
+  };
+
+  // The pre-search (preSearch.js) for this title: its stream plays at once,
+  // or, still searching, our search leaves its page's source to it.
+  // { key, ids } while it's still searching for runKey.
+  const [preWait, setPreWait] = useState(null);
+  const claimed = useRef(null); // { key, pre } (a remount mustn't claim twice)
+  useEffect(() => {
+    if (claimed.current?.key !== runKey)
+      claimed.current = { key: runKey, pre: claimPreSearch(runKey) };
+    const pre = claimed.current.pre;
+    if (pre?.found) {
+      takeFound(pre.found, runKey);
+      setPreWait(null);
+      return;
+    }
+    if (!pre) {
+      setPreWait(null);
+      return;
+    }
+    setPreWait({ key: runKey, ids: pre.activeIds });
+    const check = () => {
+      // (Gave up: our search is already on the other sources. Its list
+      // stays as it is, or the run would start over.)
+      const j = getPreSearch();
+      if (!j || j.runKey !== runKey || j.status !== "found") return;
+      const got = claimPreSearch(runKey);
+      if (got?.found && live.current.searchKey === runKey)
+        takeFound(got.found, runKey);
+      else if (got?.found) window.electron.relay.close(got.found.relayId);
+    };
+    const off = onPreSearch(check);
+    check();
+    return () => {
+      off();
+      releasePreSearch(runKey);
+    };
+  }, [runKey]);
+
   useEffect(() => {
     let alive = true;
     setTargets(null);
@@ -156,9 +228,14 @@ export default function DirectPlayer(props) {
 
   const searchTargets = useMemo(() => {
     if (targets?.key !== runKey) return null;
-    if (!retryNow) return targets.list;
+    if (!retryNow) {
+      const pre = preWait?.key === runKey ? preWait.ids : [];
+      return pre.length
+        ? targets.list.filter((x) => !pre.includes(x.id))
+        : targets.list;
+    }
     return targets.list.filter((x) => !retryNow.exclude.includes(x.id));
-  }, [targets, runKey, retryNow]);
+  }, [targets, runKey, retryNow, preWait]);
   live.current.searchKey = searchKey;
   live.current.retryAt = retryNow?.at ?? null;
 
@@ -170,20 +247,9 @@ export default function DirectPlayer(props) {
     titleKey,
     maxHeight: 0, // hls.js caps instead (so Quality can still go higher)
     onFound: (f) => {
-      const c = live.current;
-      const duration = f.info?.durationS || c.runtimeS || 0;
-      const startAt =
-        c.retryAt ??
-        resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
-          watchedThreshold: c.watchedThreshold,
-        }) ??
-        0;
-      setFound((prev) => {
-        if (prev?.relayId && prev.relayId !== f.relayId)
-          window.electron.relay.close(prev.relayId);
-        return { ...f, key: c.searchKey, startAt };
-      });
-      c.onStream?.(f.originalUrl);
+      const key = live.current.searchKey;
+      if (key === runKey) releasePreSearch(runKey); // ours won
+      takeFound(f, key);
     },
     onGiveUp: ({ candidate }) => live.current.onFallback?.(candidate),
   });
@@ -219,33 +285,21 @@ export default function DirectPlayer(props) {
         window.electron.relay.close(opened.id);
         return;
       }
-      const c = live.current;
-      if (c.searchKey !== key) return;
-      const duration = info?.durationS || c.runtimeS || 0;
-      const startAt =
-        c.retryAt ??
-        resumeTarget({ currentTime: 0, duration }, c.resumeAt, {
-          watchedThreshold: c.watchedThreshold,
-        }) ??
-        0;
-      setFound((prev) => {
-        if (prev?.key === key) {
-          window.electron.relay.close(opened.id); // the search won
-          return prev;
-        }
-        if (prev?.relayId) window.electron.relay.close(prev.relayId);
-        return {
+      if (live.current.searchKey !== key) {
+        window.electron.relay.close(opened.id);
+        return;
+      }
+      takeFound(
+        {
           sourceId: "hianime",
           relayId: opened.id,
           url: opened.url,
           originalUrl: res.url,
           info,
           subs: res.subtitle ? [res.subtitle] : [],
-          key,
-          startAt,
-        };
-      });
-      c.onStream?.(res.url);
+        },
+        key,
+      );
     })();
     return () => {
       alive = false;
@@ -396,6 +450,7 @@ export default function DirectPlayer(props) {
     progressState.current = initialProgressState();
   }, [props.progressKey, props.progressResetKey]);
 
+  const nextAsked = useRef(null);
   useEffect(() => {
     if (!active) return;
     let ticks = 0;
@@ -410,6 +465,17 @@ export default function DirectPlayer(props) {
         lastUserSeekTo: null,
       };
       c.onSample?.(sample);
+      // Most of it played: find the next episode's stream now.
+      const next = c.preSearchNext;
+      if (
+        next?.runKey &&
+        nextAsked.current !== next.runKey &&
+        v.currentTime >= v.duration * PRESEARCH_NEXT_AT &&
+        preSearchOn("next")
+      ) {
+        nextAsked.current = next.runKey;
+        requestPreSearch({ ...next, reason: "next" });
+      }
       if (v.paused || ++ticks % SAVE_EVERY_TICKS !== 0 || !c.progressKey)
         return;
       const r = evaluateProgressSample(sample, progressState.current, {
