@@ -10,7 +10,8 @@
 // its controls are hidden it claims the controller and keys
 // (utils/playerInput.js); while they show, the ring moves between its
 // buttons as everywhere else. B / Esc: closes a menu, then a prompt, then
-// the controls, then leaves (progress is saved as it plays).
+// hides the controls (even when paused), then leaves (progress is saved as
+// it plays). X is play / pause.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -702,7 +703,14 @@ export default function DirectPlayer(props) {
   const rootRef = useRef(null);
   const playBtnRef = useRef(null);
   const promptRef = useRef(null);
-  const forceShow = finding || paused || buffering || !!panel || !!failed;
+  // B hid the controls while paused / buffering: they stay hidden until
+  // asked for again (or the next pause).
+  const [userHid, setUserHid] = useState(false);
+  useEffect(() => {
+    if (paused) setUserHid(false);
+  }, [paused]);
+  const forceShow =
+    finding || ((paused || buffering) && !userHid) || !!panel || !!failed;
 
   const focusPlay = () => {
     const el = playBtnRef.current;
@@ -713,6 +721,7 @@ export default function DirectPlayer(props) {
   const showControls = (focus = true) => {
     const was = controls;
     setControls(true);
+    setUserHid(false);
     // After React shows them (a hidden button can't take focus).
     if (!was && focus)
       requestAnimationFrame(() => requestAnimationFrame(focusPlay));
@@ -769,11 +778,14 @@ export default function DirectPlayer(props) {
   const act = (a) => {
     poke();
     switch (a.type) {
-      case "pause":
+      case "pause": {
+        const pausing = !video()?.paused;
         togglePause();
-        // Paused: the controls stay up with the ring on Play (A resumes).
-        if (!controls) showControls();
+        // Pausing: the controls come up with the ring on Play (A resumes).
+        // Resuming with them hidden keeps them hidden.
+        if (pausing && !controls) showControls();
         break;
+      }
       case "seek":
         seekBy(a.by);
         peekTimeline();
@@ -887,7 +899,8 @@ export default function DirectPlayer(props) {
       upNext.onCancel?.();
       return;
     }
-    if (controls && !paused && !finding) {
+    if (visible && !finding && !failed) {
+      setUserHid(true);
       hideControls();
       return;
     }

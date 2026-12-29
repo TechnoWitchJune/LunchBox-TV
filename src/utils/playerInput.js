@@ -3,7 +3,8 @@
 // player, given what's showing. The player is a dialog in the app's focus
 // engine (useDialog): it claims input while its controls are hidden and lets
 // the ring move between its buttons while they show. B / Esc is the
-// dialog's close (menu → prompt → controls → leave), handled by the player.
+// dialog's close (menu → prompt → controls, even paused → leave), handled
+// by the player. X is play / pause whatever is showing.
 //
 // Actions: { type: "pause" } toggle play/pause · { type: "seek", by } ·
 // { type: "volume", by } (−1…1 steps of 0.1 are by: ±0.1) · { type: "mute" } ·
@@ -45,6 +46,7 @@ export function padButtonAction(i, s) {
     case BTN.BACK:
       return s.hasEpisodes ? { type: "episodes" } : { type: "toggle" };
     case BTN.X:
+      return { type: "pause" };
     case BTN.START:
       return { type: "toggle" };
     case BTN.B:

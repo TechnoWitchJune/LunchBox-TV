@@ -26,8 +26,9 @@ describe("padButtonAction", () => {
       padButtonAction(BTN.BACK, { ...hidden, hasEpisodes: false }),
     ).toEqual({ type: "toggle" });
   });
-  it("X / Start toggle the controls; B is the dialog's", () => {
-    expect(padButtonAction(BTN.X, hidden)).toEqual({ type: "toggle" });
+  it("X plays / pauses; Start toggles the controls; B is the dialog's", () => {
+    expect(padButtonAction(BTN.X, hidden)).toEqual({ type: "pause" });
+    expect(padButtonAction(BTN.X, shown)).toEqual({ type: "pause" });
     expect(padButtonAction(BTN.START, shown)).toEqual({ type: "toggle" });
     expect(padButtonAction(BTN.B, hidden)).toBeNull();
   });
