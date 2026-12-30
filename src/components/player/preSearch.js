@@ -75,7 +75,12 @@ export function requestPreSearch({
   anime = null,
 }) {
   if (!runKey || !getTargets) return;
-  note("request", runKey, { reason, had: job?.runKey, status: job?.status });
+  note("request", runKey, {
+    reason,
+    runtimeS,
+    had: job?.runKey,
+    status: job?.status,
+  });
   if (job?.runKey === runKey && job.status !== "gaveUp" && !stale(job)) {
     job.wantedAt = Date.now(); // still wanted (cancelPreSearchSoon)
     return;

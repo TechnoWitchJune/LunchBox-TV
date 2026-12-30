@@ -38,6 +38,7 @@ import {
 } from "../../utils/sourceCache";
 
 const TICK_MS = 1000;
+let runSeq = 0;
 
 /** The stream's best working height (p), or null. */
 const bestHeight = (info) => {
@@ -175,7 +176,10 @@ export function useHarvest({
     const limit = n + extra.filter((at) => age >= at).length;
     while (!r.done && r.slots.size < limit && r.queue.length) {
       const t = r.queue.shift();
-      const key = `${t.id}-${++r.n}`;
+      // Unique across runs: a page key reused by the next run would keep the
+      // old <webview> (React only changes its src) and its bound ref, so the
+      // new slot never learns its element and misses every stream.
+      const key = `${t.id}-${r.id}-${++r.n}`;
       r.slots.set(key, {
         ...t,
         key,
@@ -204,7 +208,11 @@ export function useHarvest({
       log({ source: slot.id, event: "drop", playing: slot.playing, why });
     r.slots.delete(slot.key);
     refs.current.delete(slot.key);
-    if (!ok) {
+    // A page we never got hold of (no element / webContents) tells us
+    // nothing about the source: record nothing for it.
+    const known = slot.el != null || slot.wcId != null;
+    if (!ok && !known) log({ source: slot.id, event: "unbound" });
+    if (!ok && known) {
       const transient =
         why === "load" || !slot.loaded || slot.transient || slot.http >= 429;
       r.results.push({
@@ -239,6 +247,7 @@ export function useHarvest({
       getBoard(boardKey),
     );
     const r = {
+      id: ++runSeq,
       key: runKey,
       boardKey,
       results: [],
@@ -253,6 +262,7 @@ export function useHarvest({
       started: Date.now(),
     };
     run.current = r;
+    refs.current.clear(); // the last run's pages are gone
     log({
       event: "start",
       runKey,
