@@ -15,6 +15,7 @@ let _updateAbortController = null;
 // their SHA-256 has been resolved from the release and matched on disk. See
 // updateVerify.js for where the expected hash comes from and its limits.
 const updateVerify = require("./updateVerify");
+const { clickAt } = require("./trustedClick");
 
 async function fetchFromGitHub(url, accept) {
   const res = await fetch(url, {
@@ -1024,23 +1025,9 @@ function register(getMainWindow, { writeSecretMigration }) {
           wc.sendInputEvent({ type: "mouseMove", x, y });
           return true;
         case "click":
-          wc.focus();
-          wc.sendInputEvent({ type: "mouseMove", x, y });
-          wc.sendInputEvent({
-            type: "mouseDown",
-            x,
-            y,
-            button: "left",
-            clickCount: 1,
-          });
-          wc.sendInputEvent({
-            type: "mouseUp",
-            x,
-            y,
-            button: "left",
-            clickCount: 1,
-          });
-          return true;
+          // Through the DevTools protocol, so it reaches play buttons in
+          // cross-site frames too (Phase 4 F2, trustedClick.js).
+          return await clickAt(wc, x, y);
         case "wheel": {
           const dy = Math.max(-2000, Math.min(2000, Number(input?.dy) || 0));
           wc.sendInputEvent({
