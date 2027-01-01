@@ -71,7 +71,10 @@ describe("source definitions store", () => {
     const d = make(
       fakeFetch(serve(bundle(5, (b) => (b.sources[0].label = "New")))),
     );
-    expect(d.status()).toMatchObject({ version: 2, origin: "built-in" });
+    expect(d.status()).toMatchObject({
+      version: BUILT_IN.bundle_version,
+      origin: "built-in",
+    });
     expect(await d.syncOnce()).toEqual({ status: "updated", version: 5 });
     expect(d.status()).toMatchObject({ version: 5, origin: "downloaded" });
     expect(d.effective().sources[0].label).toBe("New");

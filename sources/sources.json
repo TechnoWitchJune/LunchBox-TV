@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "bundle_version": 2,
-  "updated": "2026-12-31",
+  "bundle_version": 3,
+  "updated": "2027-01-01",
   "sources": [
     {
       "id": "vidsrc",
@@ -62,6 +62,40 @@
       },
       "embed": {
         "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "cinelite",
+      "label": "CineLite",
+      "tag": null,
+      "note": null,
+      "docs": "https://embed.cinelite.st",
+      "base_url": "https://embed.cinelite.st",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/{id}",
+        "tv": "{base}/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {
+          "nosuggestionui": "true"
+        },
+        "color": {
+          "param": "color",
+          "with_hash": false
+        },
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
         "progress_via_frames": false,
         "skip_reset_guard": false,
         "needs_intercept": false,
