@@ -1,9 +1,9 @@
 {
   "vidsrc": {
-    "movie": "https://vsembed.su/embed/movie/603?autoplay=1",
-    "movieColorLang": "https://vsembed.su/embed/movie/603?autoplay=1&ds_lang=en&startAt=30",
-    "tv": "https://vsembed.su/embed/tv/1399/2/5?autoplay=1",
-    "tvIds": "https://vsembed.su/embed/tv/1399/2/5?autoplay=1&ds_lang=de",
+    "movie": "https://vidsrc.to/embed/movie/603",
+    "movieColorLang": "https://vidsrc.to/embed/movie/603?startAt=30",
+    "tv": "https://vidsrc.to/embed/tv/1399/2/5",
+    "tvIds": "https://vidsrc.to/embed/tv/1399/2/5",
     "anime": null,
     "flags": {
       "cleanUa": false,
@@ -84,11 +84,11 @@
     }
   },
   "vidnest": {
-    "movie": "https://vidnest.fun/movie/603",
-    "movieColorLang": "https://vidnest.fun/movie/603?startAt=30",
-    "tv": "https://vidnest.fun/tv/1399/2/5",
-    "tvIds": "https://vidnest.fun/tv/1399/2/5",
-    "anime": "https://vidnest.fun/anime/154587/3/dub?a=1",
+    "movie": "https://vidnest.org/movie/603",
+    "movieColorLang": "https://vidnest.org/movie/603?startAt=30",
+    "tv": "https://vidnest.org/tv/1399/2/5",
+    "tvIds": "https://vidnest.org/tv/1399/2/5",
+    "anime": "https://vidnest.org/anime/154587/3/dub?a=1",
     "flags": {
       "cleanUa": false,
       "idType": "tmdb",
@@ -200,5 +200,5 @@
     "vidsrc",
     "vidsrc"
   ],
-  "__unknown": "https://vsembed.su/embed/movie/1?autoplay=1"
+  "__unknown": "https://vidsrc.to/embed/movie/1"
 }

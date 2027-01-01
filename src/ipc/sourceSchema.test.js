@@ -138,7 +138,7 @@ describe("withOverrides", () => {
     });
     expect(src(b, "vidsrc").base_url).toBe("https://vsembed.example");
     expect(src(b, "vidfast").base_url).toBe("https://vidfast.vc");
-    expect(src(BUILT_IN, "vidsrc").base_url).toBe("https://vsembed.su");
+    expect(src(BUILT_IN, "vidsrc").base_url).toBe("https://vidsrc.to");
   });
 
   it("httpsOrigin normalises", () => {

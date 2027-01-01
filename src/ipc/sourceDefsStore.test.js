@@ -71,7 +71,7 @@ describe("source definitions store", () => {
     const d = make(
       fakeFetch(serve(bundle(5, (b) => (b.sources[0].label = "New")))),
     );
-    expect(d.status()).toMatchObject({ version: 1, origin: "built-in" });
+    expect(d.status()).toMatchObject({ version: 2, origin: "built-in" });
     expect(await d.syncOnce()).toEqual({ status: "updated", version: 5 });
     expect(d.status()).toMatchObject({ version: 5, origin: "downloaded" });
     expect(d.effective().sources[0].label).toBe("New");
@@ -170,13 +170,13 @@ describe("source definitions store", () => {
     expect(d.effective().sources[0].base_url).toBe("https://vsembed.example");
     expect(d.status().domains[0]).toMatchObject({
       id: "vidsrc",
-      base: "https://vsembed.su",
+      base: "https://vidsrc.to",
       override: "https://vsembed.example",
     });
     expect(() => d.setDomain("vidsrc", "http://x.example")).toThrow(/https/);
     expect(() => d.setDomain("nope", "https://x.example")).toThrow(/unknown/);
     d.setDomain("vidsrc", "");
-    expect(d.effective().sources[0].base_url).toBe("https://vsembed.su");
+    expect(d.effective().sources[0].base_url).toBe("https://vidsrc.to");
   });
 
   it("schedules like the FMHY sync", async () => {

@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "bundle_version": 1,
-  "updated": "2026-12-28",
+  "bundle_version": 2,
+  "updated": "2026-12-31",
   "sources": [
     {
       "id": "vidsrc",
       "label": "VidSrc",
       "tag": null,
       "note": null,
-      "docs": "https://vsembed.su/api/",
-      "base_url": "https://vsembed.su",
+      "docs": "https://vidsrc.to",
+      "base_url": "https://vidsrc.to",
       "id_space": "tmdb",
       "clean_user_agent": false,
       "templates": {
@@ -17,13 +17,9 @@
         "tv": "{base}/embed/tv/{id}/{season}/{episode}"
       },
       "query_params": {
-        "fixed": {
-          "autoplay": "1"
-        },
+        "fixed": {},
         "color": null,
-        "lang": {
-          "param": "ds_lang"
-        }
+        "lang": null
       },
       "embed": {
         "supports_progress": true,
@@ -147,8 +143,8 @@
       "label": "Vidnest",
       "tag": null,
       "note": "Anime ✓",
-      "docs": "https://vidnest.fun",
-      "base_url": "https://vidnest.fun",
+      "docs": "https://vidnest.org",
+      "base_url": "https://vidnest.org",
       "id_space": "tmdb",
       "clean_user_agent": false,
       "templates": {

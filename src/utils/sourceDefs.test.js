@@ -77,7 +77,7 @@ describe("source definitions", () => {
   it("placeholders are URL-encoded", () => {
     const def = structuredClone(BUILT_IN.sources[0]);
     expect(toPlayerSource(def).movieUrl("a/b?c")).toBe(
-      "https://vsembed.su/embed/movie/a%2Fb%3Fc",
+      "https://vidsrc.to/embed/movie/a%2Fb%3Fc",
     );
   });
 

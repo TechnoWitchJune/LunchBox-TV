@@ -85,8 +85,10 @@ const SITE_RULES = [
     ),
   },
 
-  // VidSrc: an invisible full-page div at the top z-index swallows the first
-  // click for a pop-under (the window is denied, so the click just vanishes).
+  // VidSrc on vsembed.su (until 2026-12-31): an invisible full-page div at the
+  // top z-index swallows the first click for a pop-under (the window is
+  // denied, so the click just vanishes). The source moved to vidsrc.to, whose
+  // player has no such div; kept for anyone with a domain override back.
   {
     source: "vidsrc",
     hosts: ["vsembed.su"],
@@ -96,7 +98,7 @@ const SITE_RULES = [
   // try to remove popup ads (doesnt really work)
   {
     source: "vidnest",
-    hosts: ["vidnest.fun"],
+    hosts: ["vidnest.org", "vidnest.fun"],
     css: hideCss(".popup-selector", "#overlay-id"),
   },
   {
