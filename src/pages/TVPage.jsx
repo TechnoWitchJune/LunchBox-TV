@@ -59,6 +59,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
+import { buildRecipeTargets } from "../utils/recipeTier";
 import {
   realSeasons,
   usesAnilistSeasons,
@@ -1382,6 +1383,22 @@ export default function TVPage({
       subLang: playerSubLang,
     });
   };
+  // The recipe sites' pages for one episode (F3; TMDB numbering).
+  const recipeTargetsFor = (ep, season = selectedSeason) => {
+    const src = sourceEpisode({
+      tmdbId: item.id,
+      ep,
+      season,
+      groupMap: episodeGroupMap,
+      seasonData,
+    });
+    return buildRecipeTargets({
+      type: "tv",
+      tmdbId: item.id,
+      season: src.season,
+      episode: src.episode,
+    });
+  };
   const epRuntimeS = (ep) =>
     (ep?.runtime || details?.episode_run_time?.[0] || 0) * 60 || null;
   const preRunKey = (season, episode) =>
@@ -1873,6 +1890,7 @@ export default function TVPage({
                 onProgressSaved={handleProgressSaved}
                 webviewRef={webviewRef}
                 getHarvestTargets={() => harvestTargetsFor(selectedEp)}
+                getRecipeTargets={() => recipeTargetsFor(selectedEp)}
                 runtimeS={epRuntimeS(selectedEp)}
                 preSearchNext={nextPreSearch}
                 subtitle={

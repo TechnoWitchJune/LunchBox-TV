@@ -32,6 +32,21 @@ describe("validateBundle", () => {
     );
   });
 
+  it("checks recipe sites like sources (F3)", () => {
+    expect(clone().recipes.length).toBeGreaterThan(0);
+    expect(() =>
+      validateBundle({ ...clone(), recipes: undefined }),
+    ).not.toThrow();
+    expect(bad((b) => (b.recipes = {}))).toThrow(/recipes must list/);
+    expect(bad((b) => (b.recipes[0].script = "x"))).toThrow(/unknown field/);
+    expect(
+      bad((b) => (b.recipes[0].templates.tv = "https://evil.example/{id}")),
+    ).toThrow(/start/);
+    expect(bad((b) => (b.recipes[0].id = b.sources[0].id))).toThrow(
+      /listed twice/,
+    );
+  });
+
   it("rejects __proto__ keys from JSON", () => {
     const text = JSON.stringify(clone()).replace(
       '"schema_version":1',

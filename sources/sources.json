@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "bundle_version": 4,
+  "bundle_version": 5,
   "updated": "2027-01-01",
   "sources": [
     {
@@ -263,6 +263,95 @@
         "popup_stub_hosts": [],
         "movie_only": false,
         "async": true,
+        "anime_route": false
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "movienerds",
+      "label": "MovieNerds",
+      "tag": null,
+      "note": null,
+      "docs": "https://movienerds.site",
+      "base_url": "https://movienerds.site",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/movie/{id}",
+        "tv": "{base}/tv/{id}?season={season}&episode={episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "youshows",
+      "label": "YouShows",
+      "tag": null,
+      "note": null,
+      "docs": "https://youshows.org",
+      "base_url": "https://youshows.org",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/watch/movie/{id}",
+        "tv": "{base}/watch/tv/{id}?season={season}&episode={episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "atlantic",
+      "label": "Atlantic",
+      "tag": null,
+      "note": null,
+      "docs": "https://atlantic.st",
+      "base_url": "https://atlantic.st",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/embed/movie/{id}",
+        "tv": "{base}/embed/tv/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
         "anime_route": false
       }
     }

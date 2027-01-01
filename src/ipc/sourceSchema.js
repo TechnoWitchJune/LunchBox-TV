@@ -8,6 +8,9 @@
 //   - every URL template starts at {base} and uses only its own placeholders,
 //     so a template can't send the player to another host;
 //   - sizes and counts are capped.
+// `recipes` (optional, design §7.6 F3) are FMHY sites with no reusable host,
+// searched by URL pattern after the sources fail: the same record shape and
+// rules as a source, ids unique across both lists.
 // A downloaded bundle must also carry a detached Ed25519 signature by one of
 // the keys built into the app (sourceDefs.js), over the file's exact bytes.
 // Pure; tested in sourceSchema.test.js.
@@ -19,6 +22,7 @@ const crypto = require("crypto");
 const SCHEMA_VERSION = 1;
 const MAX_BYTES = 256 * 1024;
 const MAX_SOURCES = 64;
+const MAX_RECIPES = 32;
 
 const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const PARAM = /^[A-Za-z0-9_-]{1,32}$/;
@@ -138,8 +142,8 @@ function template(v, kind, where) {
     fail(where, "has an unmatched brace");
 }
 
-function validateSource(s, i) {
-  const at = `sources[${i}]`;
+function validateSource(s, i, list = "sources") {
+  const at = `${list}[${i}]`;
   keysOnly(s, SOURCE_KEYS, at);
   if (typeof s.id !== "string" || !ID.test(s.id)) fail(`${at}.id`, "bad id");
   const w = `source "${s.id}"`;
@@ -197,7 +201,7 @@ function validateSource(s, i) {
 function validateBundle(b) {
   keysOnly(
     b,
-    ["schema_version", "bundle_version", "updated", "sources"],
+    ["schema_version", "bundle_version", "updated", "sources", "recipes"],
     "bundle",
     ["schema_version", "bundle_version", "sources"],
   );
@@ -222,6 +226,15 @@ function validateBundle(b) {
     if (seen.has(s.id)) fail(`source "${s.id}"`, "listed twice");
     seen.add(s.id);
   });
+  if (b.recipes !== undefined) {
+    if (!Array.isArray(b.recipes) || b.recipes.length > MAX_RECIPES)
+      fail("bundle", `recipes must list up to ${MAX_RECIPES} sites`);
+    b.recipes.forEach((s, i) => {
+      validateSource(s, i, "recipes");
+      if (seen.has(s.id)) fail(`recipe "${s.id}"`, "listed twice");
+      seen.add(s.id);
+    });
+  }
   return b;
 }
 
@@ -278,6 +291,7 @@ function sign(bytes, privateKey) {
 
 /** Apply hand-set domains ({ id: "https://host" }) to a valid bundle. */
 function withOverrides(bundle, overrides) {
+  // (Recipes have no hand-set domains: they pass through as they are.)
   const out = { ...bundle, sources: bundle.sources.map((s) => ({ ...s })) };
   for (const s of out.sources) {
     const o = overrides?.[s.id];

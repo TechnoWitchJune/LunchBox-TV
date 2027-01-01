@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { alwaysSubsLang, langMatches } from "./playerPrefs";
+import { alwaysSubsLang, langMatches, guessSubLang } from "./playerPrefs";
 import {
   storage,
   STORAGE_KEYS,
@@ -52,5 +52,19 @@ describe("alwaysSubsLang", () => {
     expect(alwaysSubsLang()).toBe("en");
     storage.set(STORAGE_KEYS.SUBTITLE_LANG, "de");
     expect(alwaysSubsLang()).toBe("de");
+  });
+});
+
+describe("guessSubLang", () => {
+  it("reads the language a captured subtitle URL names", () => {
+    expect(guessSubLang("https://cdn.x/subs/eng-2.vtt")).toBe("en");
+    expect(guessSubLang("https://cdn.x/a/English.vtt")).toBe("en");
+    expect(guessSubLang("https://cdn.x/sub.vtt?lang=es")).toBe("es");
+    expect(guessSubLang("https://cdn.x/t/ger/1.srt")).toBe("de");
+    expect(guessSubLang("https://cdn.x/Spanish%20(Latin).vtt")).toBe("es");
+  });
+  it("null when it doesn't say", () => {
+    expect(guessSubLang("https://cdn.x/abc123/track.vtt")).toBe(null);
+    expect(guessSubLang("")).toBe(null);
   });
 });

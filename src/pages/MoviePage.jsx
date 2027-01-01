@@ -42,6 +42,7 @@ import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
 import { buildHarvestTargets } from "../utils/harvestTargets";
+import { buildRecipeTargets } from "../utils/recipeTier";
 import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
 import { animeDate, animeTitle } from "../utils/episodeTargets";
 import { libraryStore, useLibrary } from "../store/library";
@@ -685,6 +686,9 @@ export default function MoviePage({
             chainKey={`movie:${item.id}`}
             titleKey={`movie:${item.id}`}
             tier5Media={{ type: "movie", tmdbId: item.id }}
+            getRecipeTargets={() =>
+              buildRecipeTargets({ type: "movie", tmdbId: item.id })
+            }
             isAnime={isAnime}
             srcId={srcId}
             title={item.title}

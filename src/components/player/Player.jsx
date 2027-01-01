@@ -817,6 +817,8 @@ function EmbedPlayer({
  * Props as for EmbedPlayer, plus for our player:
  * @param {() => Promise<Array<{id, url, cleanUa}>>} [props.getHarvestTargets]
  *   the source pages to look for a stream in; without it, the embed player
+ * @param {() => Array<{id, url, cleanUa}>} [props.getRecipeTargets]
+ *   the recipe sites' pages (F3), searched after the sources give up
  * @param {number|null} [props.runtimeS]   TMDB runtime (content check)
  * @param {string} [props.subtitle]        "S1 · E2 · Name"
  * @param {string} [props.backdrop] / [props.posterUrl]
@@ -829,8 +831,16 @@ function EmbedPlayer({
  * @param {React.MutableRefObject} [props.controlRef] { mode, seek }
  */
 export default function Player(props) {
-  const { chainKey, titleKey, getHarvestTargets, stream, showDubToggle } =
-    props;
+  const {
+    chainKey,
+    titleKey,
+    getHarvestTargets,
+    getRecipeTargets,
+    stream,
+    showDubToggle,
+  } = props;
+  // Recipe sites are FMHY sites, as Tier 5: not on kid profiles.
+  const isKid = useSession((st) => !!st.profile?.is_kid);
   const partition = playerPartitionFor(useSession((st) => st.activeProfileId));
   // The embed player took over for this chainKey.
   const [embedFor, setEmbedFor] = useState(null);
@@ -862,6 +872,7 @@ export default function Player(props) {
         // Sub ↔ dub (anime) looks for the other version.
         runKey={`${chainKey}|${stream?.dubMode || ""}`}
         getTargets={getHarvestTargets}
+        getRecipeTargets={isKid ? null : getRecipeTargets}
         partition={partition}
         onStream={(url) => stream?.setFoundStream?.(url)}
         dub={

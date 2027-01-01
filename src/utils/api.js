@@ -1,5 +1,9 @@
 import BUILT_IN_SOURCES from "../../sources/sources.json";
-import { buildPlayerSources, interceptIds } from "./sourceDefs";
+import {
+  buildPlayerSources,
+  buildRecipeSites,
+  interceptIds,
+} from "./sourceDefs";
 import { storage, STORAGE_KEYS } from "./storage";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -141,6 +145,11 @@ export const NEEDS_INTERCEPT = interceptIds(PLAYER_SOURCES);
 const seriesOnly = (list) => list.filter((s) => !s.movieOnly);
 export const TV_SOURCES = seriesOnly(PLAYER_SOURCES);
 
+// FMHY sites with no reusable host, searched by URL pattern in our player
+// after the sources fail (design §7.6, F3). Not in the source lists: no
+// picker, no embed chain.
+export const RECIPE_SITES = buildRecipeSites(initialBundle);
+
 /** Swap in a new bundle (from the main process), keeping the same arrays. */
 export function applySourceBundle(bundle) {
   const next = buildPlayerSources(bundle);
@@ -148,6 +157,8 @@ export function applySourceBundle(bundle) {
   PLAYER_SOURCES.splice(0, PLAYER_SOURCES.length, ...next);
   NEEDS_INTERCEPT.splice(0, NEEDS_INTERCEPT.length, ...interceptIds(next));
   TV_SOURCES.splice(0, TV_SOURCES.length, ...seriesOnly(next));
+  const recipes = buildRecipeSites(bundle);
+  RECIPE_SITES.splice(0, RECIPE_SITES.length, ...recipes);
 }
 
 if (typeof window !== "undefined") {

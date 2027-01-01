@@ -20,6 +20,12 @@ import { storage, STORAGE_KEYS, secureStorage } from "../../utils/storage";
 import { useHarvest } from "./useHarvest";
 import { acceptStream } from "../../utils/harvest";
 import {
+  RECIPE_MS,
+  isNowhere,
+  markNowhere,
+  recipeLabel,
+} from "../../utils/recipeTier";
+import {
   boardKeyFor,
   isDubRun,
   recordResults,
@@ -87,9 +93,11 @@ import {
   stillWatchingAfter,
   alwaysSubsLang,
   langMatches,
+  guessSubLang,
 } from "./playerPrefs";
 
-const label = (id) => PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
+const label = (id) =>
+  recipeLabel(id) ?? PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
 
 // Find a better stream's steps, in the harvest log (window.__lbxHarvestLog).
 const logBetter = (entry) => {
@@ -281,7 +289,46 @@ export default function DirectPlayer(props) {
       if (key === runKey) releasePreSearch(runKey); // ours won
       takeFound(f, key);
     },
-    onGiveUp: ({ candidate }) => live.current.onFallback?.(candidate),
+    onGiveUp: ({ candidate }) => startRecipes(candidate),
+  });
+
+  // ── The recipe tier (F3): FMHY sites by URL pattern, after the sources ──
+  // Their own time limit; same board (as fmhy:<site>). None of them playing
+  // it is remembered for a few hours, so a reopen goes straight on to the
+  // web player. { key, list, candidate } for the search `key`.
+  const [recipes, setRecipes] = useState(null);
+  const recipesRef = useRef(null);
+  recipesRef.current = recipes;
+  const startRecipes = (candidate) => {
+    const c = live.current;
+    const key = c.searchKey;
+    const dub = isDubRun(runKey);
+    let list = [];
+    if (c.getRecipeTargets && !dub && (retryNow || !isNowhere(runKey))) {
+      try {
+        list = (c.getRecipeTargets() || []).filter(
+          (x) => x?.url && !retryNow?.exclude.includes(x.id),
+        );
+      } catch {}
+    }
+    if (!list.length) return c.onFallback?.(candidate);
+    setRecipes({ key, list, candidate });
+  };
+  const recipeOn = finding && recipes?.key === searchKey;
+  const recipeRun = useHarvest({
+    runKey: recipeOn ? `${searchKey}#recipes` : null,
+    targets: recipeOn ? recipes.list : null,
+    runtimeS,
+    partition,
+    boardKey,
+    maxHeight: 0,
+    totalMs: RECIPE_MS,
+    onFound: (f) => takeFound(f, live.current.searchKey),
+    onGiveUp: () => {
+      const r = recipesRef.current;
+      if (r?.key === runKey) markNowhere(runKey); // (not after a retry)
+      live.current.onFallback?.(r?.candidate ?? null);
+    },
   });
 
   // Anime: HiAnime's own resolver runs next to the page search (it has no
@@ -760,15 +807,20 @@ export default function DirectPlayer(props) {
     return () => window.removeEventListener("lbx:player-prefs", h);
   }, []);
 
+  // Subtitle files the source loaded. Their language: what the URL says;
+  // HiAnime's is its default track, English.
   const captured = useMemo(
     () =>
       (found?.subs || [])
         .filter((u) => !/thumb|sprite|storyboard/i.test(u))
         .map((url, i) => ({
           url,
+          lang:
+            guessSubLang(url) ||
+            (found?.sourceId === "hianime" && i === 0 ? "en" : ""),
           label: `${t("player.direct.captured")} ${i + 1}`,
         })),
-    [found?.subs, t],
+    [found?.subs, found?.sourceId, t],
   );
 
   const loadFileSub = useCallback(
@@ -821,14 +873,20 @@ export default function DirectPlayer(props) {
     setSubText("");
     subsTurnedOffRef.current = false;
   }, [found?.url]);
+  // The stream's own track in that language first, else a file the source
+  // loaded in it (HiAnime's subtitles come as a file).
   useEffect(() => {
     const pref = alwaysSubsLang() || storage.get(STORAGE_KEYS.PLAYER_SUB_PREF);
-    if (!pref || pref === "off" || subChoice.kind !== "off") return;
+    if (!pref || pref === "off" || subChoiceRef.current.kind !== "off") return;
     if (subsTurnedOffRef.current) return;
-    const tr = hls.subtitleTracks.find((s) => langMatches(s.lang, pref));
-    if (tr) pickSub({ kind: "stream", id: tr.id, lang: tr.lang });
+    const tr = hls.subtitleTracks.find(
+      (s) => langMatches(s.lang, pref) || langMatches(s.name, pref),
+    );
+    if (tr) return pickSub({ kind: "stream", id: tr.id, lang: tr.lang });
+    const file = captured.find((c) => langMatches(c.lang, pref));
+    if (file) pickSub({ kind: "file", ...file });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hls.subtitleTracks]);
+  }, [hls.subtitleTracks, captured]);
 
   useEffect(() => {
     if (subChoice.kind === "off") {
@@ -1329,10 +1387,11 @@ export default function DirectPlayer(props) {
     if (active) rootRef.current?.focus({ preventScroll: true });
   }, [active]);
 
+  const triedAll = [...harvest.tried, ...(recipeOn ? recipeRun.tried : [])];
   const status = finding
-    ? harvest.tried.length
+    ? triedAll.length
       ? t("player.direct.findingTried", {
-          sources: [...new Set(harvest.tried)].map(label).join(", "),
+          sources: [...new Set(triedAll)].map(label).join(", "),
         })
       : null
     : null;
@@ -1371,6 +1430,20 @@ export default function DirectPlayer(props) {
             key={s.key}
             ref={betterRun.bind(s.key)}
             data-better={s.id}
+            src={s.url}
+            partition={partition}
+            useragent={s.cleanUa ? CLEAN_USER_AGENT : undefined}
+            allowpopups="false"
+            sandbox="allow-scripts allow-same-origin allow-forms"
+            tabIndex={-1}
+          />
+        ))}
+        {recipeRun.slots.map((s) => (
+          <webview
+            key={s.key}
+            ref={recipeRun.bind(s.key)}
+            data-harvest={s.id}
+            data-recipe={s.id}
             src={s.url}
             partition={partition}
             useragent={s.cleanUa ? CLEAN_USER_AGENT : undefined}

@@ -68,6 +68,10 @@ export function toPlayerSource(def) {
 export const buildPlayerSources = (bundle) =>
   (bundle?.sources || []).map(toPlayerSource);
 
+/** The bundle's recipe sites (FMHY sites searched by URL pattern, F3). */
+export const buildRecipeSites = (bundle) =>
+  (bundle?.recipes || []).map(toPlayerSource);
+
 /** Sources that need the main-process fullscreen intercept. */
 export const interceptIds = (sources) =>
   sources.filter((s) => s.needsIntercept).map((s) => s.id);

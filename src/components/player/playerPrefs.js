@@ -89,6 +89,48 @@ export function langMatches(trackLang, want) {
   return (LANG_ALIASES[base] || []).includes(head);
 }
 
+const LANG_NAMES = {
+  en: "english",
+  es: "spanish|espanol",
+  fr: "french|francais",
+  de: "german|deutsch",
+  it: "italian",
+  pt: "portuguese",
+  ja: "japanese",
+  ko: "korean",
+  zh: "chinese",
+  ru: "russian",
+  ar: "arabic",
+  nl: "dutch",
+  pl: "polish",
+  tr: "turkish",
+  sv: "swedish",
+};
+
+/**
+ * A captured subtitle file's language, from its URL ("…/eng-2.vtt",
+ * "English.vtt", "?lang=en"), or null when it doesn't say.
+ */
+export function guessSubLang(url) {
+  let path = String(url || "");
+  try {
+    const u = new URL(path);
+    path = decodeURIComponent(u.pathname + " " + u.search).toLowerCase();
+  } catch {
+    path = path.toLowerCase();
+  }
+  for (const [code, names] of Object.entries(LANG_NAMES))
+    if (new RegExp(`(^|[^a-z])(${names})([^a-z]|$)`).test(path)) return code;
+  const tokens = path.split(/[^a-z]+/).filter(Boolean);
+  for (const tok of tokens.slice().reverse()) {
+    if (tok.length === 2 && LANG_NAMES[tok]) return tok;
+    for (const [code, alias] of Object.entries(LANG_ALIASES))
+      if (alias.includes(tok)) return code;
+    if (tok === "eng") return "en";
+  }
+  return null;
+}
+
 /** Default quality → the height Auto may reach (0 = no cap). Device-level. */
 export function qualityCap() {
   const q = storage.get(STORAGE_KEYS.PLAYER_QUALITY) || "auto";
