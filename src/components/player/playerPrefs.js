@@ -47,6 +47,48 @@ export function subStyleCss(s, ui = false) {
   };
 }
 
+/**
+ * "Always start with subtitles" (a profile setting): the language to turn
+ * on when a video starts, the profile's subtitle language. null when off.
+ */
+export function alwaysSubsLang() {
+  if (!storage.get(STORAGE_KEYS.PLAYER_SUBS_ALWAYS)) return null;
+  return storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en";
+}
+
+// Streams label their tracks with two- or three-letter codes (ISO 639-1 / -2).
+const LANG_ALIASES = {
+  ar: ["ara"],
+  cs: ["cze", "ces"],
+  da: ["dan"],
+  de: ["ger", "deu"],
+  es: ["spa"],
+  fr: ["fre", "fra"],
+  hu: ["hun"],
+  it: ["ita"],
+  ja: ["jpn"],
+  ko: ["kor"],
+  nl: ["dut", "nld"],
+  pl: ["pol"],
+  pt: ["por"],
+  ru: ["rus"],
+  sv: ["swe"],
+  tr: ["tur"],
+  zh: ["chi", "zho"],
+};
+
+/** Does a track's language tag ("en", "eng", "en-US", "ger") mean `want` ("en", "zh-CN")? */
+export function langMatches(trackLang, want) {
+  const tag = String(trackLang || "").toLowerCase();
+  const base = String(want || "")
+    .toLowerCase()
+    .split("-")[0];
+  if (!tag || !base) return false;
+  if (tag.startsWith(base)) return true;
+  const head = tag.split(/[-_]/)[0];
+  return (LANG_ALIASES[base] || []).includes(head);
+}
+
 /** Default quality → the height Auto may reach (0 = no cap). Device-level. */
 export function qualityCap() {
   const q = storage.get(STORAGE_KEYS.PLAYER_QUALITY) || "auto";

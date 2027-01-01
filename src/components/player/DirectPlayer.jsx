@@ -85,6 +85,8 @@ import {
   subStyleCss,
   qualityCap,
   stillWatchingAfter,
+  alwaysSubsLang,
+  langMatches,
 } from "./playerPrefs";
 
 const label = (id) => PLAYER_SOURCES.find((s) => s.id === id)?.label ?? id;
@@ -736,6 +738,9 @@ export default function DirectPlayer(props) {
   // choice: { kind: "off" } | { kind: "stream", id, lang } |
   //         { kind: "file", url, lang, label }
   const [subChoice, setSubChoice] = useState({ kind: "off" });
+  const subChoiceRef = useRef(subChoice);
+  subChoiceRef.current = subChoice;
+  const subsTurnedOffRef = useRef(false); // picked Off for this stream
   const cuesRef = useRef([]);
   const [subText, setSubText] = useState("");
   const [offsets, setOffsets] = useState(
@@ -788,6 +793,7 @@ export default function DirectPlayer(props) {
     (choice) => {
       if (choice.kind !== "stream") hls.setSubtitleTrack(-1);
       if (choice.kind === "off") {
+        subsTurnedOffRef.current = true; // "Always start with subtitles" leaves it off
         setSubChoice(choice);
         cuesRef.current = [];
         storage.set(STORAGE_KEYS.PLAYER_SUB_PREF, "off");
@@ -806,18 +812,20 @@ export default function DirectPlayer(props) {
   );
 
   // A new stream: subtitles off, then the remembered language if the
-  // stream has it.
+  // stream has it. "Always start with subtitles" (profile setting) uses the
+  // profile's subtitle language instead, even after subtitles were turned
+  // off last time.
   useEffect(() => {
     setSubChoice({ kind: "off" });
     cuesRef.current = [];
     setSubText("");
+    subsTurnedOffRef.current = false;
   }, [found?.url]);
   useEffect(() => {
-    const pref = storage.get(STORAGE_KEYS.PLAYER_SUB_PREF);
+    const pref = alwaysSubsLang() || storage.get(STORAGE_KEYS.PLAYER_SUB_PREF);
     if (!pref || pref === "off" || subChoice.kind !== "off") return;
-    const tr = hls.subtitleTracks.find((s) =>
-      s.lang.toLowerCase().startsWith(pref.toLowerCase()),
-    );
+    if (subsTurnedOffRef.current) return;
+    const tr = hls.subtitleTracks.find((s) => langMatches(s.lang, pref));
     if (tr) pickSub({ kind: "stream", id: tr.id, lang: tr.lang });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hls.subtitleTracks]);
@@ -895,6 +903,54 @@ export default function DirectPlayer(props) {
       setFlash({ text: t("player.direct.subLoaded"), at: Date.now() });
     }
   };
+
+  // "Always start with subtitles": the stream has no track in the
+  // profile's language (the effect above would have picked it by now), so
+  // fetch the best online one (SubDL / Wyzie), quietly if there's none.
+  const foundUrlRef = useRef(null);
+  foundUrlRef.current = found?.url || null;
+  useEffect(() => {
+    const lang = alwaysSubsLang();
+    const url = found?.url;
+    const q = live.current.subtitleQuery;
+    if (!url || !lang || !q?.tmdbId || !window.electron?.searchSubtitles)
+      return;
+    const still = () =>
+      foundUrlRef.current === url &&
+      subChoiceRef.current.kind === "off" &&
+      !subsTurnedOffRef.current;
+    const timer = setTimeout(async () => {
+      if (!still()) return;
+      const [subdl, wyzie] = await Promise.all([
+        secureStorage.get(STORAGE_KEYS.SUBDL_API_KEY),
+        secureStorage.get(STORAGE_KEYS.WYZIE_API_KEY),
+      ]);
+      if (!subdl && !wyzie) return;
+      const res = await window.electron
+        .searchSubtitles({
+          ...q,
+          languages: lang,
+          subdlApiKey: subdl || "",
+          wyzieApiKey: wyzie || "",
+        })
+        .catch(() => null);
+      const r = res?.ok ? (res.results || [])[0] : null;
+      if (!r || !still()) return;
+      const got = await window.electron
+        .getSubtitleUrl({ fileId: r.file_id })
+        .catch(() => null);
+      if (!got?.ok || !still()) return;
+      const ok = await loadFileSub({
+        kind: "file",
+        url: got.url,
+        lang: r.language || lang,
+        label: r.release || r.language || t("player.direct.online"),
+      });
+      if (ok) setFlash({ text: t("player.direct.subLoaded"), at: Date.now() });
+    }, 4000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found?.url]);
 
   // ── Prompts: skip intro / credits, Up Next, Still watching ──────────
   const [skipDismissed, setSkipDismissed] = useState(null); // "intro"|"outro"

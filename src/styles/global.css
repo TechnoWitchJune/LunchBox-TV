@@ -7360,6 +7360,41 @@ button.search-result {
     outline: none;
 }
 
+/* Profile picker's Power button: bottom right, clear of the hint footer. */
+
+.profiles-power {
+    position: fixed;
+    right: calc(1.5rem + var(--safe-x, 0px));
+    bottom: calc(1.25rem + var(--safe-y, 0px) + var(--hint-footer-h, 0px));
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    background: var(--surface2, #1e1e2e);
+    border: 1px solid var(--border);
+    border-radius: 0.625rem;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+}
+
+.profiles-power svg {
+    width: 1.125rem;
+    height: 1.125rem;
+}
+
+.profiles-power:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--surface2, #1e1e2e));
+}
+
+.profiles-power:focus-visible {
+    outline: none;
+    background: var(--focus-ring);
+    border-color: var(--focus-ring);
+    color: var(--on-focus);
+}
+
 /* Back with nothing to go back to: still shown, greyed out. */
 
 .sidebar-btn:disabled,

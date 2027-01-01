@@ -74,7 +74,7 @@ import {
   applyOverscan,
   clampOverscan,
 } from "../utils/uiScale";
-import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
+import { SUBTITLE_LANGUAGES, LANG_LABEL } from "../utils/subtitles";
 import { DEFAULT_INVIDIOUS_BASE } from "../components/TrailerModal";
 import { RATING_COUNTRIES } from "../utils/ageRating";
 import { WarningIcon } from "../components/Icons";
@@ -943,6 +943,16 @@ function PlayerProfileSection() {
   const [original, setOriginal] = useState(
     () => !!storage.get(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL),
   );
+  const [always, setAlways] = useState(
+    () => !!storage.get(STORAGE_KEYS.PLAYER_SUBS_ALWAYS),
+  );
+  const subLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en";
+  const changeAlways = (on) => {
+    setAlways(on);
+    storage.set(STORAGE_KEYS.PLAYER_SUBS_ALWAYS, on);
+    playerPrefsChanged();
+    notifySaved();
+  };
   const setSub = (patch) => {
     saveSubStyle(patch);
     setStyle(readSubStyle());
@@ -963,6 +973,40 @@ function PlayerProfileSection() {
         {t("settings.player.subsTitle")}
       </div>
       <div style={sectionDesc}>{t("settings.player.subsDesc")}</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          marginBottom: "1.25rem",
+        }}
+      >
+        <Toggle
+          value={always}
+          onChange={changeAlways}
+          data-subs-always
+          aria-label={t("settings.player.subsAlways")}
+        />
+        <div>
+          <div
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
+            {t("settings.player.subsAlways")}
+          </div>
+          <div
+            className="settings-field-hint"
+            style={{ marginTop: "0.125rem" }}
+          >
+            {t("settings.player.subsAlwaysDesc", {
+              lang: LANG_LABEL[subLang] || subLang,
+            })}
+          </div>
+        </div>
+      </div>
       <div className="player-sub-preview" data-sub-preview>
         <div
           className="player-direct__subs"

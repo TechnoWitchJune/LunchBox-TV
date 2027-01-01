@@ -22,6 +22,7 @@ export const PROFILE_KEYS = new Set([
   "playerSubStyle",
   "playerSubOffsets",
   "playerAudioOriginal",
+  "playerSubsAlways",
   "stillWatchingAfter",
   // Subtitles
   "subtitleDownload",

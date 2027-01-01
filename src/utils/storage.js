@@ -189,6 +189,7 @@ export const STORAGE_KEYS = {
   PLAYER_SUB_STYLE: "playerSubStyle", // { size, color, background, position }
   PLAYER_SUB_OFFSETS: "playerSubOffsets", // { [titleKey]: seconds }
   PLAYER_AUDIO_ORIGINAL: "playerAudioOriginal", // prefer the original audio
+  PLAYER_SUBS_ALWAYS: "playerSubsAlways", // true: start every video with subtitles
   PLAYER_PRESEARCH_DETAILS: "playerPreSearchDetails", // false: off (device)
   PLAYER_PRESEARCH_NEXT: "playerPreSearchNext", // false: off (device)
   PLAYER_BETTER_MIN: "playerBetterMin", // Find a better stream's minimum, p (0 = any; device)

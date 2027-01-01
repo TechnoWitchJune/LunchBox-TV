@@ -663,6 +663,8 @@
       "rememberCount_other": "{{count}} titles remembered",
       "subsTitle": "Subtitles",
       "subsDesc": "How subtitles look in the LunchBox TV player.",
+      "subsAlways": "Always start with subtitles",
+      "subsAlwaysDesc": "Every video starts with {{lang}} subtitles when there are any: the stream's own, or else one found online. The language is set under Subtitles.",
       "subsSample": "This is how subtitles will look.",
       "subsSize": "Size",
       "sizeS": "Small",
