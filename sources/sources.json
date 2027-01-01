@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "bundle_version": 3,
+  "bundle_version": 4,
   "updated": "2027-01-01",
   "sources": [
     {
@@ -233,63 +233,6 @@
         "needs_intercept": true,
         "popup_stub_hosts": [],
         "movie_only": false,
-        "async": false,
-        "anime_route": false
-      }
-    },
-    {
-      "id": "frembed",
-      "label": "Frembed",
-      "tag": null,
-      "note": "🇫🇷",
-      "docs": "https://frembed.bar/api-docs",
-      "base_url": "https://frembed.uno",
-      "id_space": "tmdb",
-      "clean_user_agent": false,
-      "templates": {
-        "movie": "{base}/embed/movie/{id}",
-        "tv": "{base}/embed/serie/{id}?sa={season}&epi={episode}"
-      },
-      "query_params": {
-        "fixed": {},
-        "color": null,
-        "lang": null
-      },
-      "embed": {
-        "supports_progress": true,
-        "progress_via_frames": true,
-        "skip_reset_guard": true,
-        "needs_intercept": true,
-        "popup_stub_hosts": [],
-        "movie_only": false,
-        "async": false,
-        "anime_route": false
-      }
-    },
-    {
-      "id": "kinohub",
-      "label": "KinoHub",
-      "tag": null,
-      "note": "🇷🇺",
-      "docs": "https://on.kinohub.vip/",
-      "base_url": "https://on.kinohub.vip",
-      "id_space": "kinopoisk",
-      "clean_user_agent": false,
-      "templates": {
-        "movie": "{base}/movie/{id}"
-      },
-      "query_params": {
-        "fixed": {},
-        "color": null,
-        "lang": null
-      },
-      "embed": {
-        "supports_progress": true,
-        "progress_via_frames": true,
-        "skip_reset_guard": false,
-        "needs_intercept": true,
-        "popup_stub_hosts": [],
-        "movie_only": true,
         "async": false,
         "anime_route": false
       }

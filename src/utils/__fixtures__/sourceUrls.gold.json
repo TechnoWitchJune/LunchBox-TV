@@ -146,48 +146,6 @@
       "note": "🇩🇪"
     }
   },
-  "frembed": {
-    "movie": "https://frembed.uno/embed/movie/603",
-    "movieColorLang": "https://frembed.uno/embed/movie/603?startAt=30",
-    "tv": "https://frembed.uno/embed/serie/1399?sa=2&epi=5",
-    "tvIds": "https://frembed.uno/embed/serie/1399?sa=2&epi=5",
-    "anime": null,
-    "flags": {
-      "cleanUa": false,
-      "idType": "tmdb",
-      "movieOnly": false,
-      "prog": true,
-      "frames": true,
-      "skip": true,
-      "async": false,
-      "anime": false,
-      "animeCap": false,
-      "label": "Frembed",
-      "tag": null,
-      "note": "🇫🇷"
-    }
-  },
-  "kinohub": {
-    "movie": "https://on.kinohub.vip/movie/603",
-    "movieColorLang": "https://on.kinohub.vip/movie/603?startAt=30",
-    "tv": null,
-    "tvIds": null,
-    "anime": null,
-    "flags": {
-      "cleanUa": false,
-      "idType": "kinopoisk",
-      "movieOnly": true,
-      "prog": true,
-      "frames": true,
-      "skip": false,
-      "async": false,
-      "anime": false,
-      "animeCap": false,
-      "label": "KinoHub",
-      "tag": null,
-      "note": "🇷🇺"
-    }
-  },
   "hianime": {
     "movie": "https://hianime.at/",
     "movieColorLang": "https://hianime.at/?startAt=30",
@@ -209,7 +167,7 @@
       "note": null
     }
   },
-  "__intercept": ["vidsrc", "devideosrc", "frembed", "kinohub"],
+  "__intercept": ["vidsrc", "devideosrc"],
   "__next": [
     "vidfast",
     "cinelite",
@@ -217,8 +175,6 @@
     "vidrift",
     "vidnest",
     "devideosrc",
-    "frembed",
-    "kinohub",
     "vidsrc",
     "vidsrc"
   ],

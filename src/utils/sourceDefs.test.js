@@ -56,8 +56,11 @@ describe("source definitions", () => {
   });
 
   it("TV_SOURCES leaves out movie-only sources", () => {
-    expect(api.TV_SOURCES.map((s) => s.id)).not.toContain("kinohub");
-    expect(api.TV_SOURCES.length).toBe(api.PLAYER_SOURCES.length - 1);
+    expect(api.TV_SOURCES.map((s) => s.id)).toEqual(
+      api.PLAYER_SOURCES.filter((s) => !api.sourceIsMovieOnly(s.id)).map(
+        (s) => s.id,
+      ),
+    );
   });
 
   it("a domain change is a data edit", () => {

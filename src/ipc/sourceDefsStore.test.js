@@ -5,7 +5,11 @@ import os from "os";
 import path from "path";
 import { createSourceDefs } from "./sourceDefsStore.js";
 import { sign } from "./sourceSchema.js";
-import BUILT_IN from "../../sources/sources.json";
+import SHIPPED from "../../sources/sources.json";
+
+// The shipped bundle's sources, pinned at version 1, so these tests don't
+// depend on how many times the real bundle has been bumped.
+const BUILT_IN = { ...structuredClone(SHIPPED), bundle_version: 1 };
 
 const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
 const PUB = publicKey
@@ -72,7 +76,7 @@ describe("source definitions store", () => {
       fakeFetch(serve(bundle(5, (b) => (b.sources[0].label = "New")))),
     );
     expect(d.status()).toMatchObject({
-      version: BUILT_IN.bundle_version,
+      version: 1,
       origin: "built-in",
     });
     expect(await d.syncOnce()).toEqual({ status: "updated", version: 5 });

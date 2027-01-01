@@ -8,38 +8,6 @@
 // hand-set domain keeps its tweaks). Optional `js` runs in the page's
 // main frame as soon as each navigation commits (site preferences etc.).
 
-// Builds the CSS that hides the whole page except `selector`, which then fills
-// the entire view on a black background.
-function onlyElementCss(selector) {
-  return `
-    html, body {
-      overflow: hidden !important;
-      background: #000 !important;
-    }
-    /* Hide everything ... */
-    body * {
-      visibility: hidden !important;
-    }
-    /* ... except the target element and its content */
-    ${selector},
-    ${selector} * {
-      visibility: visible !important;
-    }
-    /* Let the target fill the whole view */
-    ${selector} {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      max-width: none !important;
-      margin: 0 !important;
-      z-index: 2147483647 !important;
-      background: #000 !important;
-      overflow: auto !important;
-    }
-  `;
-}
-
 // Builds the CSS that simply hides the given selectors.
 function hideCss(...selectors) {
   return `${selectors.join(",\n")} { display: none !important; }`;
@@ -61,12 +29,6 @@ const MW_NO_ADS_JS = `(() => {
 })()`;
 
 const SITE_RULES = [
-  {
-    // KinoHub: player picker + player only
-    source: "kinohub",
-    hosts: ["on.kinohub.vip"],
-    css: onlyElementCss("section.player_section"),
-  },
   {
     source: "aether",
     hosts: ["aether.st", "aether.ist"],
@@ -100,11 +62,6 @@ const SITE_RULES = [
     source: "vidnest",
     hosts: ["vidnest.org", "vidnest.fun"],
     css: hideCss(".popup-selector", "#overlay-id"),
-  },
-  {
-    source: "frembed",
-    hosts: ["frembed.uno"],
-    css: hideCss(".popup-selector"),
   },
 ];
 
