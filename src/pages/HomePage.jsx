@@ -198,6 +198,7 @@ export default function HomePage({
           loading={row.feed?.loading}
           onLoadMore={row.feed?.loadMore}
           renderItem={card}
+          rows={2} // a shelf page is two lines of cards (feedback)
         />
       </div>
     );

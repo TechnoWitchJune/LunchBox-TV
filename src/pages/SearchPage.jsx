@@ -211,68 +211,73 @@ export default function SearchPage({
 
   return (
     <div className="fade-in search-page">
-      <div className="search-page-head">
-        <div className="search-input-wrap search-page-field">
-          <SearchIcon />
-          <input
-            ref={inputRef}
-            className="search-input search-page-input"
-            placeholder={t("search.placeholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && query.trim()) {
-                setDebounced(query);
-                saveLastQuery(query);
-                remember(query);
-              }
-            }}
-            aria-label={t("search.placeholder")}
-          />
-          {query && (
-            <button
-              className="btn btn-ghost btn-icon"
-              aria-label={t("searchPage.clear")}
-              onClick={() => {
-                setQuery("");
-                setDebounced("");
-                saveLastQuery("");
-                inputRef.current?.focus();
+      {/* The field, tabs and filters: the ring on any of them shows the page
+          from the very top; B in the results comes back to the field. */}
+      <div className="search-page-top" data-focus-shelf="top">
+        <div className="search-page-head">
+          <div className="search-input-wrap search-page-field">
+            <SearchIcon />
+            <input
+              ref={inputRef}
+              className="search-input search-page-input"
+              data-focus-back-target
+              placeholder={t("search.placeholder")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && query.trim()) {
+                  setDebounced(query);
+                  saveLastQuery(query);
+                  remember(query);
+                }
               }}
-            >
-              <CloseIcon />
-            </button>
-          )}
+              aria-label={t("search.placeholder")}
+            />
+            {query && (
+              <button
+                className="btn btn-ghost btn-icon"
+                aria-label={t("searchPage.clear")}
+                onClick={() => {
+                  setQuery("");
+                  setDebounced("");
+                  saveLastQuery("");
+                  inputRef.current?.focus();
+                }}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+          <div className="search-tabs" role="tablist" data-tab-bar>
+            {SEARCH_TYPES.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={type === id}
+                className={`search-tab${type === id ? " active" : ""}`}
+                data-tab={id}
+                onClick={() => setType(id)}
+              >
+                {tabLabel(id)}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="search-tabs" role="tablist" data-tab-bar>
-          {SEARCH_TYPES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={type === id}
-              className={`search-tab${type === id ? " active" : ""}`}
-              data-tab={id}
-              onClick={() => setType(id)}
-            >
-              {tabLabel(id)}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {live && (
-        <FilterBar
-          type={type}
-          filters={filters}
-          onChange={setFilter}
-          onClearAll={() => setFilters({})}
-          sort={plan.sort}
-          sorts={sorts}
-          onSort={setSort}
-          genres={genres}
-        />
-      )}
+        {live && (
+          <FilterBar
+            type={type}
+            filters={filters}
+            onChange={setFilter}
+            onClearAll={() => setFilters({})}
+            sort={plan.sort}
+            sorts={sorts}
+            onSort={setSort}
+            genres={genres}
+          />
+        )}
+      </div>
 
       {offline && (
         <div className="home-state-card" role="status" data-state="offline">
@@ -358,7 +363,7 @@ export default function SearchPage({
         )}
 
       {items.length > 0 && (
-        <div className="cards-grid search-page-grid">
+        <div className="cards-grid search-page-grid" data-focus-back-top>
           {showPeople
             ? items.map((p) => (
                 <button

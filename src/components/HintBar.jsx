@@ -76,6 +76,9 @@ export default function HintBar() {
         ?.closest("[data-focus-row]")
         ?.querySelector("[data-focus-end]"),
       seeAll: !!shelfSeeAll(el),
+      backTop:
+        !!el?.closest("[data-focus-back-top]") &&
+        !!document.querySelector("[data-focus-back-target]"),
     },
     t,
   );

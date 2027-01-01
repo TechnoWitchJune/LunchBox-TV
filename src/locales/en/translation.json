@@ -1715,6 +1715,7 @@
     "laterHint": "Downloads and playback work without them; only subtitle search needs a key."
   },
   "hints": {
+    "backToTop": "Back to top",
     "label": "Button hints",
     "select": "Select",
     "open": "Open",

@@ -14,6 +14,7 @@ import {
   scrollByStick,
   pageRow,
   shelfSeeAll,
+  backToTop,
   followTabStep,
 } from "./focusEngine";
 import { getRouter, current } from "../router";
@@ -127,6 +128,7 @@ export function useGamepadNav({
         } else if (i === BTN.B) {
           if (dismissActiveOverlay()) return;
           if (ringInRail() && leaveRail()) return;
+          if (!topDialog() && backToTop()) return; // search results → the field
           onBackRef.current?.();
         } else if (i === BTN.START) {
           if (topDialog()) return;

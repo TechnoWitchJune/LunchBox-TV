@@ -191,13 +191,14 @@ export default function RowPage({
         )}
       </div>
       {all.length > 0 && (
-        <>
+        <div className="search-page-top" data-focus-shelf="top">
           <div className="search-page-head row-page-head">
             <div className="search-input-wrap search-page-field">
               <SearchIcon />
               <input
                 className="search-input search-page-input"
                 data-row-search
+                data-focus-back-target
                 placeholder={t("rowPage.search")}
                 aria-label={t("rowPage.search")}
                 value={view.query}
@@ -239,12 +240,16 @@ export default function RowPage({
             onSort={(sort) => set({ sort })}
             genres={genres}
           />
-        </>
+        </div>
       )}
       {state}
       {items.length > 0 && (
         // The controller starts on the first title (not the search field).
-        <div className="cards-grid row-page-grid" data-focus-initial>
+        <div
+          className="cards-grid row-page-grid"
+          data-focus-initial
+          data-focus-back-top
+        >
           {items.map((item) => {
             const type = item.media_type === "tv" ? "tv" : "movie";
             const rd = enrichedRatingsMap[`${type}_${item.id}`] || {};

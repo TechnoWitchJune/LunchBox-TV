@@ -31,6 +31,11 @@
 //                            centres the whole shelf in the view; ="top"
 //                            (the hero) scrolls to the very top. The last
 //                            shelf ends at the bottom (centring is clamped).
+//   data-focus-back-top      a long results grid (search pages): B in it
+//                            first takes the ring back up to the page's
+//                            data-focus-back-target (its search field), so
+//                            the query and filters are one press away;
+//                            B again leaves the page as usual.
 //   data-focus-clip          a clipping container (carousel): items whose
 //                            centre it cuts off aren't focusable.
 //   data-gamepad-close       a dialog's close button (not auto-focused).
@@ -708,6 +713,17 @@ export const ringRowPages = () => !!(rowArrow(-1) || rowArrow(1));
 
 /** LB / RB in a row with ‹ ›: press it; the ring stays in the row (on the
  *  same position, or on the arrow it was on). False if there's no row. */
+/** B in a results grid (data-focus-back-top): the ring back to the page's
+ *  search field (data-focus-back-target), scrolled to the top. False if the
+ *  ring isn't in one (B does its usual thing). */
+export function backToTop(el = peekGamepadFocus()) {
+  if (!el?.closest?.("[data-focus-back-top]")) return false;
+  const target = document.querySelector("[data-focus-back-target]");
+  if (!target || !target.isConnected) return false;
+  setGamepadFocus(target);
+  return true;
+}
+
 /** The ring's shelf's See all button (Home rows), if it has one. X / Shift+Enter press it. */
 export function shelfSeeAll(el = peekGamepadFocus() || document.activeElement) {
   const shelf = el?.closest?.("[data-focus-shelf]");

@@ -111,6 +111,19 @@ describe("hintsFor", () => {
   });
 });
 
+describe("hintsFor: search results", () => {
+  it("pad: B goes back to the top (the field), not Back", () => {
+    const h = show({ backTop: true, canGoBack: true, focus: { select: "x" } });
+    expect(h).toContain("B hints.backToTop");
+    expect(h).not.toContain("B hints.back");
+  });
+  it("keyboard: Back as usual", () => {
+    expect(
+      show({ device: "keyboard", backTop: true, canGoBack: true }),
+    ).not.toContain("Esc hints.backToTop");
+  });
+});
+
 describe("hintsFor: the controller's search", () => {
   it("pad: key or result, X delete, Y space, + search, B close", () => {
     expect(

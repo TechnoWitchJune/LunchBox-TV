@@ -80,6 +80,7 @@ export const GLYPHS = {
  *   rowPages: boolean (the ring's row has ‹ ›: LB / RB page it),
  *   rail: boolean (the ring is in the side menu),
  *   seeAll: boolean (the ring's Home shelf has See all: X opens it),
+ *   backTop: boolean (the ring is in search results: B goes back up to the field),
  * }
  * @param t  i18n t()
  * @returns [{ action, glyph, label }] in display order; [] hides the bar.
@@ -125,6 +126,8 @@ export function hintsFor(ctx, t = (k) => k) {
   if (ctx.seeAll && !ctx.dialog) add("seeAll", t("hints.seeAll"));
   if (ctx.dialog) add("back", t("hints.close"));
   else if (ctx.rail) add("back", t("hints.closeMenu"));
+  else if (ctx.backTop && ctx.device === "pad")
+    add("back", t("hints.backToTop"));
   else if (ctx.canGoBack) add("back", t("hints.back"));
   if (ctx.rowPages && ctx.device === "pad" && !ctx.dialog)
     add("tabs", t("hints.scrollRow"));
