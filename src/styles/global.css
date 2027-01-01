@@ -701,15 +701,16 @@ html[data-player-filled] .page-scrollbar {
 
 .paged-grid {
     position: relative;
-    /* The arrows (2.125rem, inset by the ring) plus a clear gap. */
-    padding: 0 3.75rem;
+    /* No side padding: the cards get the whole width, and ‹ › sit outside
+       the grid, in the shelf's side margin (below). */
+    padding: 0;
     --pg-gap: 1rem;
     /* Cards as wide as the width allows, but no wider than lets the shelf
        (its heading, two lines of cards with their two-line titles, the dots:
        ~18.5rem besides the two posters) fit between the header and the hint
        footer, so it can be centred whole. --pg-card-fit (useShelfFit.js)
-       replaces the estimate with the measured size that fills that height. Narrower than the width: the grid
-       is centred, the arrows beside it. */
+       replaces the estimate with the measured size that fills that height.
+       Narrower than the width: the grid is centred, the arrows beside it. */
     --pg-card-max: var(
         --pg-card-fit,
         calc(
@@ -717,8 +718,18 @@ html[data-player-filled] .page-scrollbar {
                     var(--hint-footer-h, 0px) - 18.5rem) / 3
         )
     );
-    max-width: calc(var(--cards-per-row, 5) * var(--pg-card-max) + (var(--cards-per-row, 5) - 1) * var(--pg-gap) + 7.5rem);
+    max-width: calc(var(--cards-per-row, 5) * var(--pg-card-max) + (var(--cards-per-row, 5) - 1) * var(--pg-gap));
     margin-inline: auto;
+}
+
+/* ‹ › just outside the cards (a 0.5rem gap): in the shelf's 3rem side
+   margin when the cards fill the width, beside the grid when it's
+   narrower. */
+.paged-grid > .carousel-btn--left {
+    left: calc(-2.125rem - 0.5rem);
+}
+.paged-grid > .carousel-btn--right {
+    right: calc(-2.125rem - 0.5rem);
 }
 
 html[data-cards-dense] .paged-grid {
