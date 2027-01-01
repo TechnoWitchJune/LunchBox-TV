@@ -1,0 +1,46 @@
+This document is a list of feedback I'd like you to implement, divided into two sections: "Do not build" and "Build". Whenever you are told to work through this document, do the following for each bullet point in "Build":
+- Read the feedback, and analyze if it makes sense for the project and the scope is clear to you. Ask questions and push back if not. 
+- Brainstorm ways to implement the feedback
+- Implement and test the feedback
+- Modify this file by cutting the implemented bullet point from the "Build" section to "Done" section. Do not change anything else.
+
+## Build
+- Add a power button with all the power side menu functionality (except log out) to the profile select menu in the bottom right corner. It should be selectable with a controller and open up the same menu without log out as the power side menu.
+- Add a per-profile setting to always start a show with subtitles on (if available) in the current language.
+
+## Do not Build
+- Add updater support to the program
+- Change default settings in app
+- Newly added sections are only in English
+- Move all appearance options under profile so its a profile by profile basis
+- Connect to wifi wrapper
+- Add sound effects
+
+## Done
+- Change the logo styling in all locations such that the color of the logo is tied to text. Instead, accent color is colored to a background square with rounded edges behind the logo. This background is visible wherever the logo is and is the size of the background of the logo when selected (counting the inner selected accent color)
+- On the home screen, we do not want the logo in the upper left to be selectable since it is not something you can interact with
+- change the button hint (the list of what buttons do in the bottom right) to be a footer that is fixed to the bottom of the app spanning the whole width (minus the side menu). It should contain the button hints with small padding and be a slim footer on the bottom
+- The selected outline currently is a white selected around an accent color for almost everything and it's a bit much. Remove the white selected outline so selected only has an accent outline. For places like selecting buttons that are the selected color, instead use the text color.
+- The help and shortcuts link which opens "Keyboard Shortcuts" Should show controller shortcuts when a controller is being used. It should also be called "Controller Shortcuts" when a controller is being used.
+- There is no unified way to scroll with a controller on keyboard shortcuts or to scroll down/up on a given page. we could do this with the right joystick.
+- Clicking the "Done" shortcut when searching should automatically search instead of closing the keyboard
+- There should be a game pad shortcut for shift and caps lock on the gamepad keyboard. Research how steam does this on big picture mode.
+- Selecting one of the side menu settings (Home, Library, Downloads, Settings) with a controller should minimize the side menu. Pressing the B button when the side menu is open should minimize it instead of going back
+- The Start button should open the side menu instead of clicking on the profile
+- Under settings -> Profile, this page looks way to claustrophobic and tight. Move kid profile and profile pin vertically before all the other settings and determine if there is a better layout for this section
+- Hitting "Close" when search is open should fully back out of the search bar being focused, whereas right now it just backs out to a screen with the search bar focused without a virtual keyboard.
+- When you have a title within a row/shelf selected, you should be able to hit the left/right arrow buttons on the row with LB/RB. using the joystick to scroll to the end of a row left or right should then allow you to select the left/right arrow button if you continue to move in that direction. Currently there is no clear way to scroll on rows with a controller and it is not navigable.
+- On the profile pictures in the upper right, the selected outline is a circle but the profile picture itself is a rounded square. It is clear when it is selected that the profile picture does not fill the entire selected area and looks off. Change the profile picture select to be a rounded square and make sure the profile picture fills/stretches to fit it
+- Have a header that contains the "lunchbox TV" title, search, time, and profile pic. The background color should be Surface 1, 2, or 3, whatever makes the most sense to you. Keep the padding small like the footer. Do not start showing the background image/gradient until below the header.
+- Make all carousel cards the same size, and reduce the size of the cards such that 5 can comfortably display per row as default.
+- moving right on the right most carousel icon in a row move selected control to "see all" instead of the right arrow. From the right most carousel title, we only want to move to see all with moving up and want moving right to move to the right arrow.
+- Increase the margins/padding between the arrows and carousel grid, they are right next to each other. 
+- Like playlists, change the selected layout on media grids like on the carousel to only surround the capsule art and not the text.
+- in the settings menu, have the "Settings title, settings for, search settings" be sticky and stay at the top when scrolling down through the settings page.
+- change the grid view to only show 2 full rows, no more.
+- moving down on the second from the middle carousel grid media icons should move the selected cursor down, not to the middle of the carousel. moving up should not select the search bar when it does, but instead move up with the exception of when no other controls are further up. Audit the controller navigation for carousel and grids on the home screen, it doesnt seem accurate.
+- When the side menu expands, the footer displays over it. Ensure the side menu renders over the footer.
+- hide the footer when watching media so media watching is fullscreen
+- Clicking/Selecting any of the buttons on sort/show/the filters on the search results page looks weird, both with mouse and gamepad. It flashes and is jumpy going back and forth between colored accent and faded accent. Identify what they both look like to fix them.
+- Pressing down on the 2nd or 4th media item in a carousel grid selects the 3rd item still instead of selecting the one in the next row down.
+- When an element in a row on the home screen is selected, including the "See All", medias, arrow buttons, center the currently selected shelf in the middle of the visible view. Do this via the existing transition speed/animation when changing the selected control. For the shelf on the bottom and the banner on the top, have the view scroll to the bottom/top respectively.
