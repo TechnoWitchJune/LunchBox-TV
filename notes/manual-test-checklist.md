@@ -337,6 +337,7 @@ Open it on each surface: **right-click**, **Shift+F10** or the **ContextMenu key
 - [ ] 🖱 [ ] 🎮 Home hero: a long title (wrapping to 3 lines, e.g. KonoSuba) makes the banner taller; the title's top line is never cut off under the header.
 - [ ] 🖱 [ ] 🎮 Inside any of those, the controller ring can't leave it (pressing every direction stays inside), and opening one by controller puts the ring on its first real option (not ✕). 🖱: Tab / Shift+Tab cycle inside it and never reach the page behind.
 - [ ] 🖱 [ ] 🎮 Stacking: a dialog opened from another (Power → Sleep confirm, a delete confirm in subtitles) always shows on top of it, and toasts (e.g. Undo) show above any dialog.
+- [ ] 🖱 [ ] 🎮 Toasts (e.g. "Added to your Library", Undo) show in the **bottom right** corner, above the hint footer. Long messages wrap instead of running off screen. On the profile picker they sit above its Power button.
 - [ ] 🖱 [ ] 🎮 Mixed devices: with the controller ring on a tile, open Power with the mouse and close it with Esc; focus goes back to Power (the ring doesn't drag focus back to the tile). With the controller, open quick actions on a tile and press B; the ring is on that tile again.
 - [ ] 🖱 [ ] 🎮 No system (native) confirm dialog appears anywhere.
 - [ ] 🖱 [ ] 🎮 Every removal offers **Undo** in its toast: Watch Later (anywhere), Continue Watching, history, playlist titles (page, quick actions, the Add-to-playlist picker), deleting a playlist.
@@ -422,7 +423,7 @@ Open it on each surface: **right-click**, **Shift+F10** or the **ContextMenu key
 - [ ] 🖱 [ ] 🎮 **Quit** asks first (focus on Cancel, so a stray A doesn't quit); Esc/B cancels; Quit closes the app. With downloads running, the existing "cancel downloads?" prompt follows.
 - [ ] 🖱 [ ] 🎮 Left rail: Back · Home · Library · Downloads (with its active-downloads badge) · Settings · Power (right under Settings). Hover it or move focus into it and it widens to show text labels over the page. There's no search, profile, help or quit in it.
 - [ ] 🖱 [ ] 🎮 **Back** is always in the rail, so nothing shifts. With nothing to go back to (e.g. Home at launch) it's greyed out and disabled: clicking does nothing, it doesn't light up on hover, and the D-pad skips over it. It comes alive as soon as you open something.
-- [ ] 🖱 [ ] 🎮 Windows/Linux: the custom title bar's buttons work.
+- [ ] 🖱 [ ] 🎮 Windows/Linux: the custom title bar's buttons work with the mouse. Windowed, the controller never lands on them (and Tab skips them): D-pad up from Home reaches the search box, right reaches the profile avatar, and A opens the profile menu.
 - [ ] 🖱 [ ] 🎮 Update banner appears on startup when a newer release exists, including on a fresh install where the update setting was never touched. _(planned, MVP 1: today it only appears after toggling the setting)_
 - [ ] 🖱 [ ] 🎮 The banner's **Install** opens the install dialog: notes, **Download and install** with progress and cancel. ✕ dismisses it. Both are reachable with the D-pad. _(planned, MVP 1)_
 - [ ] 🖱 [ ] 🎮 With desktop alerts on, an update also sends a desktop notification. _(planned, MVP 1)_

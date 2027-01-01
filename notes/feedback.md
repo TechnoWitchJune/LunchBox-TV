@@ -10,8 +10,6 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - The "See All" buttons are difficult to click by controller navigation. Layout wise, their location via dpad/joystick navigation does not make sense, and the button's CSS styling and location does not stand out. Do the following: 1. Adjust the styling of the SEE ALL button to be more visible, potentially using the accent color. Research this from other frontends if needed. 2. Change its position (if necessary) to ensure easy controller access without disrupting navigation between media cards. 3. Add a gamepad/keyboard shortcut that opens See all for the current shelf youre in, set it to "X" for controllers.
 - Add search/filter/sort functionality to the pages opened by "SEE ALL". It should match the search capabilities of the search page. Reuse those components for consistency.
 - The controller search while not on the full search page is not user friendly: The onscreen keyboard fills the whole screen so it is impossible to see the drop-down search results, but they are still semi-visible in the background. Research how Netflix does their controller search UI, which populates results from a list that are visible while an onscreen controller exists. Then, build this.
-- Move notification toasts to appear in the bottom right of the screen instead of the bottom left
-- When the application is windowed, a controller navigation is unable to get to the user dropdown menu in the top right, and instead jumps over it to target the window controls on windows (minimize, maximize, close). Ensure the controller can navigate to the user dropdown menu and CANNOT navigate to the window controls on windows, staying contained within the application.
 ## Do not Build
 - Add updater support to the program
 - Change default settings in app
@@ -21,6 +19,8 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Add sound effects
 
 ## Done
+- Move notification toasts to appear in the bottom right of the screen instead of the bottom left
+- When the application is windowed, a controller navigation is unable to get to the user dropdown menu in the top right, and instead jumps over it to target the window controls on windows (minimize, maximize, close). Ensure the controller can navigate to the user dropdown menu and CANNOT navigate to the window controls on windows, staying contained within the application.
 - Add a power button with all the power side menu functionality (except log out) to the profile select menu in the bottom right corner. It should be selectable with a controller and open up the same menu without log out as the power side menu.
 - Add a per-profile setting to always start a show with subtitles on (if available) in the current language.
 - Change the logo styling in all locations such that the color of the logo is tied to text. Instead, accent color is colored to a background square with rounded edges behind the logo. This background is visible wherever the logo is and is the size of the background of the logo when selected (counting the inner selected accent color)

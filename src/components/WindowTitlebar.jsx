@@ -38,6 +38,9 @@ export default function WindowTitlebar() {
   return (
     <div
       className="window-titlebar"
+      // Window chrome is for the mouse: the controller ring stays in the app
+      // (feedback.md: windowed, it jumped past the avatar to these buttons).
+      data-gamepad-ignore
       style={{
         position: "fixed",
         top: 0,
@@ -184,8 +187,11 @@ function TitlebarBtn({ children, onClick, hoverBg, title }) {
   const [hovered, setHovered] = useState(false);
   return (
     <button
+      type="button"
+      tabIndex={-1}
       onClick={onClick}
       title={title}
+      aria-label={title}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{

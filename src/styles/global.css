@@ -2648,10 +2648,12 @@ html[data-player-filled] body .hint-bar {
     padding: 5rem;
 }
 
+/* Bottom right (feedback.md), like the "Saved" note in Settings. */
 .toast {
     position: fixed;
     bottom: calc(1.5rem + var(--safe-y));
-    left: calc(var(--sidebar) + 1.5rem + var(--safe-x));
+    right: calc(1.5rem + var(--safe-x));
+    max-width: min(32rem, calc(100vw - var(--sidebar) - 3rem));
     z-index: 20000; /* above every dialog (dialogStack.dialogZ) */
     background: var(--surface2);
     border: 1px solid var(--border);
@@ -7588,6 +7590,11 @@ html[data-hint-footer] .main {
 
 html[data-hint-footer] .toast {
     bottom: calc(1.5rem + var(--safe-y) + var(--hint-footer-h));
+}
+
+/* The profile picker's Power button sits in that corner: stack above it. */
+html .profiles-screen ~ .toast {
+    bottom: calc(4.75rem + var(--safe-y) + var(--hint-footer-h));
 }
 
 html[data-hint-footer] .settings-saved-toast {
