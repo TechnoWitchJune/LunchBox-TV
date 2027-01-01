@@ -142,7 +142,8 @@ export const STORAGE_KEYS = {
   // % per edge, 0–10. A new key: the old "overscan" was autosaved at the
   // former 5% default by any Appearance change, so it isn't a real choice.
   OVERSCAN: "tvOverscan",
-  COMPACT_MODE: "compactMode",
+  COMPACT_MODE: "compactMode", // legacy switch, read once by cardsPerRow
+  CARDS_PER_ROW: "cardsPerRow", // 5–9 title cards per row (this device)
   REDUCE_ANIMATIONS: "reduceAnimations",
   LIBRARY_SORT: "librarySort",
   HISTORY_ENABLED: "historyEnabled",

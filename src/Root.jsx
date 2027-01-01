@@ -10,6 +10,7 @@ import { storage, STORAGE_KEYS } from "./utils/storage";
 import { installThemeRuntime } from "./utils/themeRuntime";
 import { installFullscreen } from "./utils/windowFullscreen";
 import { applyUiScale, applyOverscan, DEFAULT_OVERSCAN } from "./utils/uiScale";
+import { applyCardsPerRow, loadCardsPerRow } from "./utils/cardsPerRow";
 
 /**
  * Device-wide appearance, before anything renders: the profile picker is the
@@ -23,10 +24,8 @@ function useDeviceAppearance() {
     // Interface size (rem scale) and TV overscan (WP6)
     applyUiScale(storage.get(STORAGE_KEYS.UI_SCALE) ?? "auto");
     applyOverscan(storage.get(STORAGE_KEYS.OVERSCAN) ?? DEFAULT_OVERSCAN);
-    document.body.classList.toggle(
-      "compact-mode",
-      !!storage.get(STORAGE_KEYS.COMPACT_MODE),
-    );
+    // Cards per row (5–9), the old compact switch's replacement
+    applyCardsPerRow(loadCardsPerRow());
     document.body.classList.toggle(
       "no-anim",
       !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),

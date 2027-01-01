@@ -7,6 +7,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import FilterBar from "../components/search/FilterBar";
+import { useGenreLists } from "../components/search/useGenreLists";
 import { SearchIcon, CloseIcon } from "../components/Icons";
 import { tmdbFetch, imgUrl } from "../utils/api";
 import { usePagedFeed } from "../utils/usePagedFeed";
@@ -146,21 +147,7 @@ export default function SearchPage({
   }, [showPeople, feed.items, plan, watchedSet]);
 
   // Genre lists (cached by tmdbFetch).
-  const [genreLists, setGenreLists] = useState({ movie: [], tv: [] });
-  useEffect(() => {
-    if (!live) return;
-    let on = true;
-    Promise.all(
-      ["movie", "tv"].map((gt) =>
-        tmdbFetch(`/genre/${gt}/list`, apiKey)
-          .then((d) => d.genres || [])
-          .catch(() => []),
-      ),
-    ).then(([movie, tv]) => on && setGenreLists({ movie, tv }));
-    return () => {
-      on = false;
-    };
-  }, [apiKey, live]);
+  const genreLists = useGenreLists(apiKey, live);
   const genres = useMemo(
     () => genreOptions(type, genreLists),
     [type, genreLists],

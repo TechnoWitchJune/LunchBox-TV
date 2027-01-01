@@ -92,11 +92,6 @@
     "homeLayout": {
       "title": "",
       "description": "",
-      "rowStyle": "",
-      "carousel": "",
-      "carouselDesc": "",
-      "grid": "",
-      "gridDesc": "",
       "hideRow": "",
       "showRow": "",
       "save": ""
@@ -383,8 +378,8 @@
       "fontSmall": "",
       "fontNormal": "",
       "fontLarge": "",
-      "compact": "",
-      "compactDesc": "",
+      "cardsPerRow": "",
+      "cardsPerRowDesc": "",
       "reduceAnim": "",
       "reduceAnimDesc": "",
       "controller": "",

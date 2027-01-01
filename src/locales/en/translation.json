@@ -164,11 +164,6 @@
     "homeLayout": {
       "title": "Home Page Layout",
       "description": "Choose which rows appear on the Home page and drag to reorder them. The hero banner is always shown at the top.",
-      "rowStyle": "Row display style",
-      "carousel": "Carousel",
-      "carouselDesc": "Scrollable spotlight with featured poster",
-      "grid": "⊞ Grid",
-      "gridDesc": "Compact grid of all items",
       "hideRow": "Hide row",
       "showRow": "Show row",
       "save": "Save Layout"
@@ -491,8 +486,8 @@
       "fontSmall": "Small",
       "fontNormal": "Normal",
       "fontLarge": "Large",
-      "compact": "Compact card grid",
-      "compactDesc": "Shows more titles per row by reducing card size.",
+      "cardsPerRow": "Cards per row",
+      "cardsPerRowDesc": "How many titles fit in a row, from 5 to 9: more means smaller cards.",
       "reduceAnim": "Reduce animations",
       "reduceAnimDesc": "Disables transitions and hover effects throughout the app.",
       "controller": "Controller support",
@@ -1651,6 +1646,7 @@
     "sortBy": "Sort",
     "sorts": {
       "relevance": "Best match",
+      "row": "Row order",
       "popular": "Popular",
       "rating": "Top rated",
       "newest": "Newest",
@@ -1683,7 +1679,9 @@
     "notFound": "That row doesn't exist.",
     "empty": "Nothing here yet.",
     "count_one": "{{count}} title",
-    "count_other": "{{count}} titles"
+    "count_other": "{{count}} titles",
+    "search": "Search this row…",
+    "shown": "{{shown}} of {{count}}"
   },
   "subtitles": {
     "deleteTitle": "Delete subtitle?",
@@ -1731,6 +1729,7 @@
     "menu": "Menu",
     "closeMenu": "Close menu",
     "scrollRow": "Scroll row",
+    "seeAll": "See all",
     "playPause": "Play / pause",
     "exitPlayer": "Exit player",
     "key": "Key",

@@ -5,7 +5,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInputState } from "../utils/inputDevice";
-import { subscribeFocus, peekGamepadFocus } from "../utils/focusEngine";
+import {
+  subscribeFocus,
+  peekGamepadFocus,
+  shelfSeeAll,
+} from "../utils/focusEngine";
 import { subscribeDialogs, dialogCount } from "../utils/dialogStack";
 import {
   subscribePlayerGamepad,
@@ -70,6 +74,7 @@ export default function HintBar() {
       rowPages: !!el
         ?.closest("[data-focus-row]")
         ?.querySelector("[data-focus-end]"),
+      seeAll: !!shelfSeeAll(el),
     },
     t,
   );

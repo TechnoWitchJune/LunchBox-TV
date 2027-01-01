@@ -3,9 +3,10 @@
 //   Esc          close the top dialog (useDialog does that), else Back
 //   Backspace    Back, outside text fields
 //   mouse Back   Back (the side button)
+//   Shift+Enter  See all, in a Home shelf (the controller's X)
 // Mount once (App). Independent of the controller setting.
 import { useEffect, useRef } from "react";
-import { moveFocusByKey, syncRingToDomFocus } from "./focusEngine";
+import { moveFocusByKey, syncRingToDomFocus, shelfSeeAll } from "./focusEngine";
 import { dialogCount } from "./dialogStack";
 import { isPlayerGamepadActive } from "./gamepadPlayerState";
 
@@ -54,6 +55,14 @@ export function useKeyboardNav({ onBack }) {
         if (e.defaultPrevented || keyBelongsToField(e.target, e.key)) return;
         e.preventDefault();
         moveFocusByKey(dir);
+        return;
+      }
+      if (e.key === "Enter" && e.shiftKey && dialogCount() === 0) {
+        const all = shelfSeeAll(e.target);
+        if (all && !keyBelongsToField(e.target, e.key)) {
+          e.preventDefault();
+          all.click();
+        }
         return;
       }
       if (e.key !== "Escape" && e.key !== "Backspace") return;

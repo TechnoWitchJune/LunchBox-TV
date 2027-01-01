@@ -75,6 +75,12 @@ import {
   clampOverscan,
 } from "../utils/uiScale";
 import { SUBTITLE_LANGUAGES, LANG_LABEL } from "../utils/subtitles";
+import {
+  applyCardsPerRow,
+  loadCardsPerRow,
+  CARDS_PER_ROW_MIN,
+  CARDS_PER_ROW_MAX,
+} from "../utils/cardsPerRow";
 import { DEFAULT_INVIDIOUS_BASE } from "../components/TrailerModal";
 import { RATING_COUNTRIES } from "../utils/ageRating";
 import { WarningIcon } from "../components/Icons";
@@ -83,12 +89,7 @@ import {
   UPDATE_SOURCES,
   DEFAULT_UPDATE_SOURCE,
 } from "../utils/updates";
-import {
-  HOME_ROWS,
-  loadHomeLayout,
-  loadHomeViewMode,
-  saveHomeViewMode,
-} from "../utils/homeLayout";
+import { HOME_ROWS, loadHomeLayout } from "../utils/homeLayout";
 import { collectBackupData, backupFile, restoreBackup } from "../utils/backup";
 import {
   sessionStore,
@@ -1654,7 +1655,6 @@ function HomeLayoutSection() {
     const { visible: v } = loadHomeLayout();
     return v;
   });
-  const [viewMode, setViewMode] = useState(() => loadHomeViewMode());
   const dragItem = useRef(null);
   const dragOver = useRef(null);
 
@@ -1680,10 +1680,9 @@ function HomeLayoutSection() {
   const handleSave = () => {
     storage.set(STORAGE_KEYS.HOME_ROW_ORDER, order);
     storage.set(STORAGE_KEYS.HOME_ROW_VISIBLE, visible);
-    saveHomeViewMode(viewMode);
     notifySaved();
   };
-  useAutosave(handleSave, [order, visible, viewMode]);
+  useAutosave(handleSave, [order, visible]);
 
   const rowLabels = Object.fromEntries(
     HOME_ROWS.map((r) => [r.id, r.labelKey ? t(r.labelKey) : r.label]),
@@ -1703,67 +1702,6 @@ function HomeLayoutSection() {
         }}
       >
         {t("settings.homeLayout.description")}
-      </div>
-
-      {/* ── View mode selector ── */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div
-          style={{
-            fontSize: "0.8125rem",
-            fontWeight: 600,
-            color: "var(--text2)",
-            marginBottom: "0.5rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          {t("settings.homeLayout.rowStyle")}
-        </div>
-        <div style={{ display: "flex", gap: "0.625rem" }}>
-          {[
-            {
-              value: "carousel",
-              label: t("settings.homeLayout.carousel"),
-              desc: t("settings.homeLayout.carouselDesc"),
-            },
-            {
-              value: "list",
-              label: t("settings.homeLayout.grid"),
-              desc: t("settings.homeLayout.gridDesc"),
-            },
-          ].map(({ value, label, desc }) => (
-            <button
-              key={value}
-              onClick={() => setViewMode(value)}
-              style={{
-                flex: 1,
-                maxWidth: "13.75rem",
-                padding: "0.625rem 0.875rem",
-                borderRadius: "0.5rem",
-                border: `2px solid ${viewMode === value ? "var(--accent)" : "var(--border)"}`,
-                background:
-                  viewMode === value ? "var(--accent-dim)" : "var(--surface)",
-                color: viewMode === value ? "var(--text)" : "var(--text2)",
-                cursor: "pointer",
-                textAlign: "left",
-                transition: "border-color 0.15s, background 0.15s",
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: "0.875rem" }}>
-                {label}
-              </div>
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--text3)",
-                  marginTop: "0.125rem",
-                }}
-              >
-                {desc}
-              </div>
-            </button>
-          ))}
-        </div>
       </div>
 
       <div
@@ -2196,9 +2134,7 @@ function AppearanceSection() {
   const [overscan, setOverscan] = useState(() =>
     clampOverscan(storage.get(STORAGE_KEYS.OVERSCAN) ?? DEFAULT_OVERSCAN),
   );
-  const [compact, setCompact] = useState(
-    () => !!storage.get(STORAGE_KEYS.COMPACT_MODE),
-  );
+  const [cardsPerRow, setCardsPerRow] = useState(loadCardsPerRow);
   const [noAnim, setNoAnim] = useState(
     () => !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),
   );
@@ -2338,7 +2274,7 @@ function AppearanceSection() {
     storage.set(STORAGE_KEYS.ACCENT_IN_PLAYER, accentInPlayer);
     storage.set(STORAGE_KEYS.UI_SCALE, uiScale);
     storage.set(STORAGE_KEYS.OVERSCAN, overscan);
-    storage.set(STORAGE_KEYS.COMPACT_MODE, compact ? 1 : 0);
+    storage.set(STORAGE_KEYS.CARDS_PER_ROW, cardsPerRow);
     storage.set(STORAGE_KEYS.REDUCE_ANIMATIONS, noAnim ? 1 : 0);
     storage.set(STORAGE_KEYS.THEME, theme);
     if (theme === "custom") {
@@ -2349,7 +2285,7 @@ function AppearanceSection() {
     applyAppearance({ accent, theme, customVars, background });
     applyUiScale(uiScale);
     applyOverscan(overscan);
-    document.body.classList.toggle("compact-mode", compact);
+    applyCardsPerRow(cardsPerRow);
     document.body.classList.toggle("no-anim", noAnim);
     // Mark as saved so the cleanup effect doesn't revert
     savedRef.current = true;
@@ -2363,7 +2299,7 @@ function AppearanceSection() {
     accentInPlayer,
     uiScale,
     overscan,
-    compact,
+    cardsPerRow,
     noAnim,
     theme,
     customVars,
@@ -2905,27 +2841,65 @@ function AppearanceSection() {
           marginBottom: "1.5rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-          <Toggle value={compact} onChange={setCompact} />
-          <div>
-            <div
-              style={{
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                color: "var(--text)",
-              }}
-            >
-              {t("settings.appearance.compact")}
-            </div>
-            <div
-              style={{
-                fontSize: "0.75rem",
-                color: "var(--text3)",
-                marginTop: "0.125rem",
-              }}
-            >
-              {t("settings.appearance.compactDesc")}
-            </div>
+        {/* Cards per row, 5–9 (replaced the Compact card grid switch) */}
+        <div data-cards-per-row-setting>
+          <label
+            htmlFor="cards-per-row"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              maxWidth: "22rem",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
+            <span>{t("settings.appearance.cardsPerRow")}</span>
+            <span data-cards-per-row-value>{cardsPerRow}</span>
+          </label>
+          <input
+            id="cards-per-row"
+            type="range"
+            className="settings-range"
+            min={CARDS_PER_ROW_MIN}
+            max={CARDS_PER_ROW_MAX}
+            step={1}
+            value={cardsPerRow}
+            data-cards-per-row
+            list="cards-per-row-ticks"
+            onChange={(e) => {
+              const v = applyCardsPerRow(e.target.value);
+              setCardsPerRow(v);
+            }}
+          />
+          <datalist id="cards-per-row-ticks">
+            {Array.from(
+              { length: CARDS_PER_ROW_MAX - CARDS_PER_ROW_MIN + 1 },
+              (_, k) => (
+                <option
+                  key={k}
+                  value={CARDS_PER_ROW_MIN + k}
+                  label={String(CARDS_PER_ROW_MIN + k)}
+                />
+              ),
+            )}
+          </datalist>
+          <div className="settings-range-ticks" aria-hidden="true">
+            {Array.from(
+              { length: CARDS_PER_ROW_MAX - CARDS_PER_ROW_MIN + 1 },
+              (_, k) => (
+                <span key={k}>{CARDS_PER_ROW_MIN + k}</span>
+              ),
+            )}
+          </div>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginTop: "0.125rem",
+            }}
+          >
+            {t("settings.appearance.cardsPerRowDesc")}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>

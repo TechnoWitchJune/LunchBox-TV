@@ -690,10 +690,11 @@ html[data-player-filled] .page-scrollbar {
 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 
+/* Cards shrink with Settings › Cards per row (5 = the usual size). */
 .cards-grid {
     display: grid;
     gap: 1rem;
-    grid-template-columns: repeat(auto-fill, minmax(9.375rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(calc(9.375rem * 5 / var(--cards-per-row, 5)), 1fr));
 }
 
 /* Endless home rows in list view: one page of the grid, carousel arrows */
@@ -711,11 +712,11 @@ html[data-player-filled] .page-scrollbar {
         (100vh - 2 * var(--safe-y) - var(--topbar) -
                 var(--hint-footer-h, 0px) - 10.5rem) / 1.5
     );
-    max-width: calc(5 * var(--pg-card-max) + 4 * var(--pg-gap) + 7.5rem);
+    max-width: calc(var(--cards-per-row, 5) * var(--pg-card-max) + (var(--cards-per-row, 5) - 1) * var(--pg-gap) + 7.5rem);
     margin-inline: auto;
 }
 
-body.compact-mode .paged-grid {
+html[data-cards-dense] .paged-grid {
     --pg-gap: 0.625rem;
 }
 
@@ -724,12 +725,10 @@ body.compact-mode .paged-grid {
     top: 40%;
 }
 
-/* Home rows in grid view: one line of 5 large cards a page (feedback), the
-   cards sized to fill the width. (Compact mode too: its .cards-grid rule would
-   otherwise win.) */
-.paged-grid > .cards-grid,
-body.compact-mode .paged-grid > .cards-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+/* Home rows: one line of cards a page, as many as Settings › Cards per row
+   (5 by default, feedback), sized to fill the width. */
+.paged-grid > .cards-grid {
+    grid-template-columns: repeat(var(--cards-per-row, 5), minmax(0, 1fr));
     gap: var(--pg-gap);
 }
 
@@ -743,24 +742,23 @@ body.compact-mode .paged-grid > .cards-grid {
     opacity: 0.6;
 }
 
-body.compact-mode .cards-grid {
-    grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+html[data-cards-dense] .cards-grid {
     gap: 0.625rem;
 }
 
-body.compact-mode .card-info {
+html[data-cards-dense] .card-info {
     padding: 0.375rem 0.5rem;
 }
 
-body.compact-mode .card-title {
+html[data-cards-dense] .card-title {
     font-size: 0.6875rem;
 }
 
-body.compact-mode .card-year {
+html[data-cards-dense] .card-year {
     font-size: 0.625rem;
 }
 
-body.compact-mode .scroll-row .card {
+html[data-cards-dense] .scroll-row .card {
     width: 6.75rem;
 }
 
@@ -6422,27 +6420,52 @@ html[data-win-titlebar][data-maximized] .main {
     gap: 0.75rem;
 }
 
+/* See all (feedback.md): an accent pill right after the row's title, so it
+   stands out; X (the glyph inside) opens it from the controller. */
 .row-see-all {
-    order: 2;
-    margin-left: auto;
-    padding: 0.25rem 0.625rem;
-    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4375rem;
+    flex-shrink: 0;
+    padding: 0.3125rem 0.875rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
     border-radius: 62.4375rem;
-    background: transparent;
-    color: var(--text3);
+    background: var(--accent-dim);
+    color: var(--accent);
     font: inherit;
     font-size: 0.8125rem;
-    font-weight: 600;
-    letter-spacing: 0;
+    font-weight: 700;
+    letter-spacing: 0.02em;
     text-transform: none;
     cursor: pointer;
+    transition: background 0.15s, color 0.15s;
 }
 
 .row-see-all:hover,
 .row-see-all:focus-visible {
-    color: var(--accent);
-    background: var(--accent-dim);
+    color: var(--on-focus);
+    background: var(--accent);
     outline: none;
+}
+
+.row-see-all__key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    padding: 0 0.25rem;
+    border-radius: 62.4375rem;
+    background: var(--accent);
+    color: var(--on-focus);
+    font-size: 0.6875rem;
+    line-height: 1;
+}
+
+.row-see-all:hover .row-see-all__key,
+.row-see-all:focus-visible .row-see-all__key {
+    background: var(--on-focus);
+    color: var(--accent);
 }
 
 .hero-reason {
@@ -6812,6 +6835,16 @@ button.search-result {
 
 .row-page .cards-grid {
     padding: 1.5rem 3rem 0;
+}
+
+/* See all's search field, type tabs and filter bar (feedback.md): in line
+   with the title and the cards. */
+.row-page .row-page-head {
+    margin: 1.5rem 3rem 1rem;
+}
+
+.row-page .search-filters {
+    margin: 0 3rem;
 }
 
 .row-page .home-error-card,
@@ -7869,6 +7902,25 @@ html[data-hint-footer] .settings-saved-toast {
 .gradient-angle-arrow {
     display: inline-block;
     transition: transform 0.15s;
+}
+
+/* A stepped slider (Cards per row): the accent track, numbers under it. */
+.settings-range {
+    display: block;
+    width: 100%;
+    max-width: 22rem;
+    margin: 0.5rem 0 0.125rem;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.settings-range-ticks {
+    display: flex;
+    justify-content: space-between;
+    max-width: 22rem;
+    padding: 0 0.25rem;
+    font-size: 0.6875rem;
+    color: var(--text3);
 }
 
 .settings-field-hint {

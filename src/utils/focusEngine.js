@@ -180,7 +180,15 @@ function describe(el) {
     root,
     row: row ? row.dataset.focusRow : null,
     key: el.dataset.focusKey || null,
-    index: Math.max(0, getCandidates(row || root).indexOf(el)),
+    // Counted among its own kind: a row's ‹ › come and go (disabled on the
+    // first / last page), and a card must not turn into the ‹ when it does.
+    end: isEnd(el),
+    index: Math.max(
+      0,
+      getCandidates(row || root)
+        .filter((c) => isEnd(c) === isEnd(el))
+        .indexOf(el),
+    ),
   };
 }
 
@@ -189,8 +197,10 @@ function resolve(desc) {
   if (desc.root && desc.root !== getScopeRoot()) return null;
   const scope = desc.row ? rowById(desc.row) : getScopeRoot();
   if (!scope) return null;
-  const cands = getCandidates(scope);
-  if (cands.length === 0) return null;
+  const all = getCandidates(scope);
+  if (all.length === 0) return null;
+  const same = all.filter((c) => isEnd(c) === !!desc.end);
+  const cands = same.length ? same : all;
   if (desc.key) {
     // A key can repeat (a carousel loops a short list): take the copy
     // nearest where it was.
@@ -698,6 +708,12 @@ export const ringRowPages = () => !!(rowArrow(-1) || rowArrow(1));
 
 /** LB / RB in a row with ‹ ›: press it; the ring stays in the row (on the
  *  same position, or on the arrow it was on). False if there's no row. */
+/** The ring's shelf's See all button (Home rows), if it has one. X / Shift+Enter press it. */
+export function shelfSeeAll(el = peekGamepadFocus() || document.activeElement) {
+  const shelf = el?.closest?.("[data-focus-shelf]");
+  return shelf?.querySelector("[data-see-all]") || null;
+}
+
 export function pageRow(dir) {
   if (!ringRowPages()) return false;
   const b = rowArrow(dir);

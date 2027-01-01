@@ -65,6 +65,7 @@ export const BACKUP_KEYS = [
   "accentColor",
   "fontSize",
   "compactMode",
+  "cardsPerRow",
   "reduceAnimations",
   "librarySort",
   "historyEnabled",

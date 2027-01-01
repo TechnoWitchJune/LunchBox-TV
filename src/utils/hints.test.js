@@ -81,6 +81,22 @@ describe("hintsFor", () => {
     ).toContain("LB RB hints.scrollRow");
   });
 
+  it("in a Home shelf with See all: X (□, Y, Shift+Enter) opens it, not in a dialog", () => {
+    const ctx = { focus: { select: "x" }, seeAll: true };
+    expect(show(ctx)).toEqual([
+      "A x",
+      "X hints.seeAll",
+      "Y hints.search",
+      "+ hints.menu",
+    ]);
+    expect(show({ ...ctx, family: "ps" })).toContain("□ hints.seeAll");
+    expect(show({ ...ctx, family: "nintendo" })).toContain("Y hints.seeAll");
+    expect(show({ ...ctx, device: "keyboard" })).toContain(
+      "Shift+Enter hints.seeAll",
+    );
+    expect(show({ ...ctx, dialog: true })).not.toContain("X hints.seeAll");
+  });
+
   it("in the side menu: B closes it, no Start hint", () => {
     expect(
       show({ focus: { select: "x" }, rail: true, canGoBack: true }),

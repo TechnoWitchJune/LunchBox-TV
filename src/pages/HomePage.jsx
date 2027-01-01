@@ -2,7 +2,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
-import TrendingCarousel from "../components/TrendingCarousel";
 import PagedGrid from "../components/PagedGrid";
 import {
   PlayIcon,
@@ -27,12 +26,14 @@ import {
 import { buildHarvestTargets } from "../utils/harvestTargets";
 import { storage, STORAGE_KEYS } from "../utils/storage";
 import { useDetailsPreSearch } from "../components/player/useDetailsPreSearch";
-import { loadHomeLayout, loadHomeViewMode } from "../utils/homeLayout";
+import { loadHomeLayout } from "../utils/homeLayout";
 import { useHomeRows, LOCAL_ROWS } from "../utils/useHomeRows";
 import { pickSpotlight } from "../utils/homeRows";
 import { movieAction, seriesAction, actionLabel } from "../utils/primaryAction";
 import { withIntent } from "../utils/intent";
 import { qaProps } from "../components/quickActions/triggers";
+import { useInputState } from "../utils/inputDevice";
+import { GLYPHS } from "../utils/hints";
 
 export default function HomePage({
   trending,
@@ -60,7 +61,6 @@ export default function HomePage({
   // and Home remounts when you come back, so changes show straight away.
   const [layout] = useState(() => loadHomeLayout());
   const { order: rowOrder, visible: rowVisible } = layout;
-  const [viewMode] = useState(() => loadHomeViewMode());
 
   const {
     rows,
@@ -98,14 +98,27 @@ export default function HomePage({
   // Offline / no token: only the rows that come from this device.
   const canFetch = !!apiKey && !offline;
 
+  // See all (feedback.md): an accent pill beside the row's title. The D-pad
+  // doesn't stop on it (up / down go card to card); X opens it from
+  // anywhere in the shelf (Shift+Enter on a keyboard), and it shows that
+  // button while a controller is in use.
+  const { device, family } = useInputState();
+  const seeAllGlyph =
+    device === "pad" ? GLYPHS[family || "xbox"]?.seeAll : null;
   const seeAll = (id) =>
     onOpenRow && (
       <button
         type="button"
         className="row-see-all"
         data-see-all={id}
+        data-gamepad-ignore
         onClick={() => onOpenRow(id)}
       >
+        {seeAllGlyph && (
+          <span className="row-see-all__key" aria-hidden="true">
+            {seeAllGlyph}
+          </span>
+        )}
         {t("home.seeAll")} ›
       </button>
     );
@@ -165,24 +178,8 @@ export default function HomePage({
     }
 
     // Every shelf (your own rows too: Continue Watching, New Episodes,
-    // Watch Later) is the same carousel or paged grid, per the view mode.
-    if (viewMode !== "list") {
-      return (
-        <div key={id} data-row={id} data-focus-row={id} data-focus-shelf>
-          <TrendingCarousel
-            items={row.items}
-            title={row.title}
-            onSelect={row.onPick}
-            ratingsMap={enrichedRatingsMap}
-            hasMore={row.feed?.hasMore}
-            onNearEnd={row.feed?.loadMore}
-            surface={row.surface}
-            headerExtra={seeAll(id)}
-          />
-        </div>
-      );
-    }
-
+    // Watch Later) is the same paged grid: the carousel view is gone
+    // (feedback.md, one look everywhere).
     return (
       <div
         key={id}

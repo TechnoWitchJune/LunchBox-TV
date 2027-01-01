@@ -25,6 +25,7 @@ export const GLYPHS = {
     options: "−",
     menu: "+",
     search: "Y",
+    seeAll: "X",
     tabs: "LB RB",
     shift: "LT",
     caps: "L3",
@@ -37,6 +38,7 @@ export const GLYPHS = {
     options: "Create",
     menu: "Options",
     search: "△",
+    seeAll: "□",
     tabs: "L1 R1",
     shift: "L2",
     caps: "L3",
@@ -49,6 +51,7 @@ export const GLYPHS = {
     options: "−",
     menu: "+",
     search: "X",
+    seeAll: "Y",
     tabs: "L R",
     shift: "ZL",
     caps: "L3",
@@ -61,6 +64,7 @@ export const GLYPHS = {
     options: "Shift+F10",
     menu: null,
     search: "Ctrl+F",
+    seeAll: "Shift+Enter",
     tabs: "Ctrl+Tab",
   },
 };
@@ -74,6 +78,7 @@ export const GLYPHS = {
  *   oskSearch: boolean (…into a search box: Start searches),
  *   rowPages: boolean (the ring's row has ‹ ›: LB / RB page it),
  *   rail: boolean (the ring is in the side menu),
+ *   seeAll: boolean (the ring's Home shelf has See all: X opens it),
  * }
  * @param t  i18n t()
  * @returns [{ action, glyph, label }] in display order; [] hides the bar.
@@ -107,6 +112,7 @@ export function hintsFor(ctx, t = (k) => k) {
   if (ctx.focus) add("select", ctx.focus.select || t("hints.select"));
   if (ctx.focus?.options && !ctx.dialog)
     add("options", ctx.focus.optionsLabel || t("hints.options"));
+  if (ctx.seeAll && !ctx.dialog) add("seeAll", t("hints.seeAll"));
   if (ctx.dialog) add("back", t("hints.close"));
   else if (ctx.rail) add("back", t("hints.closeMenu"));
   else if (ctx.canGoBack) add("back", t("hints.back"));

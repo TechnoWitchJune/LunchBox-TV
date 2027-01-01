@@ -347,3 +347,38 @@ export function sortResults(items, sort) {
   const cmp = sortById[sort]?.compare;
   return cmp ? [...items].sort(cmp) : items;
 }
+
+/**
+ * A list we already have (a Home row's See all page, feedback.md): the
+ * search page's type tabs, text, filters and sorts, all on our side. The
+ * person filter needs TMDB, so it's ignored here. "row" keeps the row's
+ * own order.
+ */
+export const ROW_TYPES = ["all", "movie", "tv", "anime"];
+export const ROW_SORTS = [
+  "row",
+  "popular",
+  "rating",
+  "newest",
+  "oldest",
+  "title",
+];
+
+export function filterLoaded(items, state = {}, ctx = {}) {
+  const type = ROW_TYPES.includes(state.type) ? state.type : "all";
+  const types = typesOf(type);
+  const words = String(state.query || "")
+    .trim()
+    .toLowerCase();
+  const active = activeFilters(state.filters).filter(
+    ([f]) => f.id !== "person",
+  );
+  const kept = items.filter(
+    (i) =>
+      types.includes(typeOfItem(i)) &&
+      (type !== "anime" || isAnimeContent(i)) &&
+      (!words || titleOf(i).toLowerCase().includes(words)) &&
+      active.every(([f, v]) => f.match(i, v, ctx)),
+  );
+  return sortResults(kept, state.sort);
+}
