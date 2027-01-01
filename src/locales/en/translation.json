@@ -1323,7 +1323,9 @@
     "rowMeta": "Home row · open the full page",
     "error": "Search isn't working right now. Check your connection and try again.",
     "moreResults": "More results for “{{query}}”",
-    "noResultsIn": "No {{tab}} match “{{query}}”."
+    "noResultsIn": "No {{tab}} match “{{query}}”.",
+    "clear": "Clear",
+    "tvHint": "Type with the keyboard — results show up here as you go."
   },
   "shortcuts": {
     "title": "KEYBOARD SHORTCUTS",

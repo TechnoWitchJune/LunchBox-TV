@@ -249,7 +249,8 @@ Open it on each surface: **right-click**, **Shift+F10** or the **ContextMenu key
 - [ ] 🖱 [ ] 🎮 Restart mid-download → sensible state (failed/resumable, no ghost).
 
 ## 8. Search
-- [ ] 🖱 [ ] 🎮 Ctrl/⌘+F, clicking the top-bar search box, and pad **Y** open the pop-up. (Start opens the side menu.)
+- [ ] 🖱 [ ] 🎮 Ctrl/⌘+F, clicking the top-bar search box, and pad **Y** open search: the pop-up for mouse / keyboard, the full-screen controller search for the pad. (Start opens the side menu.)
+- [ ] 🖱 [ ] 🎮 **Controller search** (pad **Y**): full screen, a compact keyboard on the left (Space · ⌫ · Clear, then a–z and 0–9) and the results on the right, updating as you type. Nothing covers them, and there is no docked keyboard. The ring starts on **a**. The footer reads A Key · X Delete · Y Space · + Search · B Close. **X** deletes and **Y** adds a space from anywhere. The D-pad goes right into the poster results and left back to the keys, and A on a poster opens the title. **+** (Start) opens the full search page, and **B** closes search with the ring back on the page. With nothing typed, recent searches show on the right. Row matches ("top rated") show as chips above the posters. 🖱: clicking the top-bar box still opens the pop-up.
 - [ ] 🖱 [ ] 🎮 Tab to the top-bar search box and type a letter → the pop-up opens with that letter and the cursor after it; keep typing.
 - [ ] 🖱 [ ] 🎮 Typing shows results; clicking/A on one opens it; Esc/B closes.
 - [ ] 🖱 [ ] 🎮 **Rows** group first: "continue" → Continue Watching; "trend" → Trending Movies + Trending Series; "watch later"/"saved" → Watch Later; "top"/"best" → Top Rated; "because"/"recommended" → recommendations. Picking one opens that row's page, even if the row is hidden on Home.

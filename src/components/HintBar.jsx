@@ -70,6 +70,7 @@ export default function HintBar() {
       player: isPlayerGamepadActive(),
       osk: !!osk,
       oskSearch: !!osk && isSearchField(osk.target),
+      tvSearch: !!el?.closest("[data-tv-search]"),
       rail: !!el?.closest('[data-focus-row="rail"]'),
       rowPages: !!el
         ?.closest("[data-focus-row]")

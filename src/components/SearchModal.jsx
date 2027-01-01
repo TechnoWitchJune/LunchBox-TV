@@ -6,6 +6,8 @@ import { openOsk, OSK_CANCEL_EVENT } from "../utils/osk";
 import { tmdbFetch, imgUrl } from "../utils/api";
 import { SearchIcon, CloseIcon } from "./Icons";
 import { qaProps } from "./quickActions/triggers";
+import TvSearch from "./search/TvSearch";
+import { BTN } from "../utils/gamepad";
 import { useTranslation, Trans } from "react-i18next";
 import {
   loadHistory,
@@ -26,7 +28,13 @@ export default function SearchModal({
   onOpenRow,
   onMoreResults,
 }) {
-  const dialogRef = useDialog(onClose);
+  // Opened from the controller: the TV layout (keyboard beside the
+  // results) instead of the pop-up plus the docked on-screen keyboard.
+  const [tv] = useState(() => getInputDevice() === "pad");
+  const padRef = useRef(null);
+  const dialogRef = useDialog(onClose, {
+    onPadButton: tv ? (i) => padRef.current?.(i) : null,
+  });
   const { t } = useTranslation();
   // A typed key seeds the query; otherwise the last query comes back,
   // selected, so typing replaces it.
@@ -39,6 +47,7 @@ export default function SearchModal({
   const inputRef = useRef();
 
   useEffect(() => {
+    if (tv) return; // the dialog puts the ring on the "a" key
     const tid = setTimeout(() => {
       const el = inputRef.current;
       if (!el) return;
@@ -147,10 +156,13 @@ export default function SearchModal({
     onClose();
   };
 
-  const handleHistoryClick = useCallback((term) => {
-    setQuery(term);
-    inputRef.current?.focus();
-  }, []);
+  const handleHistoryClick = useCallback(
+    (term) => {
+      setQuery(term);
+      if (!tv) inputRef.current?.focus();
+    },
+    [tv],
+  );
 
   const handleKey = (e) => {
     if (e.key === "Escape") onClose();
@@ -162,6 +174,41 @@ export default function SearchModal({
   };
 
   const showHistory = !query && history.length > 0;
+
+  // X deletes, Y types a space, Start opens all the results.
+  padRef.current = (i) => {
+    if (i === BTN.X) return (setQuery((q) => q.slice(0, -1)), true);
+    if (i === BTN.Y) return (setQuery((q) => q + " "), true);
+    if (i === BTN.START) {
+      if (query.trim() && onMoreResults && !offline) moreResults();
+      return true;
+    }
+    return false;
+  };
+
+  if (tv)
+    return (
+      <div ref={dialogRef} className="modal-overlay tv-search-overlay">
+        <TvSearch
+          query={query}
+          setQuery={setQuery}
+          inputRef={inputRef}
+          onKeyDown={handleKey}
+          offline={offline}
+          loading={loading}
+          error={error}
+          onRetry={() => setAttempt((a) => a + 1)}
+          results={results}
+          rowHits={rowHits}
+          rowNames={names}
+          onOpenRow={openRow}
+          onSelect={handleSelect}
+          onMoreResults={onMoreResults ? moreResults : null}
+          history={history}
+          onHistory={handleHistoryClick}
+        />
+      </div>
+    );
 
   return (
     <div

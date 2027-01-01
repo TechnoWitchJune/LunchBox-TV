@@ -111,6 +111,27 @@ describe("hintsFor", () => {
   });
 });
 
+describe("hintsFor: the controller's search", () => {
+  it("pad: key or result, X delete, Y space, + search, B close", () => {
+    expect(
+      show({ tvSearch: true, dialog: true, focus: { select: "hints.key" } }),
+    ).toEqual([
+      "A hints.key",
+      "X hints.backspace",
+      "Y hints.space",
+      "+ hints.search",
+      "B hints.close",
+    ]);
+    expect(
+      show({
+        tvSearch: true,
+        dialog: true,
+        focus: { select: "hints.open" },
+      })[0],
+    ).toBe("A hints.open");
+  });
+});
+
 describe("hintsFor: on-screen keyboard", () => {
   it("pad: key, X delete, Y space, LB RB cursor, + done, B close", () => {
     expect(show({ osk: true, dialog: true, focus: { select: "x" } })).toEqual([

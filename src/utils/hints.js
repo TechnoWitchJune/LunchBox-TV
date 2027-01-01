@@ -76,6 +76,7 @@ export const GLYPHS = {
  *   dialog: boolean, canGoBack: boolean, tabs: boolean, player: boolean,
  *   osk: boolean (the on-screen keyboard is open),
  *   oskSearch: boolean (…into a search box: Start searches),
+ *   tvSearch: boolean (the controller's search: keyboard beside results),
  *   rowPages: boolean (the ring's row has ‹ ›: LB / RB page it),
  *   rail: boolean (the ring is in the side menu),
  *   seeAll: boolean (the ring's Home shelf has See all: X opens it),
@@ -101,6 +102,15 @@ export function hintsFor(ctx, t = (k) => k) {
       add("caps", t("hints.caps"));
       add("menu", ctx.oskSearch ? t("hints.search") : t("hints.done"));
     }
+    add("back", t("hints.close"));
+    return out;
+  }
+  if (ctx.tvSearch) {
+    // The controller's search: X / Y type, Start opens all the results.
+    add("select", ctx.focus?.select || t("hints.key"));
+    add("x", t("hints.backspace"));
+    add("y", t("hints.space"));
+    if (ctx.device === "pad") add("menu", t("hints.search"));
     add("back", t("hints.close"));
     return out;
   }

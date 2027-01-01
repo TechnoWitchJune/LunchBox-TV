@@ -5,7 +5,6 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Modify this file by cutting the implemented bullet point from the "Build" section to "Done" section. Do not change anything else.
 
 ## Build
-- The controller search while not on the full search page is not user friendly: The onscreen keyboard fills the whole screen so it is impossible to see the drop-down search results, but they are still semi-visible in the background. Research how Netflix does their controller search UI, which populates results from a list that are visible while an onscreen controller exists. Then, build this.
 ## Do not Build
 - Add updater support to the program
 - Change default settings in app
@@ -15,6 +14,7 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Add sound effects
 
 ## Done
+- The controller search while not on the full search page is not user friendly: The onscreen keyboard fills the whole screen so it is impossible to see the drop-down search results, but they are still semi-visible in the background. Research how Netflix does their controller search UI, which populates results from a list that are visible while an onscreen controller exists. Then, build this.
 - Remove carousel as a view, only grid for a unified look.
 - Change the "Compact card grid" setting to instead be a slider setting allowing the user to pick how many cards in a row between 5-9. Each option would simply reduce the per-card size to allow up to 9 in a row. 
 - The "See All" buttons are difficult to click by controller navigation. Layout wise, their location via dpad/joystick navigation does not make sense, and the button's CSS styling and location does not stand out. Do the following: 1. Adjust the styling of the SEE ALL button to be more visible, potentially using the accent color. Research this from other frontends if needed. 2. Change its position (if necessary) to ensure easy controller access without disrupting navigation between media cards. 3. Add a gamepad/keyboard shortcut that opens See all for the current shelf youre in, set it to "X" for controllers.
