@@ -1,5 +1,6 @@
 // Home (§17.6): spotlight, then rows in the profile's order and style.
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { useShelfFit } from "../utils/useShelfFit";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
 import PagedGrid from "../components/PagedGrid";
@@ -56,6 +57,9 @@ export default function HomePage({
   playerSettings,
 }) {
   const { t } = useTranslation();
+  // Shelves sized to fill the screen height exactly (two lines a page).
+  const homeRef = useRef(null);
+  useShelfFit(homeRef);
 
   // Layout (order + visibility + style) is read on mount; Settings autosaves
   // and Home remounts when you come back, so changes show straight away.
@@ -205,7 +209,7 @@ export default function HomePage({
   };
 
   return (
-    <div className="fade-in">
+    <div className="fade-in" ref={homeRef}>
       {offline && (
         <div className="home-state-card" role="status" data-state="offline">
           <div className="home-state-icon">📡</div>

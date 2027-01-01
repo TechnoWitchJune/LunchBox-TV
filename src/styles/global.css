@@ -707,11 +707,15 @@ html[data-player-filled] .page-scrollbar {
     /* Cards as wide as the width allows, but no wider than lets the shelf
        (its heading, two lines of cards with their two-line titles, the dots:
        ~18.5rem besides the two posters) fit between the header and the hint
-       footer, so it can be centred whole. Narrower than the width: the grid
+       footer, so it can be centred whole. --pg-card-fit (useShelfFit.js)
+       replaces the estimate with the measured size that fills that height. Narrower than the width: the grid
        is centred, the arrows beside it. */
-    --pg-card-max: calc(
-        (100vh - 2 * var(--safe-y) - var(--topbar) -
-                var(--hint-footer-h, 0px) - 18.5rem) / 3
+    --pg-card-max: var(
+        --pg-card-fit,
+        calc(
+            (100vh - 2 * var(--safe-y) - var(--topbar) -
+                    var(--hint-footer-h, 0px) - 18.5rem) / 3
+        )
     );
     max-width: calc(var(--cards-per-row, 5) * var(--pg-card-max) + (var(--cards-per-row, 5) - 1) * var(--pg-gap) + 7.5rem);
     margin-inline: auto;
