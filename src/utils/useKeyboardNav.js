@@ -4,9 +4,17 @@
 //   Backspace    Back, outside text fields
 //   mouse Back   Back (the side button)
 //   Shift+Enter  See all, in a Home shelf (the controller's X)
+//   Esc / Backspace in search results: up to the page's search field first
+//                (the controller's B there); Esc in that field is Back
 // Mount once (App). Independent of the controller setting.
 import { useEffect, useRef } from "react";
-import { moveFocusByKey, syncRingToDomFocus, shelfSeeAll } from "./focusEngine";
+import {
+  moveFocusByKey,
+  syncRingToDomFocus,
+  shelfSeeAll,
+  backToTop,
+  peekGamepadFocus,
+} from "./focusEngine";
 import { dialogCount } from "./dialogStack";
 import { isPlayerGamepadActive } from "./gamepadPlayerState";
 
@@ -66,9 +74,26 @@ export function useKeyboardNav({ onBack }) {
         return;
       }
       if (e.key !== "Escape" && e.key !== "Backspace") return;
-      if (keyBelongsToField(e.target, e.key) || document.fullscreenElement)
+      // Esc in a search page's field is Back (Backspace there still deletes).
+      const escBack =
+        e.key === "Escape" &&
+        !!e.target?.hasAttribute?.("data-focus-back-target");
+      if (
+        (keyBelongsToField(e.target, e.key) && !escBack) ||
+        document.fullscreenElement
+      )
         return;
-      if (e.key === "Escape" && (e.target?.tagName || "") === "INPUT") return;
+      if (
+        e.key === "Escape" &&
+        (e.target?.tagName || "") === "INPUT" &&
+        !escBack
+      )
+        return;
+      // In search results: back up to the search field, not off the page.
+      if (dialogCount() === 0 && backToTop(peekGamepadFocus() || e.target)) {
+        e.preventDefault();
+        return;
+      }
       // After every other listener (a pin pad, a page's own search) has had
       // its turn: only an unclaimed key is Back.
       setTimeout(() => {

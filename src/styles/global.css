@@ -8277,3 +8277,31 @@ html:is([data-input="pad"], [data-input="keyboard"])
 .search-page-top {
     display: contents;
 }
+
+/* Search pages, mouse: "↑ Back to top" once the field has scrolled away
+   (bottom centre: toasts use the bottom right). */
+.back-to-top {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(1.25rem + var(--safe-y) + var(--hint-footer-h, 0px));
+    z-index: 60;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.55rem 1.1rem;
+    border-radius: 62.4375rem;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, var(--bg) 60%, transparent);
+    cursor: pointer;
+}
+.back-to-top:hover {
+    background: var(--accent);
+    color: var(--on-focus);
+    border-color: var(--accent);
+}

@@ -126,8 +126,7 @@ export function hintsFor(ctx, t = (k) => k) {
   if (ctx.seeAll && !ctx.dialog) add("seeAll", t("hints.seeAll"));
   if (ctx.dialog) add("back", t("hints.close"));
   else if (ctx.rail) add("back", t("hints.closeMenu"));
-  else if (ctx.backTop && ctx.device === "pad")
-    add("back", t("hints.backToTop"));
+  else if (ctx.backTop) add("back", t("hints.backToTop"));
   else if (ctx.canGoBack) add("back", t("hints.back"));
   if (ctx.rowPages && ctx.device === "pad" && !ctx.dialog)
     add("tabs", t("hints.scrollRow"));

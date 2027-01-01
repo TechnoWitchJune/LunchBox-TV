@@ -3,6 +3,7 @@
 // year, rating, language, hide watched, a person) with Sort, and an endless
 // grid. Everything combines, and with nothing set the grid shows what's
 // popular. The model and planner are utils/searchFilters.js.
+import BackToTop from "../components/search/BackToTop";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
@@ -362,6 +363,7 @@ export default function SearchPage({
           </div>
         )}
 
+      <BackToTop />
       {items.length > 0 && (
         <div className="cards-grid search-page-grid" data-focus-back-top>
           {showPeople

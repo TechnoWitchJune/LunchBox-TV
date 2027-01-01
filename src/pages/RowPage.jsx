@@ -3,6 +3,7 @@
 // actions, endless where the row is. Rows hidden on Home still open here.
 // The search page's text field, type tabs, filters and sorts narrow it
 // (feedback.md), all on our side: utils/searchFilters.js filterLoaded.
+import BackToTop from "../components/search/BackToTop";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import MediaCard from "../components/MediaCard";
@@ -242,6 +243,7 @@ export default function RowPage({
           />
         </div>
       )}
+      <BackToTop />
       {state}
       {items.length > 0 && (
         // The controller starts on the first title (not the search field).

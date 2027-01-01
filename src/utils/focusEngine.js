@@ -721,6 +721,8 @@ export function backToTop(el = peekGamepadFocus()) {
   const target = document.querySelector("[data-focus-back-target]");
   if (!target || !target.isConnected) return false;
   setGamepadFocus(target);
+  // The keyboard types there next (no on-screen keyboard: that's A on it).
+  target.focus?.({ preventScroll: true });
   return true;
 }
 

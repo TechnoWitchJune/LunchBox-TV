@@ -117,10 +117,10 @@ describe("hintsFor: search results", () => {
     expect(h).toContain("B hints.backToTop");
     expect(h).not.toContain("B hints.back");
   });
-  it("keyboard: Back as usual", () => {
+  it("keyboard: Esc Back to top", () => {
     expect(
       show({ device: "keyboard", backTop: true, canGoBack: true }),
-    ).not.toContain("Esc hints.backToTop");
+    ).toContain("Esc hints.backToTop");
   });
 });
 
