@@ -628,27 +628,21 @@ html[data-player-filled] .page-scrollbar {
     height: 1rem;
 }
 
+/* Primary buttons (Play / Resume, Save, Retry…): the darkened accent until
+   selected, like See all; the full accent only on hover / focus / the ring.
+   Never solid accent at rest: with the ring on another button that would
+   be two accented buttons, and which one is selected would be unclear
+   (feedback.md). Solid (mixed over the page colour, not see-through) so it
+   reads on artwork. */
 .btn-primary {
-    background: var(--accent);
-    color: white;
-}
-
-.btn-primary:hover {
-    background: var(--accent-hover);
-    box-shadow: var(--accent-glow);
-}
-
-/* The banner's Play / Resume: the darkened accent until it's selected, like
-   See all (feedback.md). Solid (mixed over the page colour, not see-through)
-   so it reads on the artwork; full accent on hover / focus. */
-.hero-actions .btn-primary {
     background: color-mix(in srgb, var(--accent) 24%, var(--bg));
     color: var(--accent);
     border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
 }
-.hero-actions .btn-primary:hover,
-.hero-actions .btn-primary:focus-visible,
-.hero-actions .btn-primary.gamepad-focused {
+
+.btn-primary:hover,
+.btn-primary:focus-visible,
+.btn-primary.gamepad-focused {
     background: var(--accent);
     color: var(--on-focus);
 }
@@ -3852,10 +3846,11 @@ kbd {
     margin-top: 0.5rem;
 }
 
+/* Like .btn-primary: the darkened accent until selected. */
 .close-confirm-btn-confirm {
-    background: var(--accent) !important;
-    color: #fff !important;
-    border: none !important;
+    background: color-mix(in srgb, var(--accent) 24%, var(--bg)) !important;
+    color: var(--accent) !important;
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent) !important;
     padding: 0.75rem !important;
     font-size: 0.875rem !important;
     font-weight: 600 !important;
@@ -3866,8 +3861,14 @@ kbd {
         transform 0.1s !important;
 }
 
+.close-confirm-btn-confirm:hover,
+.close-confirm-btn-confirm:focus-visible,
+.close-confirm-btn-confirm.gamepad-focused {
+    background: var(--accent) !important;
+    color: var(--on-focus) !important;
+}
+
 .close-confirm-btn-confirm:hover {
-    background: var(--accent-hover) !important;
     transform: translateY(-1px);
 }
 

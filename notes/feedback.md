@@ -5,6 +5,7 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Modify this file by cutting the implemented bullet point from the "Build" section to "Done" section. Do not change anything else.
 
 ## Build
+- the "back to a shelf" functionality plays a scrolling animation quickly when returning to a shelf view. When the user hits back, we want them to immediately appear right where they were previously. Remove this animation (when going back, not when scrolling through shelves) such that the camera always starts right where it was when the user navigated away from the page.  In addition, when a user hits back to return to a shelf (and anywhere in the application), ensure they are on the same pagination page they were on before they navigated away.
 
 ## Do not Build
 - Add updater support to the program
