@@ -7642,8 +7642,12 @@ body:has(.sidebar) .hint-bar {
     left: calc(var(--safe-x) + var(--sidebar));
 }
 
+/* The page ends above the footer, so it no longer needs the footer's
+   scroll-padding: the visible area (and so the measured Home shelf size)
+   is the same with the footer as without it. */
 html[data-hint-footer] .main {
     height: calc(100vh - 2 * var(--safe-y) - var(--hint-footer-h));
+    scroll-padding-bottom: 0;
 }
 
 html[data-hint-footer] .toast {

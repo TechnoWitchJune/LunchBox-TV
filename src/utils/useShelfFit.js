@@ -28,6 +28,24 @@ export function fitCardWidth({ vis, shelfH, posterH, rows = 2 }) {
   return h > 40 ? Math.floor(h / RATIO) : null;
 }
 
+const SETTLE = 2; // px: growth this small is ignored while the shelf fits
+
+/**
+ * Whether to move the fit from `now` to `w`. The measure → resize → measure
+ * loop can land on a rounding edge where 237 px says 238 and 238 says 237
+ * (the poster isn't exactly 1.5 × the fit; columns and gaps round), which
+ * flickered the cards every frame. So: always shrink when the shelf
+ * overflows, otherwise only move for a real change (more than SETTLE px).
+ * @returns the width to set, or null to leave it
+ */
+export function nextFit({ now, w, shelfH, vis }) {
+  if (!w) return null;
+  if (!(now > 0)) return w; // first fit
+  if (Math.abs(w - now) < 1) return null;
+  if (shelfH > vis) return w < now ? w : null; // overflowing: only shrink
+  return Math.abs(w - now) > SETTLE ? w : null;
+}
+
 const scrollerOf = (el) => {
   let sc = el?.parentElement;
   while (sc) {
@@ -81,10 +99,13 @@ export function useShelfFit(rootRef, rows = 2) {
           )
           .filter(Boolean);
         const w = ws.length ? Math.min(...ws) : null;
-        if (!w) return;
-        const now = parseFloat(root.style.getPropertyValue("--pg-card-fit"));
-        if (!(Math.abs(now - w) < 1))
-          root.style.setProperty("--pg-card-fit", `${w}px`);
+        const next = nextFit({
+          now: parseFloat(root.style.getPropertyValue("--pg-card-fit")),
+          w,
+          shelfH: Math.max(...full.map((s) => s.offsetHeight)),
+          vis,
+        });
+        if (next) root.style.setProperty("--pg-card-fit", `${next}px`);
       });
     };
     const ro = new ResizeObserver(fit);
