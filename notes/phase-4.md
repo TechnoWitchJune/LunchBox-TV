@@ -454,8 +454,8 @@ Each source was tried for 30–40 s on a TV episode (1000-lb Sisters S9E1), a mo
     - House Hunters (6480) S1E1 is on Vidfast only; S281E1 (2026) is on none of them.
     - Smiling Friends S1E1 is on Vidfast and Vidnest.
   - **Unexplained, once:** a play whose pre-search found the stream at 2.4 s only started moving at 53 s. It wasn't seen again in 3 re-runs; to watch for.
-- [ ] **S2b (later). Cache the stream itself.** For shows anyone on this device's account (across profiles) has watched, remember which source worked and maybe the stream itself (relay URL + headers), so the next episode / rewatch starts at once. Questions: how long captured streams stay valid (WP0: Vidfast replays after 2 min with the page closed — measure hours/days), per-episode vs per-show (next episode from the same source), whether sharing across profiles leaks what another profile watched (kid profiles; keep it source-level, not history-level, and respect age gating), storage location (device-level like HARVEST_STATS, not profile-scoped).
-- [ ] **S3. "Find a better stream" / a minimum quality bar (user, 2026-12-28).** Two shapes were compared; **the user chose the button** (2026-12-29, see the probe results below).
+- [ ] ~~**S2b (later). Cache the stream itself.**~~ **Deferred out of Phase 4 (2027-01-01).** The S3 probe found Vidfast and Vidrift streams return 403 after ~8 min, so a stored stream can't be counted on past a quick resume. S1's pre-search (Play → first frame 0.7–1.6 s) and S2a's per-show source memory already cover most of the gain. Revisit only if start-up time on the Pi is a problem. (Original note:) For shows anyone on this device's account (across profiles) has watched, remember which source worked and maybe the stream itself (relay URL + headers), so the next episode / rewatch starts at once. Questions: how long captured streams stay valid (WP0: Vidfast replays after 2 min with the page closed — measure hours/days), per-episode vs per-show (next episode from the same source), whether sharing across profiles leaks what another profile watched (kid profiles; keep it source-level, not history-level, and respect age gating), storage location (device-level like HARVEST_STATS, not profile-scoped).
+- [x] **S3 — built (2026-12-29).** "Find a better stream" / a minimum quality bar (user, 2026-12-28).** Two shapes were compared; **the user chose the button** (2026-12-29, see the probe results below).
   - **User decisions (2026-12-29):**
     - The **Find a better stream** button is a row in the player's gear panel (Audio & subtitles). No shortcut.
     - It switches only when you press it, then by itself, at the same spot.
@@ -537,6 +537,48 @@ Decided by the user: all three are part of Phase 4, built in this order.
   - Cost: a title that's nowhere now waits up to ~45 s more before the web player, once per 6 h.
   - **Live (2027-01-01, `recipe-live.mjs`):** This Old House S24E1 played from `fmhy:atlantic` in 56–69 s (3 of 3 runs). Top Chef S12E1 now plays on VidNest, one of the regular sources. NOVA S27E1, Modern Marvels S12E1 and MasterChef S8E1 played nowhere today, though the panel had found them earlier the same day. Site availability moves quickly, which is the case for H6's regular re-checks.
   - Original item: **F3 — the recipe tier, starting with movienerds.site.** After Tiers 1-2 fail, search host-less FMHY sites by URL recipe in our player, with their own time budget and `fmhy:<site>` board keys. Remember "found nowhere". The manual FMHY panel stays last. movienerds played 66/86 and has 4 unique titles; comvie.lol is the backup.
+
+## Loose ends investigated (2027-01-01, findings; nothing built yet)
+Scenarios: `tools/scenarios/time-visit.mjs`, `nav-frames.mjs` and `nav-playlists.mjs`. The coverage panel now takes `KEYS=` and `OUT=`.
+
+**1. NOVA / Modern Marvels / MasterChef "played nowhere".** The sites do have them, but the app's search misses them.
+- **Re-probe (all sources and the 28 recipe sites):**
+  - MasterChef S8E1 plays on 12, including Aether, Vidnest and movienerds.
+  - Modern Marvels S12E1 plays on movienerds, youshows and comvie.
+  - NOVA S27E1 plays only on youshows.
+- **In the app (`recipe-live`):**
+  - Modern Marvels played from `fmhy:movienerds`.
+  - MasterChef played from cinelite, a regular source.
+  - NOVA failed: youshows hit the recipe time limit (45 s).
+- **Cause: youshows has a first-visit ad gate.**
+  - In a fresh profile, the first visit never gives a stream: 45, 60, 70 and 90 s all failed, and extra clicks at 20–32 s didn't help.
+  - Every later visit plays in 22–28 s, for any show or episode. So it's once per session or profile, not a backend cache.
+  - A short first visit (8 s or 14 s, on the show page or the home page) doesn't warm it. A first visit of 20 s or more, which gets both centre clicks, does.
+  - The site's storage holds only an ad script's keys (`__apktc__` goes 1 → 2, with impressions logged). The first clicks feed its pop-under, which we block; the player only works after a reload.
+  - The player partition persists per profile, but ad caps usually reset after some hours.
+  - Once it fails, `markNowhere` stops retries for 6 h, so the title stays unplayable.
+- **Wrong-episode risk:** on the cold visit, youshows' page embeds `vidy.st/tv/3562/1/1` (S1E1) for an S27E6 request. If that frame gave a stream, the duration check wouldn't catch the wrong episode.
+- **movienerds** plays in 1–2 s every time. Single visits are noisy: in the same run, one movienerds entry played MasterChef and the other didn't.
+
+**2. Inner-frame ad takeover.** Electron 45's `will-frame-navigate` gives the frame being navigated, where it's going, and `initiator` (the frame that started it).
+- **Candidate rule R:** block a navigation when all of these hold:
+  - it's an inner frame already showing an http(s) page;
+  - that frame, or a frame inside it, started the navigation;
+  - the target is a different site from both that frame and the top page.
+- **Why it's safe:** players load their frames by having the parent set the `src`, and R never blocks that.
+- **Measured on 12 player pages, with clicks:**
+  - R caught a real takeover on VidSrc. The `player.vidmario.net` frame (depth 3) sent itself to `liasingskidi.rest`, then to a `gotrackier.com` click tracker.
+  - It blocked nothing else: 0 false positives out of about 20 inner-frame navigations.
+
+**3. Playlists without `.m3u8` in the URL.** I watched every response from the player pages, including inner frames, over DevTools.
+- Only 2 playlists out of about 55 lacked `.m3u8` in the URL: VidSrc TV's `planetaryodyssey.xyz/seg/…` and Aether's `/content?v=…` variant.
+- **Both had `Content-Type: application/vnd.apple.mpegurl`**, and none was found only by reading the body. So a Content-Type check would catch every case seen.
+- vsembed's old `/plp/` playlist no longer appears; vsembed now only loads `stellarconductornexus.com`, with no stream.
+
+**Side findings:**
+- VidSrc movie 603 now goes through `keepfast.st` and also loaded TMDB id 1003596, which may be a different title.
+- Vidrift gave no stream for The Matrix in two runs.
+- The recipe templates in the bundle match the panel's.
 
 ## Plan: host-first FMHY (2026-12-30) — design §7.6
 
