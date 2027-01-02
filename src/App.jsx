@@ -72,6 +72,7 @@ const PlaylistPage = lazy(() => import("./pages/PlaylistPage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
 const DownloadsPage = lazy(() => import("./pages/DownloadsPage"));
 const RowPage = lazy(() => import("./pages/RowPage"));
+const PersonPage = lazy(() => import("./pages/PersonPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
 import { useFollowChecks } from "./utils/useFollowChecks";
 import { OPEN_LIBRARY_TAB, saveTab } from "./utils/libraryView";
@@ -687,6 +688,12 @@ export default function App() {
     [navigate],
   );
 
+  // A cast list's person → their actor page (feedback.md).
+  const openPerson = useCallback(
+    (person) => navigate("person", person),
+    [navigate],
+  );
+
   const saveApiKey = useCallback((key) => {
     secureStorage.set("apikey", key);
     setApiKey(key);
@@ -966,6 +973,7 @@ export default function App() {
                 downloads={downloads}
                 onGoToDownloads={handleGoToDownloads}
                 onSelect={handleSelectResult}
+                onOpenPerson={openPerson}
               />
             )}
             {page === "tv" && selected && (
@@ -988,6 +996,17 @@ export default function App() {
                 downloads={downloads}
                 onGoToDownloads={handleGoToDownloads}
                 onEpisodeChange={setWatchingEpisode}
+                onOpenPerson={openPerson}
+              />
+            )}
+            {page === "person" && selected?.id && (
+              <PersonPage
+                key={selected.id}
+                person={selected}
+                apiKey={apiKey}
+                offline={offline}
+                watched={watched}
+                onSelect={handleSelectResult}
               />
             )}
             {page === "history" && (

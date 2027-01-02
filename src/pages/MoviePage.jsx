@@ -37,7 +37,7 @@ import {
   getAgeLimitSetting,
   getRatingCountry,
 } from "../utils/ageRating";
-import CastModal from "../components/CastModal";
+import CastModal, { castReopens } from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
@@ -75,6 +75,7 @@ export default function MoviePage({
   downloads,
   onGoToDownloads,
   onSelect,
+  onOpenPerson,
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(null);
@@ -84,7 +85,8 @@ export default function MoviePage({
   const [showDownload, setShowDownload] = useState(false);
   const [trailerKey, setTrailerKey] = useState(null);
   const [showTrailer, setShowTrailer] = useState(false);
-  const [showCast, setShowCast] = useState(false);
+  // Open again on Back from an actor page opened from it.
+  const [showCast, setShowCast] = useState(castReopens);
   const [moreMenu, setMoreMenu] = useState(null); // { x, y, el }
   // Download asked for before the stream was captured: open the dialog
   // as soon as it is (§17.5 WP2 — Download without starting it by hand).
@@ -836,6 +838,7 @@ export default function MoviePage({
           crew={credits.crew}
           title={title}
           onClose={() => setShowCast(false)}
+          onOpenPerson={onOpenPerson}
         />
       )}
 

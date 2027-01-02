@@ -638,6 +638,21 @@ html[data-player-filled] .page-scrollbar {
     box-shadow: var(--accent-glow);
 }
 
+/* The banner's Play / Resume: the darkened accent until it's selected, like
+   See all (feedback.md). Solid (mixed over the page colour, not see-through)
+   so it reads on the artwork; full accent on hover / focus. */
+.hero-actions .btn-primary {
+    background: color-mix(in srgb, var(--accent) 24%, var(--bg));
+    color: var(--accent);
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.hero-actions .btn-primary:hover,
+.hero-actions .btn-primary:focus-visible,
+.hero-actions .btn-primary.gamepad-focused {
+    background: var(--accent);
+    color: var(--on-focus);
+}
+
 .btn-secondary {
     background: color-mix(in srgb, var(--text) 8%, transparent);
     color: var(--text);
@@ -5404,9 +5419,15 @@ html[data-win-titlebar][data-maximized] .main {
         transform 0.15s;
 }
 
+/* One ring, round the picture only, in the accent (feedback.md): the
+   controller's ring round the whole tile (picture + name) is dropped. */
+.profile-tile.gamepad-focused {
+    box-shadow: none !important;
+}
 .profile-tile:hover .profile-tile-avatar,
-.profile-tile:focus-visible .profile-tile-avatar {
-    box-shadow: 0 0 0 0.1875rem var(--text);
+.profile-tile:focus-visible .profile-tile-avatar,
+.profile-tile.gamepad-focused .profile-tile-avatar {
+    box-shadow: 0 0 0 var(--ring-width) var(--focus-ring);
     transform: scale(1.04);
 }
 
@@ -6860,6 +6881,125 @@ button.search-result {
 
 .row-page .cards-grid {
     padding: 1.5rem 3rem 0;
+}
+
+/* ── Actor page (feedback.md): photo + details, then their titles ── */
+.person-page {
+    padding: 2rem 3rem 3rem;
+}
+
+.person-hero {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    margin-bottom: 2rem;
+}
+
+.person-photo {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 13rem;
+    aspect-ratio: 2 / 3;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    font-family: var(--font-display);
+    font-size: 4rem;
+    color: var(--text3);
+}
+
+.person-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.person-info {
+    min-width: 0;
+    max-width: 52rem;
+}
+
+.person-name {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    line-height: 1.15;
+    margin: 0 0 0.75rem;
+    color: var(--text);
+}
+
+.person-facts {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    font-size: 0.875rem;
+    color: var(--text2);
+}
+
+.person-bio {
+    margin: 0 0 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: var(--text2);
+    white-space: pre-line;
+}
+
+.person-bio--folded {
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.person-credits-title {
+    margin-bottom: 1rem;
+}
+
+/* The wrapper only carries data-focus-initial: the grid lays out the cards. */
+.person-credit {
+    display: contents;
+}
+
+/* Cast & crew cards are buttons (to the actor page): the ring goes round
+   the round photo, in the accent, not round the whole card. */
+button.cast-person {
+    background: none;
+    border: 0;
+    padding: 0.25rem;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border-radius: var(--radius);
+}
+
+button.cast-person.gamepad-focused {
+    box-shadow: none !important;
+}
+
+button.cast-person:focus-visible {
+    outline: none;
+}
+
+button.cast-person .cast-person-photo {
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+button.cast-person:hover .cast-person-photo,
+button.cast-person:focus-visible .cast-person-photo,
+button.cast-person.gamepad-focused .cast-person-photo {
+    box-shadow: 0 0 0 var(--ring-width) var(--focus-ring);
+    transform: scale(1.05);
+}
+
+button.cast-person:hover .cast-person-name,
+button.cast-person:focus-visible .cast-person-name,
+button.cast-person.gamepad-focused .cast-person-name {
+    color: var(--accent);
 }
 
 /* See all's search field, type tabs and filter bar (feedback.md): in line

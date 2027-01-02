@@ -1290,6 +1290,21 @@
     "cast": "Cast",
     "empty": "No cast information available."
   },
+  "person": {
+    "knownFor": "Known for {{dept}}",
+    "born": "Born {{date}}",
+    "bornIn": "Born {{date}} in {{place}}",
+    "died": "Died {{date}}",
+    "age": "Age {{age}}",
+    "agedAtDeath": "Aged {{age}}",
+    "more": "More",
+    "less": "Less",
+    "credits_one": "{{count}} title",
+    "credits_other": "{{count}} titles",
+    "noCredits": "No titles listed for this person.",
+    "error": "Couldn't load this person.",
+    "offline": "You're offline. Their titles will show when you're back online."
+  },
   "trailer": {
     "loading": "Loading trailer…",
     "allFailed": "All Invidious instances failed. Try setting a custom instance in Settings.",

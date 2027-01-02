@@ -65,6 +65,7 @@ Keyboard / mouse: Enter = A · Esc / Backspace / mouse Back button = B · Shift+
 
 ## 1. Profiles and gates (PINs, kids, age limits)
 - [ ] 🖱 [ ] 🎮 Multiple profiles → the picker shows on launch; choosing one opens it.
+- [ ] 🖱 [ ] 🎮 Profile picker ("Who's watching?"): hovering or moving onto a profile puts the accent-coloured ring round its **picture** only. No box round the picture and name together. 🎮: the same ring follows the D-pad; every theme shows it in its accent.
 - [ ] 🖱 [ ] 🎮 Adult profile with a PIN → the PIN is asked on pick; a wrong PIN is refused; the right one enters.
 - [ ] 🖱 [ ] 🎮 Kid profile: can't set its own PIN.
 - [ ] 🖱 [ ] 🎮 Kid profile: the age limit / rating country can't be changed without an adult PIN (unlocked once per session).
@@ -111,6 +112,9 @@ Keyboard / mouse: Enter = A · Esc / Backspace / mouse Back button = B · Shift+
 - [ ] 🖱 [ ] 🎮 Settings → This profile → Home & library → row order/visibility/style saves by itself (no Save Layout button) → Home reflects it.
 - [ ] 🖱 [ ] 🎮 Offline: an offline card with Retry, and your local rows still show.
 - [ ] 🖱 [ ] 🎮 The spotlight's primary button reads the smart label (Play / Resume · N min left / Watch again) and **plays**.
+- [ ] 🖱 [ ] 🎮 The spotlight's **Play / Resume** button is the darkened accent (like the See all pill: accent text and border on a dark accent fill) until it's selected. Hovering it, or moving the ring onto it, fills it with the full accent.
+- [ ] 🖱 [ ] 🎮 🎮/⌨: open a card from any shelf (the first, a middle one, the second row of a shelf), then press Back / Esc. The ring is back on that card and the view is centred on its shelf, with no offset after the page settles (about 2 s).
+- [ ] 🖱 [ ] 🎮 🎮/⌨: a shelf with only one or two cards (to the left) is never skipped. From the far-right card of the shelf above, DOWN lands on its closest card. UP from the far-right card of the shelf below lands there too.
 - [ ] 🖱 [ ] 🎮 Settings → Home & library → row order: each row has **Move up / Move down** buttons (pad-friendly) as well as drag.
 
 ## 3. Quick-actions menu (new, WP1) — every surface
@@ -154,6 +158,11 @@ Open it on each surface: **right-click**, **Shift+F10** or the **ContextMenu key
 - [ ] 🖱 [ ] 🎮 No page "Back" button; global Back (B / Esc / Backspace / mouse back) returns to where you came from, never pushing Home.
 - [ ] 🖱 [ ] 🎮 The trailer plays, is locked when restricted, and closes on Esc/B.
 - [ ] 🖱 [ ] 🎮 The Cast modal opens and closes.
+- [ ] 🖱 [ ] 🎮 In the Cast modal (movie and series pages) every person is a button. Hover / the ring puts an accent ring round their round photo, and their name turns accent. 🎮: the D-pad moves person to person; the list scrolls to keep the ring in view.
+- [ ] 🖱 [ ] 🎮 Click / A on a person → their **actor page**. It shows their photo, name, and details (Known for …, Born … in …, Age / Died). It shows their biography, folded to a few lines with **More / Less** when it's long. Then **N titles**: every movie and show they're in or worked on, once each, **newest first**, undated ones last. Talk and news shows are left out. Each card shows the year and their role(s), e.g. "1999 · Neo, Stunts". 🎮: the ring starts on the first title.
+- [ ] 🖱 [ ] 🎮 An actor page's card opens that title's details page; Back returns to the actor page. Back again returns to the details page with the cast list still open, on that person (🎮: the ring is on them). Esc / B then closes the list. A fresh visit to the same title starts with the list closed.
+- [ ] 🖱 [ ] 🎮 Kid profile: an actor page marks over-age titles with the 🔒 badge, as search does, and opening one shows it **Restricted**.
+- [ ] 🖱 [ ] 🎮 An actor page offline shows an offline card. If loading fails, it shows an error card with Retry.
 - [ ] 🖱 [ ] 🎮 Collection row (sequels) shows; its cards open; its quick actions work.
 - [ ] 🖱 [ ] 🎮 Age-rating pill shows; restricted titles are blocked.
 - [ ] 🖱 [ ] 🎮 Unreleased → **Unreleased** (disabled).

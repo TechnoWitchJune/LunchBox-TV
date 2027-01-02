@@ -790,6 +790,21 @@
     "cast": "",
     "empty": ""
   },
+  "person": {
+    "knownFor": "Bekannt für {{dept}}",
+    "born": "Geboren am {{date}}",
+    "bornIn": "Geboren am {{date}} in {{place}}",
+    "died": "Gestorben am {{date}}",
+    "age": "{{age}} Jahre",
+    "agedAtDeath": "Wurde {{age}} Jahre alt",
+    "more": "Mehr",
+    "less": "Weniger",
+    "credits_one": "{{count}} Titel",
+    "credits_other": "{{count}} Titel",
+    "noCredits": "Keine Titel für diese Person.",
+    "error": "Diese Person konnte nicht geladen werden.",
+    "offline": "Du bist offline. Die Titel erscheinen, sobald du wieder online bist."
+  },
   "trailer": {
     "loading": "",
     "allFailed": "",

@@ -54,7 +54,7 @@ import {
   getAgeLimitSetting,
   getRatingCountry,
 } from "../utils/ageRating";
-import CastModal from "../components/CastModal";
+import CastModal, { castReopens } from "../components/CastModal";
 import { useCredits } from "../utils/useCredits";
 import { useSourceId } from "../utils/useSourceId";
 import Player from "../components/player/Player";
@@ -368,6 +368,7 @@ export default function TVPage({
   downloads,
   onGoToDownloads,
   onEpisodeChange,
+  onOpenPerson,
 }) {
   const { t } = useTranslation();
   const [details, setDetails] = useState(null);
@@ -385,7 +386,8 @@ export default function TVPage({
   const [showDownload, setShowDownload] = useState(false);
   const [trailerKey, setTrailerKey] = useState(null);
   const [showTrailer, setShowTrailer] = useState(false);
-  const [showCast, setShowCast] = useState(false);
+  // Open again on Back from an actor page opened from it.
+  const [showCast, setShowCast] = useState(castReopens);
   const credits = useCredits("tv", item.id, apiKey);
   // Accent colour + subtitle lang come from App-level state (via props),
   // so they are always fresh after Settings save without any extra storage reads.
@@ -2374,6 +2376,7 @@ export default function TVPage({
           creators={details?.created_by || []}
           title={title}
           onClose={() => setShowCast(false)}
+          onOpenPerson={onOpenPerson}
         />
       )}
 

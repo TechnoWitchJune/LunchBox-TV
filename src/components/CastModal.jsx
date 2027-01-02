@@ -1,7 +1,24 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useDialog } from "../utils/useDialog";
 import { useTranslation } from "react-i18next";
 import { imgUrl } from "../utils/api";
+import { getRouter, current } from "../router";
+
+// Back from an actor page reopens the cast list it was opened from, on
+// that visit of the details page only (router entry key): a fresh visit to
+// the same title starts closed.
+let reopenFor = null;
+const visitKey = () => {
+  try {
+    return current(getRouter().getState())?.key ?? null;
+  } catch {
+    return null;
+  }
+};
+/** Should this details page open with its cast list showing? */
+export const castReopens = () => reopenFor !== null && reopenFor === visitKey();
+const markReopen = () => (reopenFor = visitKey());
+const clearReopen = () => (reopenFor = null);
 
 const normalizeCastPerson = (person) => {
   if (Array.isArray(person.roles)) {
@@ -59,12 +76,17 @@ const getWriters = (crew) => {
   );
 };
 
-function PersonCard({ person }) {
+function PersonCard({ person, section, onPick }) {
   const subtitle =
     person.characterList?.join(", ") || person.jobList?.join(", ") || "";
 
   return (
-    <div className="cast-person">
+    <button
+      type="button"
+      className="cast-person"
+      data-focus-key={`cast-${section}-${person.id}`}
+      onClick={() => onPick(person)}
+    >
       {person.profile_path ? (
         <img
           src={imgUrl(person.profile_path, "w185")}
@@ -79,18 +101,23 @@ function PersonCard({ person }) {
       )}
       <div className="cast-person-name">{person.name}</div>
       <div className="cast-person-character">{subtitle}</div>
-    </div>
+    </button>
   );
 }
 
-function Section({ title, people, limit }) {
+function Section({ id, title, people, limit, onPick }) {
   if (!people.length) return null;
   return (
     <div className="cast-section">
       <div className="cast-section-title">{title}</div>
       <div className="cast-grid">
         {people.slice(0, limit).map((person) => (
-          <PersonCard key={person.id} person={person} />
+          <PersonCard
+            key={person.id}
+            person={person}
+            section={id}
+            onPick={onPick}
+          />
         ))}
       </div>
     </div>
@@ -98,12 +125,17 @@ function Section({ title, people, limit }) {
 }
 
 export default function CastModal({
-  onClose,
+  onClose: close,
+  onOpenPerson,
   cast = [],
   crew = [],
   creators = [],
   title,
 }) {
+  const onClose = useCallback(() => {
+    clearReopen();
+    close();
+  }, [close]);
   const dialogRef = useDialog(onClose);
   const { t } = useTranslation();
   useEffect(() => {
@@ -130,6 +162,18 @@ export default function CastModal({
     [cast],
   );
 
+  // A person opens their actor page; Back comes back to this list.
+  const pick = (person) => {
+    if (!onOpenPerson) return;
+    markReopen();
+    close();
+    onOpenPerson({
+      id: person.id,
+      name: person.name,
+      profile_path: person.profile_path || null,
+    });
+  };
+
   return (
     <div ref={dialogRef} className="cast-overlay" onClick={onClose}>
       <div
@@ -151,11 +195,31 @@ export default function CastModal({
         </div>
 
         <div className="cast-modal-body">
-          <Section title={t("cast.creators")} people={creators} limit={4} />
-          <Section title={t("cast.directors")} people={directors} limit={4} />
-          <Section title={t("cast.writers")} people={writers} limit={4} />
+          <Section
+            id="creators"
+            onPick={pick}
+            title={t("cast.creators")}
+            people={creators}
+            limit={4}
+          />
+          <Section
+            id="directors"
+            onPick={pick}
+            title={t("cast.directors")}
+            people={directors}
+            limit={4}
+          />
+          <Section
+            id="writers"
+            onPick={pick}
+            title={t("cast.writers")}
+            people={writers}
+            limit={4}
+          />
           {normalizedCast.length > 0 ? (
             <Section
+              id="cast"
+              onPick={pick}
               title={t("cast.cast")}
               people={normalizedCast}
               limit={20}

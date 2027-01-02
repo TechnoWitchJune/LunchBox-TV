@@ -199,7 +199,17 @@ function describe(el) {
 
 function resolve(desc) {
   if (!desc) return null;
-  if (desc.root && desc.root !== getScopeRoot()) return null;
+  const scopeRoot = getScopeRoot();
+  if (desc.root && desc.root !== scopeRoot) {
+    // The dialog it was in has gone and one is open again (a cast list
+    // reopened on Back from an actor page): only the same keyed item.
+    if (!desc.key || desc.root.isConnected || scopeRoot === document)
+      return null;
+    return (
+      getCandidates(scopeRoot).find((c) => c.dataset.focusKey === desc.key) ||
+      null
+    );
+  }
   const scope = desc.row ? rowById(desc.row) : getScopeRoot();
   if (!scope) return null;
   const all = getCandidates(scope);
@@ -353,10 +363,21 @@ function scrollToRing(el) {
       behavior: "smooth",
     });
   if (!shelf) return nearest();
+  const m = ringMove(el);
+  if (!m) return nearest();
+  animateScroll(m.sc, m.sc.scrollTop + m.delta);
+}
+
+/** How far the page should scroll to put `el`'s shelf in its place
+ *  (centred, or under the header if it's too tall): { sc, delta }, or null
+ *  when it isn't in a shelf on a scrolling page. */
+function ringMove(el) {
+  const shelf = el.closest("[data-focus-shelf]");
+  if (!shelf) return null;
   let sc = shelf.parentElement;
   while (sc && !scrollsY(sc)) sc = sc.parentElement;
-  if (!sc) return nearest();
-  if (shelf.dataset.focusShelf === "top") return animateScroll(sc, 0);
+  if (!sc) return null;
+  if (shelf.dataset.focusShelf === "top") return { sc, delta: -sc.scrollTop };
   // What the sticky header and the hint footer leave visible (scroll-padding).
   const cs = getComputedStyle(sc);
   const box = sc.getBoundingClientRect();
@@ -374,7 +395,42 @@ function scrollToRing(el) {
     const r = el.getBoundingClientRect();
     if (r.bottom - delta > visBottom) delta = r.bottom - visBottom;
   }
-  animateScroll(sc, sc.scrollTop + delta);
+  // Clamped to what the page can scroll.
+  const max = sc.scrollHeight - sc.clientHeight;
+  const to = Math.max(0, Math.min(max, sc.scrollTop + delta));
+  return { sc, delta: to - sc.scrollTop };
+}
+
+// After Back puts the ring back on a shelf, the page is still settling:
+// the card size is measured (useShelfFit), shelves above fill in, the hint
+// footer comes back. Each moves the shelf off centre (31 px seen), so keep it centred while
+// the page settles (about 2.5 s), until the ring moves.
+const SETTLE_MS = 2500;
+let settleStop = null;
+function keepCentredWhileSettling(el) {
+  settleStop?.();
+  if (
+    !el?.closest?.("[data-focus-shelf]") ||
+    typeof requestAnimationFrame !== "function"
+  )
+    return;
+  const t0 = performance.now();
+  let frame = 0;
+  const tick = (now) => {
+    if (currentEl !== el || !el.isConnected || now - t0 > SETTLE_MS)
+      return stop();
+    // Not while a scroll is animating (it's on its way there).
+    const m = !shelfAnim && ringMove(el);
+    if (m && Math.abs(m.delta) > 2)
+      animateScroll(m.sc, m.sc.scrollTop + m.delta);
+    frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+  function stop() {
+    cancelAnimationFrame(frame);
+    if (settleStop === stop) settleStop = null;
+  }
+  settleStop = stop;
 }
 
 /** The ring's element if it's on screen, without side effects (renders). */
@@ -575,6 +631,14 @@ function nextTarget(from, dir, candidates) {
   for (const t of tiers)
     if ((hit = spatialTarget(fromRect, withRects(t), dir))) break;
   if (!hit) return null;
+  // Up / down never skips a shelf. A short shelf (a card or two, off to
+  // one side) scores worse than the one past it, straight below. So if a
+  // shelf lies between us and the hit, go into the nearest one instead, at
+  // its card closest across (feedback.md: short shelves).
+  if (dirAxis(dir) === "y") {
+    const near = shelfBetween(from, fromRect, hit.el, tiers[0], dir);
+    if (near) hit = near;
+  }
   // Down into the next shelf lands on its tiles, not the See all in its
   // header ("See all" is up from its own tiles): it can sit straight below
   // a tile when the shelf above is narrower, and would knock the column
@@ -594,6 +658,44 @@ function nextTarget(from, dir, candidates) {
   const into = rowOf(hit.el);
   if (dirAxis(dir) === "y" && into && rowAxis(into) === "x") return hit.el;
   return enter(hit.el, row, candidates);
+}
+
+/**
+ * The nearest shelf ahead of `from` that the up / down hit `hitEl` would skip
+ * over, as its best item `{ el, rect }` (a tile rather than its header's See
+ * all), or null when nothing lies between.
+ */
+function shelfBetween(from, fromRect, hitEl, pool, dir) {
+  const sign = AXES[dir][1];
+  const hitShelf = hitEl.closest(SHELF);
+  const hitRect = (hitShelf || hitEl).getBoundingClientRect();
+  // How far ahead a rect's near edge is; negative = not past it.
+  const lead = (r) =>
+    sign > 0 ? r.top - fromRect.bottom : fromRect.top - r.bottom;
+  const hitLead = lead(hitRect);
+  const byShelf = new Map();
+  for (const c of pool) {
+    const shelf = c.closest(SHELF);
+    if (!shelf || shelf === hitShelf || shelf.contains(from)) continue;
+    if (!byShelf.has(shelf)) byShelf.set(shelf, []);
+    byShelf.get(shelf).push(c);
+  }
+  let best = null;
+  let bestLead = Infinity;
+  for (const shelf of byShelf.keys()) {
+    const r = shelf.getBoundingClientRect();
+    const l = lead(r);
+    if (l < -0.5 * r.height || l >= hitLead || l >= bestLead) continue;
+    best = shelf;
+    bestLead = l;
+  }
+  if (!best) return null;
+  const items = byShelf.get(best);
+  const tiles = items.filter((c) => !c.closest("[data-see-all]"));
+  return (
+    spatialTarget(fromRect, withRects(tiles.length ? tiles : items), dir) ||
+    null
+  );
 }
 
 /** Moving onto `el` from `fromRow`: entering a new row lands where you were
@@ -810,8 +912,10 @@ export function ensureInitialFocus() {
  */
 export function setFocusRoute(key, liveKeys = null) {
   if (key === routeKey) return;
-  // The ring was showing (pad or keyboard, not the mouse): bring it back.
-  const padInUse = !!currentEl && getInputDevice() !== "mouse";
+  // The ring was showing (pad or keyboard, not the mouse), or was about to
+  // (Back pressed before the last page's ring came up): bring it back.
+  const padInUse =
+    (!!currentEl || !!pendingRestore) && getInputDevice() !== "mouse";
   cancelRestore();
   clearHighlight();
   currentEl = null;
@@ -839,6 +943,7 @@ export function setFocusRoute(key, liveKeys = null) {
     const content = cands.some((c) => !c.closest("[data-focus-noinitial]"));
     if (el || (content && waited > 1500) || waited > 6000) {
       setGamepadFocus(el || pickInitial(cands));
+      if (el) keepCentredWhileSettling(currentEl);
       return;
     }
     pendingRestore = requestAnimationFrame(attempt);

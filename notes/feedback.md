@@ -5,6 +5,7 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Modify this file by cutting the implemented bullet point from the "Build" section to "Done" section. Do not change anything else.
 
 ## Build
+
 ## Do not Build
 - Add updater support to the program
 - Change default settings in app
@@ -54,3 +55,8 @@ This document is a list of feedback I'd like you to implement, divided into two 
 - Clicking/Selecting any of the buttons on sort/show/the filters on the search results page looks weird, both with mouse and gamepad. It flashes and is jumpy going back and forth between colored accent and faded accent. Identify what they both look like to fix them.
 - Pressing down on the 2nd or 4th media item in a carousel grid selects the 3rd item still instead of selecting the one in the next row down.
 - When an element in a row on the home screen is selected, including the "See All", medias, arrow buttons, center the currently selected shelf in the middle of the visible view. Do this via the existing transition speed/animation when changing the selected control. For the shelf on the bottom and the banner on the top, have the view scroll to the bottom/top respectively.
+- On the user profile select screen, the selected profile is selected with a white outline around the profile picture and an accented color outline around the profile picture and name. This messy, remove profile+name selection and recolor the outline around the profile picture to be the accent color.
+- Make the play/resume button on the home banner be the darkened accent color when not selected (like SEE ALL)
+- When you click a media grid on a shelf, and then hit the back button, your view is returned to the shelf, but it is not centered. Ensure when hitting the back button to return to a shelf, it is centered correctly on the shelf
+- When using the controller/arrow keys to scroll to a new shelf with a small number of media (ex. 1), navigation will skip past the shelf if there is no media on the shelf directly below/above it. Change it so if there is no media on the next shelf vertical of the currently selected media, it instead selects the closest media horizontally on the next shelf instead of skipping over the shelf.
+- Cast lists are not controller navigable. We should be able to scroll with a controller on these pages. Question: Does TMDB have functionality to create an actor page? If so, I would like the following: The Cast list page is able to be navigable with a controller, with an accented color outline around the currently selected actor. On selecting an actor, it will take you to an actor info page that will display a photo, information on the actor, and the list of media they are in chronologically from most recent descending. The user will be able to click into one of these medias to go to that media's details page.
