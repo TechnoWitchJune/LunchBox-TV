@@ -137,7 +137,7 @@ describe("signatures", () => {
     expect(verifySignature(text, "not base64!!", [pub])).toBe(false);
     expect(verifySignature(text, null, ["garbage"])).toBe(false);
     const rsa = crypto
-      .generateKeyPairSync("rsa", { modulusLength: 1024 })
+      .generateKeyPairSync("rsa", { modulusLength: 2048 })
       .publicKey.export({ format: "der", type: "spki" })
       .toString("base64");
     expect(verifySignature(text, sign(text, privateKey), [rsa])).toBe(false);
