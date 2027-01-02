@@ -81,6 +81,22 @@ describe("hintsFor", () => {
     ).toContain("LB RB hints.scrollRow");
   });
 
+  it("in a Home shelf with See all: X (□, Y, Shift+Enter) opens it, not in a dialog", () => {
+    const ctx = { focus: { select: "x" }, seeAll: true };
+    expect(show(ctx)).toEqual([
+      "A x",
+      "X hints.seeAll",
+      "Y hints.search",
+      "+ hints.menu",
+    ]);
+    expect(show({ ...ctx, family: "ps" })).toContain("□ hints.seeAll");
+    expect(show({ ...ctx, family: "nintendo" })).toContain("Y hints.seeAll");
+    expect(show({ ...ctx, device: "keyboard" })).toContain(
+      "Shift+Enter hints.seeAll",
+    );
+    expect(show({ ...ctx, dialog: true })).not.toContain("X hints.seeAll");
+  });
+
   it("in the side menu: B closes it, no Start hint", () => {
     expect(
       show({ focus: { select: "x" }, rail: true, canGoBack: true }),
@@ -92,6 +108,40 @@ describe("hintsFor", () => {
       "A hints.playPause",
       "B hints.exitPlayer",
     ]);
+  });
+});
+
+describe("hintsFor: search results", () => {
+  it("pad: B goes back to the top (the field), not Back", () => {
+    const h = show({ backTop: true, canGoBack: true, focus: { select: "x" } });
+    expect(h).toContain("B hints.backToTop");
+    expect(h).not.toContain("B hints.back");
+  });
+  it("keyboard: Esc Back to top", () => {
+    expect(
+      show({ device: "keyboard", backTop: true, canGoBack: true }),
+    ).toContain("Esc hints.backToTop");
+  });
+});
+
+describe("hintsFor: the controller's search", () => {
+  it("pad: key or result, X delete, Y space, + search, B close", () => {
+    expect(
+      show({ tvSearch: true, dialog: true, focus: { select: "hints.key" } }),
+    ).toEqual([
+      "A hints.key",
+      "X hints.backspace",
+      "Y hints.space",
+      "+ hints.search",
+      "B hints.close",
+    ]);
+    expect(
+      show({
+        tvSearch: true,
+        dialog: true,
+        focus: { select: "hints.open" },
+      })[0],
+    ).toBe("A hints.open");
   });
 });
 

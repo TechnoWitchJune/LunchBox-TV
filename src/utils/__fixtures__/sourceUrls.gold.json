@@ -1,0 +1,182 @@
+{
+  "vidsrc": {
+    "movie": "https://vidsrc.to/embed/movie/603",
+    "movieColorLang": "https://vidsrc.to/embed/movie/603?startAt=30",
+    "tv": "https://vidsrc.to/embed/tv/1399/2/5",
+    "tvIds": "https://vidsrc.to/embed/tv/1399/2/5",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": true,
+      "skip": false,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "VidSrc",
+      "tag": null,
+      "note": null
+    }
+  },
+  "vidfast": {
+    "movie": "https://vidfast.vc/movie/603?autoPlay=true&poster=true&title=true&pip=hide",
+    "movieColorLang": "https://vidfast.vc/movie/603?autoPlay=true&poster=true&title=true&pip=hide&theme=e50914&sub=en&startAt=30",
+    "tv": "https://vidfast.vc/tv/1399/2/5?autoPlay=true&poster=true&title=true&pip=hide",
+    "tvIds": "https://vidfast.vc/tv/1399/2/5?autoPlay=true&poster=true&title=true&pip=hide&theme=e50914&sub=de",
+    "anime": null,
+    "flags": {
+      "cleanUa": true,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": false,
+      "skip": false,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "Vidfast",
+      "tag": null,
+      "note": null
+    }
+  },
+  "cinelite": {
+    "movie": "https://embed.cinelite.st/603?nosuggestionui=true",
+    "movieColorLang": "https://embed.cinelite.st/603?nosuggestionui=true&color=e50914&startAt=30",
+    "tv": "https://embed.cinelite.st/1399/2/5?nosuggestionui=true",
+    "tvIds": "https://embed.cinelite.st/1399/2/5?nosuggestionui=true&color=e50914",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": false,
+      "frames": false,
+      "skip": false,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "CineLite",
+      "tag": null,
+      "note": null
+    }
+  },
+  "aether": {
+    "movie": "https://aether.st/media/tmdb-movie-603",
+    "movieColorLang": "https://aether.st/media/tmdb-movie-603?startAt=30",
+    "tv": "https://aether.st/media/tmdb-tv-1399",
+    "tvIds": "https://aether.st/media/tmdb-tv-1399/3624/63071",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": false,
+      "skip": false,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "Aether",
+      "tag": null,
+      "note": "Multi Lang"
+    }
+  },
+  "vidrift": {
+    "movie": "https://embed.vidrift.net/embed/movie/603?title=true&hide=next%2Cepisodes%2Ccast",
+    "movieColorLang": "https://embed.vidrift.net/embed/movie/603?title=true&hide=next%2Cepisodes%2Ccast&brandColor=e50914&sub=en&startAt=30",
+    "tv": "https://embed.vidrift.net/embed/tv/1399/2/5?title=true&hide=next%2Cepisodes%2Ccast",
+    "tvIds": "https://embed.vidrift.net/embed/tv/1399/2/5?title=true&hide=next%2Cepisodes%2Ccast&brandColor=e50914&sub=de",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": false,
+      "skip": false,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "Vidrift",
+      "tag": null,
+      "note": "Multi Lang, Anime ✓"
+    }
+  },
+  "vidnest": {
+    "movie": "https://vidnest.org/movie/603",
+    "movieColorLang": "https://vidnest.org/movie/603?startAt=30",
+    "tv": "https://vidnest.org/tv/1399/2/5",
+    "tvIds": "https://vidnest.org/tv/1399/2/5",
+    "anime": "https://vidnest.org/anime/154587/3/dub?a=1",
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": false,
+      "skip": false,
+      "async": false,
+      "anime": true,
+      "animeCap": true,
+      "label": "Vidnest",
+      "tag": null,
+      "note": "Anime ✓"
+    }
+  },
+  "devideosrc": {
+    "movie": "https://devideosrc.co/custom/movie/603?autoplay=1&muted=0",
+    "movieColorLang": "https://devideosrc.co/custom/movie/603?autoplay=1&muted=0&color=%23e50914&startAt=30",
+    "tv": "https://devideosrc.co/custom/serial/1399/2/5?autoplay=1&muted=0",
+    "tvIds": "https://devideosrc.co/custom/serial/1399/2/5?autoplay=1&muted=0&color=%23e50914",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "imdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": true,
+      "skip": true,
+      "async": false,
+      "anime": false,
+      "animeCap": false,
+      "label": "DeVideoSrc",
+      "tag": null,
+      "note": "🇩🇪"
+    }
+  },
+  "hianime": {
+    "movie": "https://hianime.at/",
+    "movieColorLang": "https://hianime.at/?startAt=30",
+    "tv": "https://hianime.at/",
+    "tvIds": "https://hianime.at/",
+    "anime": null,
+    "flags": {
+      "cleanUa": false,
+      "idType": "tmdb",
+      "movieOnly": false,
+      "prog": true,
+      "frames": false,
+      "skip": false,
+      "async": true,
+      "anime": false,
+      "animeCap": true,
+      "label": "HiAnime",
+      "tag": "ANIME",
+      "note": null
+    }
+  },
+  "__intercept": ["vidsrc", "devideosrc"],
+  "__next": [
+    "vidfast",
+    "cinelite",
+    "aether",
+    "vidrift",
+    "vidnest",
+    "devideosrc",
+    "vidsrc",
+    "vidsrc"
+  ],
+  "__unknown": "https://vidsrc.to/embed/movie/1"
+}

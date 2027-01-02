@@ -10,6 +10,11 @@ import brand from "../brand.json";
 
 export const POWER_OPTIONS = ["logout", "exit", "sleep", "restart", "shutdown"];
 
+/** The profile picker's Power button: no profile is open, so no Log out. */
+export const PICKER_POWER_OPTIONS = POWER_OPTIONS.filter(
+  (id) => id !== "logout",
+);
+
 /** Choices that run straight away; everything else asks first. */
 const NO_CONFIRM = new Set(["logout"]);
 
@@ -18,8 +23,13 @@ const NO_CONFIRM = new Set(["logout"]);
  * Log out · Exit LunchBox TV · Sleep · Restart · Shut down. Log out goes
  * straight back to the profile picker; every other choice asks first.
  * A dialog (useDialog): the pad stays inside it and B closes it.
+ * `options` narrows the list (the profile picker leaves out Log out).
  */
-export default function PowerMenu({ onClose, returnFocus }) {
+export default function PowerMenu({
+  onClose,
+  returnFocus,
+  options = POWER_OPTIONS,
+}) {
   const { t } = useTranslation();
   const ref = useRef(null);
   const [confirm, setConfirm] = useState(null); // option id
@@ -88,7 +98,7 @@ export default function PowerMenu({ onClose, returnFocus }) {
           {/* No ✕ (feedback.md): Esc / B or a click outside close it. */}
           <span className="qa-menu-title">{t("power.title")}</span>
         </div>
-        {POWER_OPTIONS.map((id) => (
+        {options.map((id) => (
           <button
             key={id}
             type="button"

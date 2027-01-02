@@ -142,7 +142,8 @@ export const STORAGE_KEYS = {
   // % per edge, 0–10. A new key: the old "overscan" was autosaved at the
   // former 5% default by any Appearance change, so it isn't a real choice.
   OVERSCAN: "tvOverscan",
-  COMPACT_MODE: "compactMode",
+  COMPACT_MODE: "compactMode", // legacy switch, read once by cardsPerRow
+  CARDS_PER_ROW: "cardsPerRow", // 5–9 title cards per row (this device)
   REDUCE_ANIMATIONS: "reduceAnimations",
   LIBRARY_SORT: "librarySort",
   HISTORY_ENABLED: "historyEnabled",
@@ -174,6 +175,26 @@ export const STORAGE_KEYS = {
   DISCORD_RPC_SHOW_BUTTON: "discordRpcShowButton",
   // Controller / gamepad navigation
   GAMEPAD_ENABLED: "gamepadEnabled",
+  // { [sourceId]: { ok, fail, ms } }: how often each source gave a stream
+  HARVEST_STATS: "harvestStats",
+  // { [titleKey]: sourceId }: the source that gave this title's stream
+  HARVEST_MEMORY: "harvestMemory",
+  // Our own player (Phase 4 WP3/WP7). Device: volume, mute, default quality
+  // ("auto" | "max" | "720"). Profile: subtitle choice and style, timing
+  // offsets per title, audio preference, "Still watching?" after N episodes.
+  PLAYER_BACKEND: "playerBackend", // "direct" (default) | "web"
+  PLAYER_VOLUME: "playerVolume",
+  PLAYER_MUTED: "playerMuted",
+  PLAYER_QUALITY: "playerQuality",
+  PLAYER_SUB_PREF: "playerSubPref", // "off" | language code
+  PLAYER_SUB_STYLE: "playerSubStyle", // { size, color, background, position }
+  PLAYER_SUB_OFFSETS: "playerSubOffsets", // { [titleKey]: seconds }
+  PLAYER_AUDIO_ORIGINAL: "playerAudioOriginal", // prefer the original audio
+  PLAYER_SUBS_ALWAYS: "playerSubsAlways", // true: start every video with subtitles
+  PLAYER_PRESEARCH_DETAILS: "playerPreSearchDetails", // false: off (device)
+  PLAYER_PRESEARCH_NEXT: "playerPreSearchNext", // false: off (device)
+  PLAYER_BETTER_MIN: "playerBetterMin", // Find a better stream's minimum, p (0 = any; device)
+  STILL_WATCHING_AFTER: "stillWatchingAfter", // 0 = off, else episodes
 };
 
 export const getApiKey = () => storage.get(STORAGE_KEYS.API_KEY);
@@ -264,6 +285,8 @@ export async function clearAppCaches() {
     } catch {}
   }
   localStorage.removeItem("streambert_anilistCache");
+  localStorage.removeItem("streambert_anilistCache2");
+  localStorage.removeItem("streambert_anilistCache3");
   localStorage.removeItem("streambert_episodeGroupCache");
   localStorage.removeItem("streambert_aniskipCache");
   for (const key of Object.keys(localStorage)) {

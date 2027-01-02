@@ -45,6 +45,7 @@ const siteTweaks = require("./src/ipc/siteTweaks");
 const { installNavGuard } = require("./src/ipc/navGuard");
 const adblock = require("./src/ipc/adblock");
 const registryIpc = require("./src/ipc/registry");
+const sourceDefsIpc = require("./src/ipc/sourceDefs");
 const storageIpc = require("./src/ipc/storage");
 const downloadsIpc = require("./src/ipc/downloads");
 const downloaderInstall = require("./src/ipc/downloaderInstall");
@@ -57,6 +58,11 @@ const libraryIpc = require("./src/ipc/library");
 const playerPartitions = require("./src/ipc/playerPartitions");
 const themesIpc = require("./src/ipc/themes");
 const windowPrefs = require("./src/ipc/windowPrefs");
+const streamRelay = require("./src/ipc/streamRelay");
+
+// UI test runs (tools/drive.mjs) are silent: every page starts muted.
+if (process.env.LUNCHBOX_TEST_MUTE === "1")
+  app.on("web-contents-created", (_e, wc) => wc.setAudioMuted(true));
 
 // -- Ad/tracker block list -----------------------------------------------------
 const BLOCKED_HOSTS = [
@@ -319,8 +325,8 @@ ipcMain.on("get-clean-user-agent", (event) => {
 // window.open() on the first click and show "Remove sandboxing to enable
 // playback" when it returns null. For those hosts, hand out a real but
 // hidden, stopped window instead (window.open succeeds, nothing is shown).
-// Add a host here if another player shows the same message.
-const POPUP_STUB_HOSTS = ["vidrift.net", "vidrift.in"];
+// The hosts come from the source definitions (sources/sources.json,
+// `embed.popup_stub_hosts`, plus that source's current domain).
 
 function urlMatchesHosts(url, hosts) {
   try {
@@ -333,7 +339,7 @@ function urlMatchesHosts(url, hosts) {
 
 function installPopupHandler(wc) {
   wc.setWindowOpenHandler(() => {
-    if (!urlMatchesHosts(wc.getURL(), POPUP_STUB_HOSTS)) {
+    if (!urlMatchesHosts(wc.getURL(), sourceDefsIpc.popupStubHosts())) {
       return { action: "deny" };
     }
     return {
@@ -454,6 +460,12 @@ function setupPlayerSession(playerSession) {
     { urls: ["<all_urls>"] },
     (details, callback) => {
       const { url } = details;
+      // The stream relay's own fetches (no page behind them): Ghostery
+      // would block them for having no source page.
+      if (details.webContentsId == null && streamRelay.claim(url)) {
+        callback({});
+        return;
+      }
       if (isBlockedHost(url)) {
         blockStats.recordBlockedRequest(url);
         callback({ cancel: true });
@@ -485,13 +497,36 @@ function setupPlayerSession(playerSession) {
         callback(verdict);
         return;
       }
-      const isMedia = url.includes(".m3u8") || url.includes(".vtt");
+      const isM3u8 = url.includes(".m3u8");
+      const isFile =
+        !isM3u8 &&
+        details.resourceType === "media" &&
+        /\.(mp4|m4v|webm|mkv)(\?|$)/i.test(url);
+      const isMedia = isM3u8 || isFile || url.includes(".vtt");
       if (!isMedia) {
         callback({});
         return;
       }
       // Pass through + notify renderer
       const mw = getMainWindow();
+      if (mw && !mw.isDestroyed()) {
+        // Which page found it: the hidden pages that look for a stream
+        // (useHarvest) each listen for their own.
+        if (details.webContentsId != null)
+          mw.webContents.send("media-found", {
+            url,
+            kind: isM3u8 ? "hls" : isFile ? "file" : "vtt",
+            webContentsId: details.webContentsId,
+            // The frame that asked for it (the episode check reads its URL).
+            frameUrl: (() => {
+              try {
+                return details.frame?.url || null;
+              } catch {
+                return null;
+              }
+            })(),
+          });
+      }
       if (mw && !mw.isDestroyed()) {
         if (url.includes(".m3u8")) {
           mw.webContents.send("m3u8-found", url);
@@ -513,10 +548,21 @@ function setupPlayerSession(playerSession) {
   // Performance: the request is released immediately and recorded only once
   // per URL, so live playlists that are re-requested every few seconds add
   // no latency or repeated work.
+  // The stream relay's requests get the page's Referer / Origin / UA here
+  // (Chromium drops them from fetch()).
   playerSession.webRequest.onBeforeSendHeaders(
-    { urls: ["*://*/*.m3u8*", "*://*/*.m3u8"] },
+    { urls: ["*://*/*"] },
     (details, callback) => {
+      if (details.webContentsId == null) {
+        const add = streamRelay.claim(details.url);
+        if (add) {
+          callback({ requestHeaders: { ...details.requestHeaders, ...add } });
+          return;
+        }
+      }
       callback({ requestHeaders: details.requestHeaders });
+      if (!details.url.includes(".m3u8") && details.resourceType !== "media")
+        return;
       try {
         if (playerIpc.hasStreamMeta(details.url)) return;
         const h = details.requestHeaders || {};
@@ -538,6 +584,10 @@ function setupPlayerSession(playerSession) {
       } catch {}
     },
   );
+  playerSession.webRequest.onBeforeRedirect({ urls: ["*://*/*"] }, (d) => {
+    if (d.webContentsId == null)
+      streamRelay.followRedirect(d.url, d.redirectURL);
+  });
 }
 playerPartitions.setSetup(setupPlayerSession);
 
@@ -624,8 +674,13 @@ function createWindow() {
         // Per-site CSS (e.g. show only the player on KinoHub)
         siteTweaks.attach(wc);
         // An ad may not navigate the player to another site (Phase 3 WP0)
-        installNavGuard(wc, (from, to) =>
-          console.warn("[player] blocked off-site navigation", from, "→", to),
+        installNavGuard(wc, (from, to, o) =>
+          console.warn(
+            `[player] blocked ${o?.frame ? "an inner frame leaving" : "off-site navigation"}`,
+            from,
+            "→",
+            to,
+          ),
         );
       }
     } catch {}
@@ -697,7 +752,17 @@ discordRpc.register(ipcMain);
 libraryIpc.register(getMainWindow);
 themesIpc.register(getMainWindow);
 registryIpc.register();
+sourceDefsIpc.register();
+siteTweaks.setHostFor(sourceDefsIpc.hostFor);
 windowPrefs.register(getMainWindow);
+streamRelay.register({
+  metaFor: playerIpc.streamMetaFor,
+  isPartition: (p) => {
+    if (!playerPartitions.isPlayerPartition(p)) return false;
+    playerPartitions.ensure(p); // its hooks let the relay's requests through
+    return true;
+  },
+});
 
 // get-block-stats lives with its data
 ipcMain.handle("get-block-stats", () => blockStats.getBlockStats());
@@ -820,8 +885,13 @@ ipcMain.handle(
     // Block all popup windows from the streaming site and any nested frames
     installPopupHandler(pipWindow.webContents);
     siteTweaks.attach(pipWindow.webContents);
-    installNavGuard(pipWindow.webContents, (from, to) =>
-      console.warn("[pip] blocked off-site navigation", from, "→", to),
+    installNavGuard(pipWindow.webContents, (from, to, o) =>
+      console.warn(
+        `[pip] blocked ${o?.frame ? "an inner frame leaving" : "off-site navigation"}`,
+        from,
+        "→",
+        to,
+      ),
     );
 
     // If the site uses <webview> elements (unlikely but safe), block there too
@@ -903,6 +973,8 @@ if (!gotTheLock) {
     adblock.init();
     // FMHY registry: sync now if stale, then every 12 h (Phase 3 WP2).
     registryIpc.init();
+    // Signed source definitions: check for a newer bundle (Phase 4 WP1).
+    sourceDefsIpc.init();
     // Carry the shared pre-profiles player cookies (captcha clearances…)
     // into each profile once, before any player loads. Bounded so a slow
     // disk can't hold up startup.

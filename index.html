@@ -8,13 +8,15 @@
       bundled scripts run: no inline script, no eval, no remote code.
       connect/img stay https-wide because origins are dynamic (rotating
       Invidious instances, stream hosts, TMDB/AniList CDNs).
+      http://127.0.0.1:* is the stream relay (src/ipc/streamRelay.js: random
+      port, token in every path) that our own player plays from.
       <webview> guests are separate WebContents and are NOT governed by this
       policy (verified), so frame-src 'none' doesn't affect players.
       Player/trailer partitions have their own header handling in index.js.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://127.0.0.1:*; media-src 'self' blob: https: http://127.0.0.1:*; worker-src 'self' blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>LunchBox TV</title>
     <link rel="icon" type="image/png" href="./favicon.png" />

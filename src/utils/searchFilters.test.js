@@ -5,6 +5,7 @@ import {
   sortResults,
   effectiveSort,
   activeFilters,
+  filterLoaded,
 } from "./searchFilters";
 import { pushHistory, MAX_HISTORY } from "./searchHistory";
 import { matchRows } from "./homeRows";
@@ -293,5 +294,77 @@ describe("matchRows (spec examples)", () => {
   });
   it("trend finds both trending rows", () => {
     expect(matchRows("trend")).toEqual(["trendingMovies", "trendingTV"]);
+  });
+});
+
+describe("filterLoaded (a See all page's own list)", () => {
+  const list = [
+    {
+      id: 1,
+      media_type: "movie",
+      title: "Alpha",
+      genre_ids: [28],
+      vote_average: 8.1,
+      popularity: 5,
+      release_date: "2001-05-01",
+      original_language: "en",
+    },
+    {
+      id: 2,
+      media_type: "tv",
+      name: "Bravo",
+      genre_ids: [16],
+      vote_average: 6.5,
+      popularity: 9,
+      first_air_date: "2019-01-01",
+      original_language: "ja",
+      origin_country: ["JP"],
+    },
+    {
+      id: 3,
+      media_type: "movie",
+      title: "Charlie",
+      genre_ids: [35],
+      vote_average: 7.2,
+      popularity: 1,
+      release_date: "2015-03-01",
+      original_language: "fr",
+    },
+  ];
+  const ids = (r) => r.map((i) => i.id);
+
+  it("keeps the row's order with nothing set", () => {
+    expect(ids(filterLoaded(list))).toEqual([1, 2, 3]);
+    expect(ids(filterLoaded(list, { sort: "row" }))).toEqual([1, 2, 3]);
+  });
+
+  it("type tabs, text, filters and sorts combine", () => {
+    expect(ids(filterLoaded(list, { type: "movie" }))).toEqual([1, 3]);
+    expect(ids(filterLoaded(list, { type: "anime" }))).toEqual([2]);
+    expect(ids(filterLoaded(list, { query: "ar" }))).toEqual([3]);
+    expect(ids(filterLoaded(list, { filters: { rating: 7 } }))).toEqual([1, 3]);
+    expect(
+      ids(filterLoaded(list, { filters: { year: { from: 2010 } } })),
+    ).toEqual([2, 3]);
+    expect(ids(filterLoaded(list, { filters: { language: "fr" } }))).toEqual([
+      3,
+    ]);
+    expect(ids(filterLoaded(list, { sort: "popular" }))).toEqual([2, 1, 3]);
+    expect(ids(filterLoaded(list, { sort: "newest", type: "movie" }))).toEqual([
+      3, 1,
+    ]);
+    expect(
+      ids(filterLoaded(list, { sort: "title", filters: { rating: 7 } })),
+    ).toEqual([1, 3]);
+  });
+
+  it("hide watched uses what you watched; a person filter is ignored", () => {
+    const ctx = { watched: new Set(["movie_1"]) };
+    expect(
+      ids(filterLoaded(list, { filters: { hideWatched: true } }, ctx)),
+    ).toEqual([2, 3]);
+    expect(ids(filterLoaded(list, { filters: { person: { id: 9 } } }))).toEqual(
+      [1, 2, 3],
+    );
   });
 });

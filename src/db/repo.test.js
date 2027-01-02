@@ -634,3 +634,85 @@ describe("migration 2 (rewatch columns)", () => {
     });
   });
 });
+
+describe("remembered sources (source_cache)", () => {
+  it("stores, updates and lists a show's source stats", () => {
+    expect(
+      repo.saveSourceStats("tv:1", {
+        vidking: { ok: 2, fail: 0.5, ms: 4200 },
+        vidsrc: { ok: 0, fail: 1, ms: null },
+      }),
+    ).toBe(2);
+    repo.saveSourceStats("tv:1", {
+      vidking: { ok: 3, fail: 0.5, ms: 3900, height: 1080 },
+    });
+    const rows = repo
+      .listSourceStats()
+      .sort((a, b) => a.source_id.localeCompare(b.source_id));
+    expect(rows).toEqual([
+      {
+        title_key: "tv:1",
+        source_id: "vidking",
+        ok: 3,
+        fail: 0.5,
+        ms: 3900,
+        height: 1080,
+      },
+      {
+        title_key: "tv:1",
+        source_id: "vidsrc",
+        ok: 0,
+        fail: 1,
+        ms: null,
+        height: null,
+      },
+    ]);
+    // Synced like the rest: every write is a change record.
+    expect(changes.filter((c) => c.entity === "source_cache")).toHaveLength(3);
+  });
+
+  it("an unchanged row is not a write", () => {
+    repo.saveSourceStats("movie:5", { a: { ok: 1, fail: 0, ms: 100 } });
+    const n = changes.length;
+    expect(
+      repo.saveSourceStats("movie:5", { a: { ok: 1, fail: 0, ms: 100 } }),
+    ).toBe(0);
+    expect(changes.length).toBe(n);
+  });
+
+  it("keeps dubbed anime apart and rejects bad keys", () => {
+    repo.saveSourceStats("tv:9|dub", { a: { ok: 1, fail: 0 } });
+    expect(repo.saveSourceStats("tv:9:s1e1", { a: { ok: 1 } })).toBe(0);
+    expect(repo.saveSourceStats("tv:9", { "bad id!": { ok: 1 } })).toBe(0);
+    expect(repo.listSourceStats().map((r) => r.title_key)).toEqual([
+      "tv:9|dub",
+    ]);
+  });
+
+  it("forgets everything with tombstones", () => {
+    repo.saveSourceStats("tv:1", { a: { ok: 1 }, b: { fail: 1 } });
+    expect(repo.forgetSourceStats()).toBe(2);
+    expect(repo.listSourceStats()).toEqual([]);
+    expect(
+      changes.filter((c) => c.entity === "source_cache" && c.op === "delete"),
+    ).toHaveLength(2);
+  });
+
+  it("goes through export / import", () => {
+    repo.saveSourceStats("tv:1", { a: { ok: 2, fail: 0, ms: 50 } });
+    const bundle = repo.exportBundle();
+    const db2 = openDatabase(":memory:");
+    const repo2 = createRepo(db2, { now: () => clock });
+    repo2.importBundle(bundle);
+    expect(repo2.listSourceStats()).toEqual([
+      {
+        title_key: "tv:1",
+        source_id: "a",
+        ok: 2,
+        fail: 0,
+        ms: 50,
+        height: null,
+      },
+    ]);
+  });
+});

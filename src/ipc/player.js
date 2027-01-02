@@ -15,6 +15,7 @@ let _updateAbortController = null;
 // their SHA-256 has been resolved from the release and matched on disk. See
 // updateVerify.js for where the expected hash comes from and its limits.
 const updateVerify = require("./updateVerify");
+const { clickAt } = require("./trustedClick");
 
 async function fetchFromGitHub(url, accept) {
   const res = await fetch(url, {
@@ -60,6 +61,10 @@ const cleanHeader = (v, max = 4096) =>
 
 function hasStreamMeta(url) {
   return streamMeta.has(url);
+}
+
+function streamMetaFor(url) {
+  return streamMeta.get(url) || null;
 }
 
 function rememberStreamMeta(url, meta = {}) {
@@ -920,7 +925,8 @@ function register(getMainWindow, { writeSecretMigration }) {
               }
             } catch (e) {}
           }
-          const v = document.querySelector('video');
+          // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
           if (!v || !v.duration || v.duration === Infinity || v.paused) return null;
           if (!v._seekTracked) {
             v._seekTracked = true;
@@ -1019,23 +1025,9 @@ function register(getMainWindow, { writeSecretMigration }) {
           wc.sendInputEvent({ type: "mouseMove", x, y });
           return true;
         case "click":
-          wc.focus();
-          wc.sendInputEvent({ type: "mouseMove", x, y });
-          wc.sendInputEvent({
-            type: "mouseDown",
-            x,
-            y,
-            button: "left",
-            clickCount: 1,
-          });
-          wc.sendInputEvent({
-            type: "mouseUp",
-            x,
-            y,
-            button: "left",
-            clickCount: 1,
-          });
-          return true;
+          // Through the DevTools protocol, so it reaches play buttons in
+          // cross-site frames too (Phase 4 F2, trustedClick.js).
+          return await clickAt(wc, x, y);
         case "wheel": {
           const dy = Math.max(-2000, Math.min(2000, Number(input?.dy) || 0));
           wc.sendInputEvent({
@@ -1077,7 +1069,8 @@ function register(getMainWindow, { writeSecretMigration }) {
       };
       collect(wc.mainFrame);
       const JS = `(() => {
-        const v = document.querySelector('video');
+        // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
         if (!v || !v.duration || v.duration === Infinity) return false;
         v.currentTime = Math.min(${t}, v.duration);
         return true;
@@ -1146,7 +1139,8 @@ function registerAudioDeviceRecovery() {
         for (const ctx of ctxs) {
           try { if (ctx.state === 'suspended') await ctx.resume(); } catch {}
         }
-        const v = document.querySelector('video');
+        // The app window: our own player's video, not e.g. a trailer.
+        const v = document.querySelector('video[data-direct-video]') || document.querySelector('video');
         if (!v || v.paused) return;
         const t = v.currentTime;
         try {
@@ -1192,4 +1186,5 @@ module.exports = {
   registerAudioDeviceRecovery,
   rememberStreamMeta,
   hasStreamMeta,
+  streamMetaFor,
 };

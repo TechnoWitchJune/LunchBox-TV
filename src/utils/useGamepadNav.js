@@ -13,6 +13,8 @@ import {
   leaveRail,
   scrollByStick,
   pageRow,
+  shelfSeeAll,
+  backToTop,
   followTabStep,
 } from "./focusEngine";
 import { getRouter, current } from "../router";
@@ -46,6 +48,28 @@ function notePad(index) {
   setInputDevice("pad", padFamily(pad?.id));
 }
 
+/** D-pad left / right on an <input type="range">: one step, as the arrow keys do. */
+export function stepRange(el, dir) {
+  if (dir !== "left" && dir !== "right") return false;
+  if (!el || el.tagName !== "INPUT" || el.type !== "range" || el.disabled)
+    return false;
+  const before = el.value;
+  if (dir === "right") el.stepUp();
+  else el.stepDown();
+  if (el.value === before) return true; // at the end: stay on it
+  // React listens for "input"; set the value through the native setter so
+  // it sees the change.
+  const v = el.value;
+  el.value = before;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(
+    el,
+    v,
+  );
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  el.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
 export function useGamepadNav({
   enabled,
   onBack,
@@ -68,6 +92,12 @@ export function useGamepadNav({
       // starting point) rather than moving or clicking something unseen.
       onDirection: (dir, pad) => {
         notePad(pad);
+        // The top dialog may claim it (the player seeks while its controls
+        // are hidden).
+        if (topDialog()?.padDir?.(dir)) return;
+        // A slider (Settings › Cards per row): left / right step it, up /
+        // down leave it as usual.
+        if (stepRange(getGamepadFocus(), dir)) return;
         moveGamepadFocus(dir);
       },
       onScroll: (dy) => scrollByStick(dy),
@@ -98,6 +128,7 @@ export function useGamepadNav({
         } else if (i === BTN.B) {
           if (dismissActiveOverlay()) return;
           if (ringInRail() && leaveRail()) return;
+          if (!topDialog() && backToTop()) return; // search results → the field
           onBackRef.current?.();
         } else if (i === BTN.START) {
           if (topDialog()) return;
@@ -115,6 +146,9 @@ export function useGamepadNav({
           followTabStep();
         } else if (i === BTN.BACK) {
           onQuickActionsRef.current?.();
+        } else if (i === BTN.X) {
+          // In a Home shelf: See all (feedback.md).
+          if (!topDialog()) shelfSeeAll()?.click();
         }
       },
     },

@@ -5,7 +5,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useInputState } from "../utils/inputDevice";
-import { subscribeFocus, peekGamepadFocus } from "../utils/focusEngine";
+import {
+  subscribeFocus,
+  peekGamepadFocus,
+  shelfSeeAll,
+} from "../utils/focusEngine";
 import { subscribeDialogs, dialogCount } from "../utils/dialogStack";
 import {
   subscribePlayerGamepad,
@@ -66,10 +70,15 @@ export default function HintBar() {
       player: isPlayerGamepadActive(),
       osk: !!osk,
       oskSearch: !!osk && isSearchField(osk.target),
+      tvSearch: !!el?.closest("[data-tv-search]"),
       rail: !!el?.closest('[data-focus-row="rail"]'),
       rowPages: !!el
         ?.closest("[data-focus-row]")
         ?.querySelector("[data-focus-end]"),
+      seeAll: !!shelfSeeAll(el),
+      backTop:
+        !!el?.closest("[data-focus-back-top]") &&
+        !!document.querySelector("[data-focus-back-target]"),
     },
     t,
   );

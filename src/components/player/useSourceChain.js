@@ -2,13 +2,20 @@
 // When the source doesn't play what you picked, try the next one by itself.
 // The rules are pure (utils/sourceChain.js); this samples the webview once a
 // second through the main process (every frame, cross-origin included) and
-// switches sources with the stream's raw setter, so your own choice of
-// source in Settings is never changed. Picking a source by hand stops it.
-// The source that played a title is remembered and tried first next time.
+// switches sources with the stream's raw setter. There's no picking a source
+// by hand (Phase 4). The source that plays counts as a success on the show's
+// remembered-sources board (utils/sourceCache.js), whose best is tried first
+// next time; our player's handoff (the page that played when it gave up)
+// goes first instead.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chainOrder, judge, newAttempt } from "../../utils/sourceChain";
-import { getFailoverSource, setFailoverSource } from "../../utils/storage";
+import {
+  bestSource,
+  boardKeyFor,
+  recordResults,
+  takeEmbedHandoff,
+} from "../../utils/sourceCache";
 
 const SAMPLE_MS = 1000;
 // A sample that takes longer counts as "nothing found", so the clock (and
@@ -19,7 +26,6 @@ const withTimeout = (p) =>
     Promise.resolve(p).catch(() => null),
     new Promise((r) => setTimeout(() => r(null), SAMPLE_TIMEOUT_MS)),
   ]);
-const memoryKey = (chainKey) => `chain:${chainKey}`;
 
 /**
  * @param opts.webviewRef  the player <webview>
@@ -41,7 +47,8 @@ export function useSourceChain({
   isAnime = false,
   paused = false,
 }) {
-  const { playerSource, setPlayerSource, manualPick, m3u8Url } = stream;
+  const { playerSource, setPlayerSource, m3u8Url } = stream;
+  const boardKey = boardKeyFor(titleKey, isAnime && stream.dubMode === "dub");
   const [state, setState] = useState({ status: "off", order: [], index: 0 });
   const attempt = useRef(null);
   const nudging = useRef(false);
@@ -53,7 +60,12 @@ export function useSourceChain({
 
   const start = useCallback(() => {
     if (!chainKey) return;
-    const remembered = titleKey ? getFailoverSource(memoryKey(titleKey)) : null;
+    const remembered =
+      (titleKey && takeEmbedHandoff(titleKey)) ||
+      bestSource(
+        boardKey,
+        sources.map((s) => s.id),
+      );
     const order = chainOrder(sources, {
       start: remembered || live.current.playerSource,
       isAnime,
@@ -62,17 +74,12 @@ export function useSourceChain({
     attempt.current = newAttempt(Date.now());
     setState({ status: "trying", order, index: 0 });
     if (order[0] !== live.current.playerSource) setPlayerSource(order[0]);
-  }, [chainKey, titleKey, sources, isAnime, setPlayerSource]);
+  }, [chainKey, titleKey, boardKey, sources, isAnime, setPlayerSource]);
 
   // A new title / episode starts a new chain.
   useEffect(() => {
     start();
   }, [start]);
-
-  // A source picked by hand wins.
-  useEffect(() => {
-    if (manualPick) setState((s) => ({ ...s, status: "off" }));
-  }, [manualPick]);
 
   // Every source switch (ours or the HiAnime failover's) starts its clock.
   useEffect(() => {
@@ -138,7 +145,7 @@ export function useSourceChain({
       attempt.current = nextAttempt;
       if (verdict === "playing") {
         const id = live.current.playerSource;
-        if (titleKey) setFailoverSource(memoryKey(titleKey), id);
+        if (boardKey) recordResults(boardKey, [{ id, ok: true }]);
         setState((s) => ({ ...s, status: "playing" }));
       } else if (verdict === "failed") {
         advance();
@@ -155,7 +162,7 @@ export function useSourceChain({
       }
     }, SAMPLE_MS);
     return () => clearInterval(timer);
-  }, [state.status, paused, webviewRef, titleKey, advance]);
+  }, [state.status, paused, webviewRef, boardKey, advance]);
 
   return {
     status: state.status,

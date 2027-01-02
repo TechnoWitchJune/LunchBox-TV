@@ -6,6 +6,12 @@ import ColorPicker, { HexInput } from "../components/settings/ColorPicker";
 import GradientEditor from "../components/settings/GradientEditor";
 import Toggle from "../components/Toggle";
 import { useWindowFullscreen, setFullscreen } from "../utils/windowFullscreen";
+import {
+  readSubStyle,
+  saveSubStyle,
+  subStyleCss,
+  stillWatchingAfter,
+} from "../components/player/playerPrefs";
 import { useTranslation, Trans } from "react-i18next";
 import { UI_LANGUAGES, resolveLanguage } from "../i18n";
 import UpdateModal from "../components/UpdateModal";
@@ -17,6 +23,11 @@ import {
   clearAppCaches,
 } from "../utils/storage";
 import { clearTmdbCache } from "../utils/api";
+import {
+  forgetSourceCache,
+  onSourceCache,
+  sourceCacheSize,
+} from "../utils/sourceCache";
 import {
   ACCENT_PRESETS,
   normalizeHex,
@@ -63,7 +74,13 @@ import {
   applyOverscan,
   clampOverscan,
 } from "../utils/uiScale";
-import { SUBTITLE_LANGUAGES } from "../utils/subtitles";
+import { SUBTITLE_LANGUAGES, LANG_LABEL } from "../utils/subtitles";
+import {
+  applyCardsPerRow,
+  loadCardsPerRow,
+  CARDS_PER_ROW_MIN,
+  CARDS_PER_ROW_MAX,
+} from "../utils/cardsPerRow";
 import { DEFAULT_INVIDIOUS_BASE } from "../components/TrailerModal";
 import { RATING_COUNTRIES } from "../utils/ageRating";
 import { WarningIcon } from "../components/Icons";
@@ -72,12 +89,7 @@ import {
   UPDATE_SOURCES,
   DEFAULT_UPDATE_SOURCE,
 } from "../utils/updates";
-import {
-  HOME_ROWS,
-  loadHomeLayout,
-  loadHomeViewMode,
-  saveHomeViewMode,
-} from "../utils/homeLayout";
+import { HOME_ROWS, loadHomeLayout } from "../utils/homeLayout";
 import { collectBackupData, backupFile, restoreBackup } from "../utils/backup";
 import {
   sessionStore,
@@ -648,6 +660,644 @@ function AboutBrand() {
 
 // FMHY site list (Phase 3): when it last synced, how much it holds, Sync now.
 // Feeds the "no source played" site list and the unsafe-site block.
+// ── Our player (Phase 4 WP7) ──────────────────────────────────────────────────
+function RadioRows({ value, options, onPick, name }) {
+  return (
+    <div role="radiogroup" data-radio={name}>
+      {options.map((o, i) => (
+        <div
+          key={o.value}
+          role="radio"
+          aria-checked={value === o.value}
+          data-value={o.value}
+          {...pressable(() => onPick(o.value))}
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: "0.875rem",
+            padding: "0.75rem 0",
+            borderBottom:
+              i < options.length - 1 ? "1px solid var(--border)" : "none",
+            cursor: "pointer",
+          }}
+        >
+          <div
+            style={{
+              width: "1.125rem",
+              height: "1.125rem",
+              borderRadius: "50%",
+              border: `2px solid ${value === o.value ? "var(--accent)" : "var(--border)"}`,
+              background: value === o.value ? "var(--accent)" : "transparent",
+              flexShrink: 0,
+              marginTop: 1,
+            }}
+          />
+          <div style={{ flex: 1 }}>
+            <div
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--text)",
+              }}
+            >
+              {o.label}
+            </div>
+            {o.desc && (
+              <div
+                style={{
+                  fontSize: "0.8125rem",
+                  color: "var(--text3)",
+                  marginTop: "0.125rem",
+                }}
+              >
+                {o.desc}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const playerPrefsChanged = () =>
+  window.dispatchEvent(new Event("lbx:player-prefs"));
+
+const sectionDesc = {
+  fontSize: "0.8125rem",
+  color: "var(--text3)",
+  marginBottom: "1rem",
+  lineHeight: 1.6,
+};
+const subLabel = {
+  fontSize: "0.8125rem",
+  fontWeight: 600,
+  color: "var(--text2)",
+  margin: "0 0 0.5rem",
+};
+const radioBox = {
+  background: "var(--surface)",
+  border: "1px solid var(--border)",
+  borderRadius: "0.625rem",
+  padding: "0 1rem",
+};
+
+/** Device: which player, and the quality Auto may reach. */
+function PlayerDeviceSection() {
+  const { t } = useTranslation();
+  const [backend, setBackend] = useState(
+    () => storage.get(STORAGE_KEYS.PLAYER_BACKEND) || "direct",
+  );
+  const [quality, setQuality] = useState(
+    () => storage.get(STORAGE_KEYS.PLAYER_QUALITY) || "auto",
+  );
+  const save = (key, set) => (v) => {
+    set(v);
+    storage.set(key, v);
+    playerPrefsChanged();
+  };
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-player-settings>
+      <div className="settings-section-title">{t("settings.player.title")}</div>
+      <div style={sectionDesc}>{t("settings.player.desc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-backend"
+          value={backend}
+          onPick={save(STORAGE_KEYS.PLAYER_BACKEND, setBackend)}
+          options={[
+            {
+              value: "direct",
+              label: t("settings.player.ours"),
+              desc: t("settings.player.oursDesc"),
+            },
+            {
+              value: "web",
+              label: t("settings.player.web"),
+              desc: t("settings.player.webDesc"),
+            },
+          ]}
+        />
+      </div>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.qualityTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.qualityDesc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-quality"
+          value={quality}
+          onPick={save(STORAGE_KEYS.PLAYER_QUALITY, setQuality)}
+          options={[
+            { value: "auto", label: t("settings.player.qualityAuto") },
+            { value: "1080", label: t("settings.player.quality1080") },
+            {
+              value: "720",
+              label: t("settings.player.quality720"),
+              desc: t("settings.player.quality720Desc"),
+            },
+          ]}
+        />
+      </div>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.startTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.startDesc")}</div>
+      <div style={radioBox}>
+        <PreSearchToggle
+          storageKey={STORAGE_KEYS.PLAYER_PRESEARCH_DETAILS}
+          label={t("settings.player.preDetails")}
+          desc={t("settings.player.preDetailsDesc")}
+          data="details"
+        />
+        <PreSearchToggle
+          storageKey={STORAGE_KEYS.PLAYER_PRESEARCH_NEXT}
+          label={t("settings.player.preNext")}
+          desc={t("settings.player.preNextDesc")}
+          data="next"
+        />
+      </div>
+      <RememberedSources />
+    </div>
+  );
+}
+
+/** Settings › Player: forget the source each show played from. */
+function RememberedSources() {
+  const { t } = useTranslation();
+  const [n, setN] = useState(sourceCacheSize);
+  useEffect(() => onSourceCache(() => setN(sourceCacheSize())), []);
+  return (
+    <>
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.rememberTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.rememberDesc")}</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.875rem",
+          marginTop: "0.75rem",
+        }}
+      >
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-forget-sources
+          disabled={!n}
+          onClick={() => forgetSourceCache()}
+        >
+          {t("settings.player.rememberForget")}
+        </button>
+        <span
+          style={{ fontSize: "0.8125rem", color: "var(--text3)" }}
+          data-remembered-count={n}
+        >
+          {t("settings.player.rememberCount", { count: n })}
+        </span>
+      </div>
+    </>
+  );
+}
+
+/** One "Start sooner" switch (on unless turned off). */
+function PreSearchToggle({ storageKey, label, desc, data }) {
+  const [on, setOn] = useState(() => storage.get(storageKey) !== false);
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: "0.875rem",
+        padding: "1rem 0",
+      }}
+      data-presearch-setting={data}
+    >
+      <Toggle
+        value={on}
+        onChange={(v) => {
+          setOn(v);
+          storage.set(storageKey, v);
+        }}
+        aria-label={label}
+      />
+      <div style={{ flex: 1 }}>
+        <div
+          style={{
+            fontSize: "0.875rem",
+            fontWeight: 500,
+            color: "var(--text)",
+          }}
+        >
+          {label}
+        </div>
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--text3)",
+            marginTop: "0.1875rem",
+            lineHeight: 1.5,
+          }}
+        >
+          {desc}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Profile › Playback: "Still watching?". */
+function StillWatchingSection() {
+  const { t } = useTranslation();
+  const [still, setStill] = useState(() => String(stillWatchingAfter()));
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-still-settings>
+      <div className="settings-section-title">
+        {t("settings.player.stillTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.stillDesc")}</div>
+      <div style={radioBox}>
+        <RadioRows
+          name="still-watching"
+          value={still}
+          onPick={(v) => {
+            setStill(v);
+            storage.set(STORAGE_KEYS.STILL_WATCHING_AFTER, Number(v));
+          }}
+          options={[
+            { value: "0", label: t("settings.player.stillOff") },
+            { value: "2", label: t("settings.player.stillN", { n: 2 }) },
+            { value: "3", label: t("settings.player.stillN", { n: 3 }) },
+            { value: "5", label: t("settings.player.stillN", { n: 5 }) },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Profile › Subtitles & audio: how our player's subtitles look, audio. */
+function PlayerProfileSection() {
+  const { t } = useTranslation();
+  const [style, setStyle] = useState(readSubStyle);
+  const [original, setOriginal] = useState(
+    () => !!storage.get(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL),
+  );
+  const [always, setAlways] = useState(
+    () => !!storage.get(STORAGE_KEYS.PLAYER_SUBS_ALWAYS),
+  );
+  const subLang = storage.get(STORAGE_KEYS.SUBTITLE_LANG) || "en";
+  const changeAlways = (on) => {
+    setAlways(on);
+    storage.set(STORAGE_KEYS.PLAYER_SUBS_ALWAYS, on);
+    playerPrefsChanged();
+    notifySaved();
+  };
+  const setSub = (patch) => {
+    saveSubStyle(patch);
+    setStyle(readSubStyle());
+  };
+  const pick = (name, value, options) => (
+    <div style={{ ...radioBox, marginBottom: "1rem" }}>
+      <RadioRows
+        name={`sub-${name}`}
+        value={value}
+        onPick={(v) => setSub({ [name]: v })}
+        options={options}
+      />
+    </div>
+  );
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-player-profile-settings>
+      <div className="settings-section-title">
+        {t("settings.player.subsTitle")}
+      </div>
+      <div style={sectionDesc}>{t("settings.player.subsDesc")}</div>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          marginBottom: "1.25rem",
+        }}
+      >
+        <Toggle
+          value={always}
+          onChange={changeAlways}
+          data-subs-always
+          aria-label={t("settings.player.subsAlways")}
+        />
+        <div>
+          <div
+            style={{
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
+            {t("settings.player.subsAlways")}
+          </div>
+          <div
+            className="settings-field-hint"
+            style={{ marginTop: "0.125rem" }}
+          >
+            {t("settings.player.subsAlwaysDesc", {
+              lang: LANG_LABEL[subLang] || subLang,
+            })}
+          </div>
+        </div>
+      </div>
+      <div className="player-sub-preview" data-sub-preview>
+        <div
+          className="player-direct__subs"
+          style={{ ...subStyleCss(style), position: "absolute" }}
+        >
+          <span>{t("settings.player.subsSample")}</span>
+        </div>
+      </div>
+      <div style={subLabel}>{t("settings.player.subsSize")}</div>
+      {pick("size", style.size, [
+        { value: "s", label: t("settings.player.sizeS") },
+        { value: "m", label: t("settings.player.sizeM") },
+        { value: "l", label: t("settings.player.sizeL") },
+        { value: "xl", label: t("settings.player.sizeXl") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsColor")}</div>
+      {pick("color", style.color, [
+        { value: "white", label: t("settings.player.colorWhite") },
+        { value: "yellow", label: t("settings.player.colorYellow") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsBackground")}</div>
+      {pick("background", style.background, [
+        { value: "shadow", label: t("settings.player.bgShadow") },
+        { value: "box", label: t("settings.player.bgBox") },
+        { value: "none", label: t("settings.player.bgNone") },
+      ])}
+      <div style={subLabel}>{t("settings.player.subsPosition")}</div>
+      {pick("position", style.position, [
+        { value: "bottom", label: t("settings.player.posBottom") },
+        { value: "raised", label: t("settings.player.posRaised") },
+      ])}
+
+      <div className="settings-section-title" style={{ marginTop: "1.75rem" }}>
+        {t("settings.player.audioTitle")}
+      </div>
+      <div style={radioBox}>
+        <RadioRows
+          name="player-audio"
+          value={original ? "original" : "language"}
+          onPick={(v) => {
+            setOriginal(v === "original");
+            storage.set(STORAGE_KEYS.PLAYER_AUDIO_ORIGINAL, v === "original");
+            playerPrefsChanged();
+          }}
+          options={[
+            {
+              value: "language",
+              label: t("settings.player.audioLanguage"),
+              desc: t("settings.player.audioLanguageDesc"),
+            },
+            {
+              value: "original",
+              label: t("settings.player.audioOriginal"),
+              desc: t("settings.player.audioOriginalDesc"),
+            },
+          ]}
+        />
+      </div>
+    </div>
+  );
+}
+
+// Source definitions (Phase 4 WP1): which bundle is in effect, the update
+// check, and a hand-set address per source (beats any bundle).
+function SourceDomainRow({ d, onSave }) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(d.override || "");
+  const [err, setErr] = useState(null);
+  useEffect(() => setValue(d.override || ""), [d.override]);
+  const save = async (next) => {
+    setErr(null);
+    const r = await onSave(d.id, next);
+    if (r?.error) setErr(t("settings.sourceDefs.badDomain"));
+  };
+  const dirty = value.trim() !== (d.override || "");
+  return (
+    <div data-source-domain={d.id} style={{ marginBottom: "0.625rem" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.5rem",
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            width: "7rem",
+            fontSize: "0.8125rem",
+            color: "var(--text2)",
+          }}
+        >
+          {d.label}
+        </span>
+        <input
+          className="apikey-input"
+          style={{ flex: 1, minWidth: "12rem", marginBottom: 0 }}
+          placeholder={d.base}
+          value={value}
+          spellCheck={false}
+          aria-label={t("settings.sourceDefs.domainFor", { name: d.label })}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && dirty) save(value.trim());
+          }}
+        />
+        <button
+          type="button"
+          className="btn btn-ghost"
+          data-source-domain-save
+          disabled={!dirty}
+          onClick={() => save(value.trim())}
+        >
+          {t("settings.sourceDefs.save")}
+        </button>
+        {d.override && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-source-domain-reset
+            onClick={() => save(null)}
+          >
+            {t("settings.sourceDefs.reset")}
+          </button>
+        )}
+      </div>
+      {err && (
+        <div
+          style={{
+            fontSize: "0.75rem",
+            color: "var(--red, #e5484d)",
+            margin: "0.25rem 0 0 7.5rem",
+          }}
+        >
+          {err}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SourceDefsSection() {
+  const { t } = useTranslation();
+  const api = window.electron?.sourceDefs;
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [showDomains, setShowDomains] = useState(false);
+  useEffect(() => {
+    api
+      ?.status()
+      .then(setSt)
+      .catch(() => {});
+  }, [api]);
+  // A check is running (e.g. the one at launch): look again when it's done.
+  useEffect(() => {
+    if (!st?.syncing) return;
+    const id = setTimeout(
+      () =>
+        api
+          ?.status()
+          .then(setSt)
+          .catch(() => {}),
+      1000,
+    );
+    return () => clearTimeout(id);
+  }, [api, st]);
+  if (!api) return null;
+
+  const updateNow = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await api.updateNow();
+      setSt(r);
+      const s = r?.last?.status;
+      setMsg(
+        s === "updated"
+          ? t("settings.sourceDefs.updated")
+          : s === "up-to-date" || s === "not-modified"
+            ? t("settings.sourceDefs.upToDate")
+            : t("settings.sourceDefs.failed"),
+      );
+    } catch {
+      setMsg(t("settings.sourceDefs.failed"));
+    }
+    setBusy(false);
+  };
+  const saveDomain = async (id, url) => {
+    const r = await api.setDomain(id, url);
+    if (r) setSt(r);
+    return r;
+  };
+
+  const date = (v) =>
+    v
+      ? new Date(v).toLocaleDateString(undefined, { dateStyle: "medium" })
+      : null;
+  const overridden = st?.domains?.filter((d) => d.override).length || 0;
+  return (
+    <div style={{ marginBottom: "2.5rem" }} data-source-defs-settings>
+      <div className="settings-section-title">
+        {t("settings.sourceDefs.title")}
+      </div>
+      <div
+        style={{
+          fontSize: "0.8125rem",
+          color: "var(--text3)",
+          marginBottom: "1rem",
+          lineHeight: 1.6,
+        }}
+      >
+        {t("settings.sourceDefs.desc")}
+      </div>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.75rem",
+          alignItems: "center",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{ fontSize: "0.8125rem", color: "var(--text2)" }}
+          data-source-defs-status
+        >
+          {st
+            ? t("settings.sourceDefs.status", {
+                version: st.version,
+                when:
+                  date(st.updated && `${st.updated}T00:00:00`) ||
+                  t("settings.fmhy.never"),
+              })
+            : ""}
+          {st && !st.remoteEnabled
+            ? ` · ${t("settings.sourceDefs.remoteOff")}`
+            : ""}
+        </span>
+        {st?.remoteEnabled && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            data-source-defs-update
+            disabled={busy || st?.syncing}
+            onClick={updateNow}
+          >
+            {busy
+              ? t("settings.sourceDefs.checking")
+              : t("settings.sourceDefs.updateNow")}
+          </button>
+        )}
+        {msg && (
+          <span style={{ fontSize: "0.8125rem", color: "var(--text3)" }}>
+            {msg}
+          </span>
+        )}
+      </div>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        style={{ marginTop: "1rem" }}
+        data-source-domains-toggle
+        aria-expanded={showDomains}
+        onClick={() => setShowDomains((v) => !v)}
+      >
+        {overridden
+          ? t("settings.sourceDefs.domainsCount", { count: overridden })
+          : t("settings.sourceDefs.domains")}
+      </button>
+      {showDomains && st?.domains && (
+        <div style={{ marginTop: "1rem" }} data-source-domains>
+          <div
+            style={{
+              fontSize: "0.8125rem",
+              color: "var(--text3)",
+              marginBottom: "0.75rem",
+              lineHeight: 1.6,
+            }}
+          >
+            {t("settings.sourceDefs.domainsDesc")}
+          </div>
+          {st.domains.map((d) => (
+            <SourceDomainRow key={d.id} d={d} onSave={saveDomain} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function FmhySection() {
   const { t } = useTranslation();
   const [st, setSt] = useState(null);
@@ -1005,7 +1655,6 @@ function HomeLayoutSection() {
     const { visible: v } = loadHomeLayout();
     return v;
   });
-  const [viewMode, setViewMode] = useState(() => loadHomeViewMode());
   const dragItem = useRef(null);
   const dragOver = useRef(null);
 
@@ -1031,10 +1680,9 @@ function HomeLayoutSection() {
   const handleSave = () => {
     storage.set(STORAGE_KEYS.HOME_ROW_ORDER, order);
     storage.set(STORAGE_KEYS.HOME_ROW_VISIBLE, visible);
-    saveHomeViewMode(viewMode);
     notifySaved();
   };
-  useAutosave(handleSave, [order, visible, viewMode]);
+  useAutosave(handleSave, [order, visible]);
 
   const rowLabels = Object.fromEntries(
     HOME_ROWS.map((r) => [r.id, r.labelKey ? t(r.labelKey) : r.label]),
@@ -1054,67 +1702,6 @@ function HomeLayoutSection() {
         }}
       >
         {t("settings.homeLayout.description")}
-      </div>
-
-      {/* ── View mode selector ── */}
-      <div style={{ marginBottom: "1.25rem" }}>
-        <div
-          style={{
-            fontSize: "0.8125rem",
-            fontWeight: 600,
-            color: "var(--text2)",
-            marginBottom: "0.5rem",
-            textTransform: "uppercase",
-            letterSpacing: "0.05em",
-          }}
-        >
-          {t("settings.homeLayout.rowStyle")}
-        </div>
-        <div style={{ display: "flex", gap: "0.625rem" }}>
-          {[
-            {
-              value: "carousel",
-              label: t("settings.homeLayout.carousel"),
-              desc: t("settings.homeLayout.carouselDesc"),
-            },
-            {
-              value: "list",
-              label: t("settings.homeLayout.grid"),
-              desc: t("settings.homeLayout.gridDesc"),
-            },
-          ].map(({ value, label, desc }) => (
-            <button
-              key={value}
-              onClick={() => setViewMode(value)}
-              style={{
-                flex: 1,
-                maxWidth: "13.75rem",
-                padding: "0.625rem 0.875rem",
-                borderRadius: "0.5rem",
-                border: `2px solid ${viewMode === value ? "var(--accent)" : "var(--border)"}`,
-                background:
-                  viewMode === value ? "var(--accent-dim)" : "var(--surface)",
-                color: viewMode === value ? "var(--text)" : "var(--text2)",
-                cursor: "pointer",
-                textAlign: "left",
-                transition: "border-color 0.15s, background 0.15s",
-              }}
-            >
-              <div style={{ fontWeight: 600, fontSize: "0.875rem" }}>
-                {label}
-              </div>
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--text3)",
-                  marginTop: "0.125rem",
-                }}
-              >
-                {desc}
-              </div>
-            </button>
-          ))}
-        </div>
       </div>
 
       <div
@@ -1547,9 +2134,7 @@ function AppearanceSection() {
   const [overscan, setOverscan] = useState(() =>
     clampOverscan(storage.get(STORAGE_KEYS.OVERSCAN) ?? DEFAULT_OVERSCAN),
   );
-  const [compact, setCompact] = useState(
-    () => !!storage.get(STORAGE_KEYS.COMPACT_MODE),
-  );
+  const [cardsPerRow, setCardsPerRow] = useState(loadCardsPerRow);
   const [noAnim, setNoAnim] = useState(
     () => !!storage.get(STORAGE_KEYS.REDUCE_ANIMATIONS),
   );
@@ -1689,7 +2274,7 @@ function AppearanceSection() {
     storage.set(STORAGE_KEYS.ACCENT_IN_PLAYER, accentInPlayer);
     storage.set(STORAGE_KEYS.UI_SCALE, uiScale);
     storage.set(STORAGE_KEYS.OVERSCAN, overscan);
-    storage.set(STORAGE_KEYS.COMPACT_MODE, compact ? 1 : 0);
+    storage.set(STORAGE_KEYS.CARDS_PER_ROW, cardsPerRow);
     storage.set(STORAGE_KEYS.REDUCE_ANIMATIONS, noAnim ? 1 : 0);
     storage.set(STORAGE_KEYS.THEME, theme);
     if (theme === "custom") {
@@ -1700,7 +2285,7 @@ function AppearanceSection() {
     applyAppearance({ accent, theme, customVars, background });
     applyUiScale(uiScale);
     applyOverscan(overscan);
-    document.body.classList.toggle("compact-mode", compact);
+    applyCardsPerRow(cardsPerRow);
     document.body.classList.toggle("no-anim", noAnim);
     // Mark as saved so the cleanup effect doesn't revert
     savedRef.current = true;
@@ -1714,7 +2299,7 @@ function AppearanceSection() {
     accentInPlayer,
     uiScale,
     overscan,
-    compact,
+    cardsPerRow,
     noAnim,
     theme,
     customVars,
@@ -2256,27 +2841,65 @@ function AppearanceSection() {
           marginBottom: "1.5rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-          <Toggle value={compact} onChange={setCompact} />
-          <div>
-            <div
-              style={{
-                fontSize: "0.875rem",
-                fontWeight: 500,
-                color: "var(--text)",
-              }}
-            >
-              {t("settings.appearance.compact")}
-            </div>
-            <div
-              style={{
-                fontSize: "0.75rem",
-                color: "var(--text3)",
-                marginTop: "0.125rem",
-              }}
-            >
-              {t("settings.appearance.compactDesc")}
-            </div>
+        {/* Cards per row, 5–9 (replaced the Compact card grid switch) */}
+        <div data-cards-per-row-setting>
+          <label
+            htmlFor="cards-per-row"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              maxWidth: "22rem",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              color: "var(--text)",
+            }}
+          >
+            <span>{t("settings.appearance.cardsPerRow")}</span>
+            <span data-cards-per-row-value>{cardsPerRow}</span>
+          </label>
+          <input
+            id="cards-per-row"
+            type="range"
+            className="settings-range"
+            min={CARDS_PER_ROW_MIN}
+            max={CARDS_PER_ROW_MAX}
+            step={1}
+            value={cardsPerRow}
+            data-cards-per-row
+            list="cards-per-row-ticks"
+            onChange={(e) => {
+              const v = applyCardsPerRow(e.target.value);
+              setCardsPerRow(v);
+            }}
+          />
+          <datalist id="cards-per-row-ticks">
+            {Array.from(
+              { length: CARDS_PER_ROW_MAX - CARDS_PER_ROW_MIN + 1 },
+              (_, k) => (
+                <option
+                  key={k}
+                  value={CARDS_PER_ROW_MIN + k}
+                  label={String(CARDS_PER_ROW_MIN + k)}
+                />
+              ),
+            )}
+          </datalist>
+          <div className="settings-range-ticks" aria-hidden="true">
+            {Array.from(
+              { length: CARDS_PER_ROW_MAX - CARDS_PER_ROW_MIN + 1 },
+              (_, k) => (
+                <span key={k}>{CARDS_PER_ROW_MIN + k}</span>
+              ),
+            )}
+          </div>
+          <div
+            style={{
+              fontSize: "0.75rem",
+              color: "var(--text3)",
+              marginTop: "0.125rem",
+            }}
+          >
+            {t("settings.appearance.cardsPerRowDesc")}
           </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
@@ -4149,6 +4772,8 @@ export default function SettingsPage({
                 </div>
               </Pane>
               <Pane scope="profile" cat="playback" view={view}>
+                <StillWatchingSection />
+                <Divider />
                 {/* Auto-Watched Threshold */}
                 <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
@@ -4518,6 +5143,8 @@ export default function SettingsPage({
                 </div>
               </Pane>
               <Pane scope="profile" cat="subtitles" view={view}>
+                <PlayerProfileSection />
+                <Divider />
                 <SubtitleSettingsSection scope="profile" />
               </Pane>
               <Pane scope="profile" cat="home" view={view}>
@@ -4560,6 +5187,8 @@ export default function SettingsPage({
               active={view.scope === "all"}
             >
               <Pane scope="all" cat="playback" view={view}>
+                <PlayerDeviceSection />
+                <Divider />
                 <div style={{ marginBottom: "2.5rem" }}>
                   <div className="settings-section-title">
                     {t("settings.playback.invidiousTitle")}
@@ -4760,6 +5389,8 @@ export default function SettingsPage({
                 </div>
                 <Divider />
                 <FmhySection />
+                <Divider />
+                <SourceDefsSection />
                 <Divider />
                 <DiscordRpcSection />
               </Pane>

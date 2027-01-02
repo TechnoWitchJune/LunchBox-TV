@@ -28,7 +28,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "sources:check": "node scripts/sources.cjs check",
+    "sources:verify": "node scripts/sources.cjs verify",
+    "sources:sign": "node scripts/sources.cjs sign",
+    "sources:keygen": "node scripts/sources.cjs keygen"
   },
   "dependencies": {
     "@dicebear/core": "11.2.1",
@@ -88,6 +92,7 @@
       "src/registry/**/*",
       "!src/**/*.test.js",
       "src/brand.json",
+      "sources/**/*",
       "index.js",
       "preload.js",
       "package.json",

@@ -1,0 +1,3872 @@
+{
+  "captured": "2026-12-29",
+  "shows": [
+    {
+      "what": "anime: AniList seasons over one TMDB season",
+      "item": {
+        "id": 209867,
+        "name": "Frieren: Beyond Journey's End",
+        "first_air_date": "2023-09-29",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genre_ids": [16, 10759, 18, 10765],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 209867,
+        "name": "Frieren: Beyond Journey's End",
+        "first_air_date": "2023-09-29",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genres": [
+          {
+            "id": 16,
+            "name": "Animation"
+          },
+          {
+            "id": 10759,
+            "name": "Action & Adventure"
+          },
+          {
+            "id": 18,
+            "name": "Drama"
+          },
+          {
+            "id": 10765,
+            "name": "Sci-Fi & Fantasy"
+          }
+        ],
+        "episode_run_time": [25],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 26,
+            "name": "Specials",
+            "air_date": "2023-10-11"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 38,
+            "name": "Season 1",
+            "air_date": "2023-09-29"
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 307972,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 3946240,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 26,
+              "air_date": "2023-09-29",
+              "name": "The Journey's End"
+            },
+            {
+              "id": 4698536,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 26,
+              "air_date": "2023-09-29",
+              "name": "It Didn't Have to Be Magic..."
+            },
+            {
+              "id": 4698538,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 25,
+              "air_date": "2023-09-29",
+              "name": "Killing Magic"
+            },
+            {
+              "id": 4698539,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 26,
+              "air_date": "2023-09-29",
+              "name": "The Land Where Souls Rest"
+            },
+            {
+              "id": 4698540,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 25,
+              "air_date": "2023-10-06",
+              "name": "Phantoms of the Dead"
+            },
+            {
+              "id": 4698541,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 25,
+              "air_date": "2023-10-13",
+              "name": "The Hero of the Village"
+            },
+            {
+              "id": 4698543,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 25,
+              "air_date": "2023-10-20",
+              "name": "Like a Fairy Tale"
+            },
+            {
+              "id": 4698544,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 25,
+              "air_date": "2023-10-27",
+              "name": "Frieren the Slayer"
+            },
+            {
+              "id": 4698545,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 25,
+              "air_date": "2023-11-03",
+              "name": "Aura the Guillotine"
+            },
+            {
+              "id": 4698546,
+              "season_number": 1,
+              "episode_number": 10,
+              "runtime": 25,
+              "air_date": "2023-11-10",
+              "name": "A Powerful Mage"
+            },
+            {
+              "id": 4698547,
+              "season_number": 1,
+              "episode_number": 11,
+              "runtime": 25,
+              "air_date": "2023-11-17",
+              "name": "Winter in the Northern Lands"
+            },
+            {
+              "id": 4698548,
+              "season_number": 1,
+              "episode_number": 12,
+              "runtime": 25,
+              "air_date": "2023-11-24",
+              "name": "A Real Hero"
+            },
+            {
+              "id": 4698549,
+              "season_number": 1,
+              "episode_number": 13,
+              "runtime": 25,
+              "air_date": "2023-12-01",
+              "name": "Aversion to One's Own Kind"
+            },
+            {
+              "id": 4698550,
+              "season_number": 1,
+              "episode_number": 14,
+              "runtime": 25,
+              "air_date": "2023-12-08",
+              "name": "Privilege of the Young"
+            },
+            {
+              "id": 4698551,
+              "season_number": 1,
+              "episode_number": 15,
+              "runtime": 25,
+              "air_date": "2023-12-15",
+              "name": "Smells Like Trouble"
+            },
+            {
+              "id": 4698553,
+              "season_number": 1,
+              "episode_number": 16,
+              "runtime": 24,
+              "air_date": "2023-12-22",
+              "name": "Long-Lived Friends"
+            },
+            {
+              "id": 4698554,
+              "season_number": 1,
+              "episode_number": 17,
+              "runtime": 25,
+              "air_date": "2024-01-05",
+              "name": "Take Care"
+            },
+            {
+              "id": 4698555,
+              "season_number": 1,
+              "episode_number": 18,
+              "runtime": 25,
+              "air_date": "2024-01-12",
+              "name": "First-Class Mage Exam"
+            },
+            {
+              "id": 4698556,
+              "season_number": 1,
+              "episode_number": 19,
+              "runtime": 25,
+              "air_date": "2024-01-19",
+              "name": "Well-Laid Plans"
+            },
+            {
+              "id": 4698558,
+              "season_number": 1,
+              "episode_number": 20,
+              "runtime": 25,
+              "air_date": "2024-01-26",
+              "name": "Necessary Killing"
+            },
+            {
+              "id": 4698561,
+              "season_number": 1,
+              "episode_number": 21,
+              "runtime": 25,
+              "air_date": "2024-02-02",
+              "name": "The World of Magic"
+            },
+            {
+              "id": 4698563,
+              "season_number": 1,
+              "episode_number": 22,
+              "runtime": 25,
+              "air_date": "2024-02-09",
+              "name": "Future Enemies"
+            },
+            {
+              "id": 4698565,
+              "season_number": 1,
+              "episode_number": 23,
+              "runtime": 25,
+              "air_date": "2024-02-16",
+              "name": "Conquering the Labyrinth"
+            },
+            {
+              "id": 4698570,
+              "season_number": 1,
+              "episode_number": 24,
+              "runtime": 25,
+              "air_date": "2024-02-23",
+              "name": "Perfect Replicas"
+            },
+            {
+              "id": 4810162,
+              "season_number": 1,
+              "episode_number": 25,
+              "runtime": 25,
+              "air_date": "2024-03-01",
+              "name": "A Fatal Vulnerability"
+            },
+            {
+              "id": 4810163,
+              "season_number": 1,
+              "episode_number": 26,
+              "runtime": 25,
+              "air_date": "2024-03-08",
+              "name": "The Height of Magic"
+            },
+            {
+              "id": 4810164,
+              "season_number": 1,
+              "episode_number": 27,
+              "runtime": 25,
+              "air_date": "2024-03-15",
+              "name": "An Era of Humans"
+            },
+            {
+              "id": 4810165,
+              "season_number": 1,
+              "episode_number": 28,
+              "runtime": 24,
+              "air_date": "2024-03-22",
+              "name": "It Would Be Embarrassing When We Met Again"
+            },
+            {
+              "id": 6855834,
+              "season_number": 1,
+              "episode_number": 29,
+              "runtime": 23,
+              "air_date": "2026-01-16",
+              "name": "Shall We Go, Then?"
+            },
+            {
+              "id": 6855835,
+              "season_number": 1,
+              "episode_number": 30,
+              "runtime": 23,
+              "air_date": "2026-01-23",
+              "name": "The Hero of the South"
+            },
+            {
+              "id": 6855836,
+              "season_number": 1,
+              "episode_number": 31,
+              "runtime": 23,
+              "air_date": "2026-01-30",
+              "name": "Somewhere She'd Like"
+            },
+            {
+              "id": 6855837,
+              "season_number": 1,
+              "episode_number": 32,
+              "runtime": 23,
+              "air_date": "2026-02-06",
+              "name": "Other People's Homes"
+            },
+            {
+              "id": 6855838,
+              "season_number": 1,
+              "episode_number": 33,
+              "runtime": 23,
+              "air_date": "2026-02-13",
+              "name": "Logistics in the Northern Plateau"
+            },
+            {
+              "id": 6855839,
+              "season_number": 1,
+              "episode_number": 34,
+              "runtime": 23,
+              "air_date": "2026-02-27",
+              "name": "A Demon-Slaying Request"
+            },
+            {
+              "id": 6855840,
+              "season_number": 1,
+              "episode_number": 35,
+              "runtime": 23,
+              "air_date": "2026-03-06",
+              "name": "The Divine Revolte"
+            },
+            {
+              "id": 6855841,
+              "season_number": 1,
+              "episode_number": 36,
+              "runtime": 23,
+              "air_date": "2026-03-13",
+              "name": "A Magnificent End"
+            },
+            {
+              "id": 6855842,
+              "season_number": 1,
+              "episode_number": 37,
+              "runtime": 23,
+              "air_date": "2026-03-20",
+              "name": "Himmel's Memoirs"
+            },
+            {
+              "id": 6855843,
+              "season_number": 1,
+              "episode_number": 38,
+              "runtime": 23,
+              "air_date": "2026-03-27",
+              "name": "A Beautiful Sight"
+            }
+          ]
+        }
+      },
+      "groupData": null,
+      "anilistData": {
+        "id": 154587,
+        "idMal": 52991,
+        "format": "TV",
+        "title": {
+          "romaji": "Sousou no Frieren",
+          "english": "Frieren: Beyond Journey’s End",
+          "native": "葬送のフリーレン"
+        },
+        "description": "The adventure is over but life goes on for an elf mage just beginning to learn what living is all about. Elf mage Frieren and her courageous fellow adventurers have defeated the Demon King and brought peace to the land. But Frieren will long outlive the rest of her former party. How will she come to understand what life means to the people around her? Decades after their victory, the funeral of one her friends confronts Frieren with her own near immortality. Frieren sets out to fulfill the last wishes of her comrades and finds herself beginning a new adventure…\n<br><br>\n(Source: Crunchyroll)",
+        "coverImage": {
+          "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-qQTzQnEJJ3oB.jpg",
+          "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-qQTzQnEJJ3oB.jpg"
+        },
+        "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-ivXNJ23SM1xB.jpg",
+        "genres": ["Adventure", "Drama", "Fantasy"],
+        "averageScore": 90,
+        "episodes": 28,
+        "status": "FINISHED",
+        "season": "FALL",
+        "seasonYear": 2023,
+        "studios": {
+          "nodes": [
+            {
+              "name": "MADHOUSE"
+            }
+          ]
+        },
+        "startDate": {
+          "year": 2023,
+          "month": 9
+        },
+        "relations": {
+          "edges": [
+            {
+              "relationType": "ADAPTATION",
+              "node": {
+                "id": 118586,
+                "idMal": 126287,
+                "type": "MANGA",
+                "format": "MANGA",
+                "title": {
+                  "romaji": "Sousou no Frieren",
+                  "english": "Frieren: Beyond Journey’s End"
+                },
+                "episodes": null,
+                "startDate": {
+                  "year": 2020,
+                  "month": 4
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "CHARACTER",
+              "node": {
+                "id": 169811,
+                "idMal": 56805,
+                "type": "ANIME",
+                "format": "MUSIC",
+                "title": {
+                  "romaji": "Yuusha",
+                  "english": "The Brave"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2023,
+                  "month": 9
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "SIDE_STORY",
+              "node": {
+                "id": 170068,
+                "idMal": 56885,
+                "type": "ANIME",
+                "format": "ONA",
+                "title": {
+                  "romaji": "Sousou no Frieren: ●● no Mahou",
+                  "english": null
+                },
+                "episodes": 12,
+                "startDate": {
+                  "year": 2023,
+                  "month": 10
+                },
+                "seasonYear": 2023
+              }
+            },
+            {
+              "relationType": "OTHER",
+              "node": {
+                "id": 175691,
+                "idMal": 58313,
+                "type": "ANIME",
+                "format": "MUSIC",
+                "title": {
+                  "romaji": "Haru",
+                  "english": "Sunny"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2024,
+                  "month": 3
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "SEQUEL",
+              "node": {
+                "id": 182255,
+                "idMal": 59978,
+                "type": "ANIME",
+                "format": "TV",
+                "title": {
+                  "romaji": "Sousou no Frieren 2nd Season",
+                  "english": "Frieren: Beyond Journey’s End Season 2"
+                },
+                "episodes": 10,
+                "startDate": {
+                  "year": 2026,
+                  "month": 1
+                },
+                "seasonYear": 2026
+              }
+            },
+            {
+              "relationType": "SIDE_STORY",
+              "node": {
+                "id": 189513,
+                "idMal": null,
+                "type": "ANIME",
+                "format": "ONA",
+                "title": {
+                  "romaji": "Sousou no Frieren: ●● no Mahou Part 2",
+                  "english": null
+                },
+                "episodes": 6,
+                "startDate": {
+                  "year": 2025,
+                  "month": 4
+                },
+                "seasonYear": 2025
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "what": "anime: more AniList seasons than TMDB's",
+      "item": {
+        "id": 1429,
+        "name": "Attack on Titan",
+        "first_air_date": "2013-04-07",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genre_ids": [16, 10765, 10759],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 1429,
+        "name": "Attack on Titan",
+        "first_air_date": "2013-04-07",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genres": [
+          {
+            "id": 16,
+            "name": "Animation"
+          },
+          {
+            "id": 10765,
+            "name": "Sci-Fi & Fantasy"
+          },
+          {
+            "id": 10759,
+            "name": "Action & Adventure"
+          }
+        ],
+        "episode_run_time": [],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 37,
+            "name": "Specials",
+            "air_date": "2013-07-07"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 25,
+            "name": "Season 1",
+            "air_date": "2013-04-07"
+          },
+          {
+            "season_number": 2,
+            "episode_count": 12,
+            "name": "Season 2",
+            "air_date": "2017-04-01"
+          },
+          {
+            "season_number": 3,
+            "episode_count": 22,
+            "name": "Season 3",
+            "air_date": "2018-07-23"
+          },
+          {
+            "season_number": 4,
+            "episode_count": 28,
+            "name": "The Final Season",
+            "air_date": "2020-12-07"
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 3788,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 65480,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2013-04-07",
+              "name": "To You, in 2000 Years: The Fall of Shiganshina (1)"
+            },
+            {
+              "id": 65490,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2013-04-14",
+              "name": "That Day: The Fall of Shiganshina (2)"
+            },
+            {
+              "id": 65473,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2013-04-21",
+              "name": "A Dim Light Amid Despair: Humanity's Comeback (1)"
+            },
+            {
+              "id": 65474,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2013-04-28",
+              "name": "The Night of the Closing Ceremony: Humanity's Comeback (2)"
+            },
+            {
+              "id": 65491,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2013-05-05",
+              "name": "First Battle: The Struggle for Trost (1)"
+            },
+            {
+              "id": 65475,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2013-05-12",
+              "name": "The World the Girl Saw: The Struggle for Trost (2)"
+            },
+            {
+              "id": 65476,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2013-05-19",
+              "name": "Small Blade: The Struggle for Trost (3)"
+            },
+            {
+              "id": 65477,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2013-05-26",
+              "name": "I Can Hear His Heartbeat: The Struggle for Trost (4)"
+            },
+            {
+              "id": 65479,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2013-06-02",
+              "name": "Whereabouts of His Left Arm: The Struggle for Trost (5)"
+            },
+            {
+              "id": 65496,
+              "season_number": 1,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2013-06-09",
+              "name": "Response: The Struggle for Trost (6)"
+            },
+            {
+              "id": 65495,
+              "season_number": 1,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2013-06-16",
+              "name": "Idol: The Struggle for Trost (7)"
+            },
+            {
+              "id": 65494,
+              "season_number": 1,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2013-06-23",
+              "name": "Wound: The Struggle for Trost (8)"
+            },
+            {
+              "id": 65492,
+              "season_number": 1,
+              "episode_number": 13,
+              "runtime": 24,
+              "air_date": "2013-06-30",
+              "name": "Primal Desire: The Struggle for Trost (9)"
+            },
+            {
+              "id": 65478,
+              "season_number": 1,
+              "episode_number": 14,
+              "runtime": 24,
+              "air_date": "2013-07-14",
+              "name": "Can't Look into His Eyes Yet: Eve of the Counterattack (1)"
+            },
+            {
+              "id": 65481,
+              "season_number": 1,
+              "episode_number": 15,
+              "runtime": 24,
+              "air_date": "2013-07-21",
+              "name": "Special Operations Squad: Eve of the Counterattack (2)"
+            },
+            {
+              "id": 65493,
+              "season_number": 1,
+              "episode_number": 16,
+              "runtime": 24,
+              "air_date": "2013-07-28",
+              "name": "What Needs to Be Done Now: Eve of the Counterattack (3)"
+            },
+            {
+              "id": 65488,
+              "season_number": 1,
+              "episode_number": 17,
+              "runtime": 24,
+              "air_date": "2013-08-04",
+              "name": "Female Titan: The 57th Exterior Scouting Mission (1)"
+            },
+            {
+              "id": 65489,
+              "season_number": 1,
+              "episode_number": 18,
+              "runtime": 24,
+              "air_date": "2013-08-11",
+              "name": "Forest of Giant Trees: The 57th Exterior Scouting Mission (2)"
+            },
+            {
+              "id": 65486,
+              "season_number": 1,
+              "episode_number": 19,
+              "runtime": 24,
+              "air_date": "2013-08-18",
+              "name": "Bite: The 57th Exterior Scouting Mission (3)"
+            },
+            {
+              "id": 65487,
+              "season_number": 1,
+              "episode_number": 20,
+              "runtime": 24,
+              "air_date": "2013-08-25",
+              "name": "Erwin Smith: The 57th Exterior Scouting Mission (4)"
+            },
+            {
+              "id": 65484,
+              "season_number": 1,
+              "episode_number": 21,
+              "runtime": 24,
+              "air_date": "2013-09-01",
+              "name": "Crushing Blow: The 57th Exterior Scouting Mission (5)"
+            },
+            {
+              "id": 65485,
+              "season_number": 1,
+              "episode_number": 22,
+              "runtime": 24,
+              "air_date": "2013-09-08",
+              "name": "The Defeated: The 57th Exterior Scouting Mission (6)"
+            },
+            {
+              "id": 65482,
+              "season_number": 1,
+              "episode_number": 23,
+              "runtime": 24,
+              "air_date": "2013-09-15",
+              "name": "Smile: Assault on Stohess (1)"
+            },
+            {
+              "id": 65483,
+              "season_number": 1,
+              "episode_number": 24,
+              "runtime": 24,
+              "air_date": "2013-09-22",
+              "name": "Mercy: Assault on Stohess (2)"
+            },
+            {
+              "id": 65497,
+              "season_number": 1,
+              "episode_number": 25,
+              "runtime": 24,
+              "air_date": "2013-09-29",
+              "name": "Wall: Assault on Stohess (3)"
+            }
+          ]
+        },
+        "2": {
+          "id": 84756,
+          "season_number": 2,
+          "episodes": [
+            {
+              "id": 1265623,
+              "season_number": 2,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2017-04-01",
+              "name": "Beast Titan"
+            },
+            {
+              "id": 1299003,
+              "season_number": 2,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2017-04-08",
+              "name": "I'm Home"
+            },
+            {
+              "id": 1299005,
+              "season_number": 2,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2017-04-15",
+              "name": "Southwestward"
+            },
+            {
+              "id": 1299006,
+              "season_number": 2,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2017-04-22",
+              "name": "Soldier"
+            },
+            {
+              "id": 1299007,
+              "season_number": 2,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2017-04-29",
+              "name": "Historia"
+            },
+            {
+              "id": 1313603,
+              "season_number": 2,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2017-05-06",
+              "name": "Warrior"
+            },
+            {
+              "id": 1313875,
+              "season_number": 2,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2017-05-13",
+              "name": "Close Combat"
+            },
+            {
+              "id": 1318849,
+              "season_number": 2,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2017-05-20",
+              "name": "The Hunters"
+            },
+            {
+              "id": 1321437,
+              "season_number": 2,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2017-05-27",
+              "name": "Opening"
+            },
+            {
+              "id": 1323836,
+              "season_number": 2,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2017-06-03",
+              "name": "Children"
+            },
+            {
+              "id": 1324673,
+              "season_number": 2,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2017-06-10",
+              "name": "Charge"
+            },
+            {
+              "id": 1324674,
+              "season_number": 2,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2017-06-17",
+              "name": "Scream"
+            }
+          ]
+        },
+        "3": {
+          "id": 98013,
+          "season_number": 3,
+          "episodes": [
+            {
+              "id": 1518847,
+              "season_number": 3,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2018-07-23",
+              "name": "Smoke Signal"
+            },
+            {
+              "id": 1528757,
+              "season_number": 3,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2018-07-30",
+              "name": "Pain"
+            },
+            {
+              "id": 1530238,
+              "season_number": 3,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2018-08-06",
+              "name": "Old Story"
+            },
+            {
+              "id": 1530239,
+              "season_number": 3,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2018-08-13",
+              "name": "Trust"
+            },
+            {
+              "id": 1552112,
+              "season_number": 3,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2018-08-20",
+              "name": "Reply"
+            },
+            {
+              "id": 1554047,
+              "season_number": 3,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2018-08-27",
+              "name": "Sin"
+            },
+            {
+              "id": 1554048,
+              "season_number": 3,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2018-09-03",
+              "name": "Wish"
+            },
+            {
+              "id": 1554578,
+              "season_number": 3,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2018-09-10",
+              "name": "Outside the Walls of Orvud District"
+            },
+            {
+              "id": 1554579,
+              "season_number": 3,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2018-09-17",
+              "name": "Ruler of the Walls"
+            },
+            {
+              "id": 1554580,
+              "season_number": 3,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2018-09-24",
+              "name": "Friends"
+            },
+            {
+              "id": 1554581,
+              "season_number": 3,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2018-10-08",
+              "name": "Bystander"
+            },
+            {
+              "id": 1595000,
+              "season_number": 3,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2018-10-15",
+              "name": "Night of the Battle to Retake the Wall"
+            },
+            {
+              "id": 1595358,
+              "season_number": 3,
+              "episode_number": 13,
+              "runtime": 24,
+              "air_date": "2019-04-29",
+              "name": "The Town Where Everything Began"
+            },
+            {
+              "id": 1762610,
+              "season_number": 3,
+              "episode_number": 14,
+              "runtime": 24,
+              "air_date": "2019-05-06",
+              "name": "Thunder Spears"
+            },
+            {
+              "id": 1762611,
+              "season_number": 3,
+              "episode_number": 15,
+              "runtime": 24,
+              "air_date": "2019-05-13",
+              "name": "Descent"
+            },
+            {
+              "id": 1762612,
+              "season_number": 3,
+              "episode_number": 16,
+              "runtime": 24,
+              "air_date": "2019-05-20",
+              "name": "Perfect Game"
+            },
+            {
+              "id": 1762613,
+              "season_number": 3,
+              "episode_number": 17,
+              "runtime": 24,
+              "air_date": "2019-05-27",
+              "name": "Hero"
+            },
+            {
+              "id": 1762614,
+              "season_number": 3,
+              "episode_number": 18,
+              "runtime": 24,
+              "air_date": "2019-06-03",
+              "name": "Midnight Sun"
+            },
+            {
+              "id": 1762615,
+              "season_number": 3,
+              "episode_number": 19,
+              "runtime": 24,
+              "air_date": "2019-06-10",
+              "name": "The Basement"
+            },
+            {
+              "id": 1762616,
+              "season_number": 3,
+              "episode_number": 20,
+              "runtime": 24,
+              "air_date": "2019-06-17",
+              "name": "That Day"
+            },
+            {
+              "id": 1762617,
+              "season_number": 3,
+              "episode_number": 21,
+              "runtime": 24,
+              "air_date": "2019-06-24",
+              "name": "The Attack Titan"
+            },
+            {
+              "id": 1762618,
+              "season_number": 3,
+              "episode_number": 22,
+              "runtime": 24,
+              "air_date": "2019-07-01",
+              "name": "The Other Side of the Wall"
+            }
+          ]
+        },
+        "4": {
+          "id": 126952,
+          "season_number": 4,
+          "episodes": [
+            {
+              "id": 1840420,
+              "season_number": 4,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2020-12-07",
+              "name": "The Other Side of the Sea"
+            },
+            {
+              "id": 2440181,
+              "season_number": 4,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2020-12-14",
+              "name": "Midnight Train"
+            },
+            {
+              "id": 2548771,
+              "season_number": 4,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2020-12-21",
+              "name": "The Door of Hope"
+            },
+            {
+              "id": 2548772,
+              "season_number": 4,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2020-12-28",
+              "name": "From One Hand to Another"
+            },
+            {
+              "id": 2548773,
+              "season_number": 4,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2021-01-11",
+              "name": "Declaration of War"
+            },
+            {
+              "id": 2548774,
+              "season_number": 4,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2021-01-18",
+              "name": "The War Hammer Titan"
+            },
+            {
+              "id": 2548775,
+              "season_number": 4,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2021-01-25",
+              "name": "Assault"
+            },
+            {
+              "id": 2548776,
+              "season_number": 4,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2021-02-01",
+              "name": "Assassin's Bullet"
+            },
+            {
+              "id": 2548777,
+              "season_number": 4,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2021-02-08",
+              "name": "Brave Volunteers"
+            },
+            {
+              "id": 2548778,
+              "season_number": 4,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2021-02-15",
+              "name": "A Sound Argument"
+            },
+            {
+              "id": 2548779,
+              "season_number": 4,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2021-02-22",
+              "name": "Deceiver"
+            },
+            {
+              "id": 2548780,
+              "season_number": 4,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2021-03-01",
+              "name": "Guides"
+            },
+            {
+              "id": 2548781,
+              "season_number": 4,
+              "episode_number": 13,
+              "runtime": 24,
+              "air_date": "2021-03-08",
+              "name": "Children of the Forest"
+            },
+            {
+              "id": 2548782,
+              "season_number": 4,
+              "episode_number": 14,
+              "runtime": 24,
+              "air_date": "2021-03-22",
+              "name": "Savagery"
+            },
+            {
+              "id": 2548783,
+              "season_number": 4,
+              "episode_number": 15,
+              "runtime": 24,
+              "air_date": "2021-03-22",
+              "name": "Sole Salvation"
+            },
+            {
+              "id": 2548784,
+              "season_number": 4,
+              "episode_number": 16,
+              "runtime": 24,
+              "air_date": "2021-03-29",
+              "name": "Above and Below"
+            },
+            {
+              "id": 2833844,
+              "season_number": 4,
+              "episode_number": 17,
+              "runtime": 24,
+              "air_date": "2022-01-10",
+              "name": "Judgment"
+            },
+            {
+              "id": 3411711,
+              "season_number": 4,
+              "episode_number": 18,
+              "runtime": 24,
+              "air_date": "2022-01-17",
+              "name": "Sneak Attack"
+            },
+            {
+              "id": 3416103,
+              "season_number": 4,
+              "episode_number": 19,
+              "runtime": 24,
+              "air_date": "2022-01-24",
+              "name": "Two Brothers"
+            },
+            {
+              "id": 3416104,
+              "season_number": 4,
+              "episode_number": 20,
+              "runtime": 24,
+              "air_date": "2022-01-31",
+              "name": "Memories of the Future"
+            },
+            {
+              "id": 3416105,
+              "season_number": 4,
+              "episode_number": 21,
+              "runtime": 24,
+              "air_date": "2022-02-07",
+              "name": "From You, 2,000 Years Ago"
+            },
+            {
+              "id": 3416106,
+              "season_number": 4,
+              "episode_number": 22,
+              "runtime": 24,
+              "air_date": "2022-02-14",
+              "name": "Thaw"
+            },
+            {
+              "id": 3416107,
+              "season_number": 4,
+              "episode_number": 23,
+              "runtime": 24,
+              "air_date": "2022-02-21",
+              "name": "Sunset"
+            },
+            {
+              "id": 3416108,
+              "season_number": 4,
+              "episode_number": 24,
+              "runtime": 24,
+              "air_date": "2022-02-27",
+              "name": "Pride"
+            },
+            {
+              "id": 3416109,
+              "season_number": 4,
+              "episode_number": 25,
+              "runtime": 24,
+              "air_date": "2022-03-07",
+              "name": "Night of the End"
+            },
+            {
+              "id": 3416110,
+              "season_number": 4,
+              "episode_number": 26,
+              "runtime": 24,
+              "air_date": "2022-03-14",
+              "name": "Traitor"
+            },
+            {
+              "id": 3508325,
+              "season_number": 4,
+              "episode_number": 27,
+              "runtime": 24,
+              "air_date": "2022-03-21",
+              "name": "Retrospective"
+            },
+            {
+              "id": 3508327,
+              "season_number": 4,
+              "episode_number": 28,
+              "runtime": 23,
+              "air_date": "2022-04-04",
+              "name": "The Dawn of Humanity"
+            }
+          ]
+        }
+      },
+      "groupData": null,
+      "anilistData": {
+        "id": 16498,
+        "idMal": 16498,
+        "format": "TV",
+        "title": {
+          "romaji": "Shingeki no Kyojin",
+          "english": "Attack on Titan",
+          "native": "進撃の巨人"
+        },
+        "description": "Several hundred years ago, humans were nearly exterminated by titans. Titans are typically several stories tall, seem to have no intelligence, devour human beings and, worst of all, seem to do it for the pleasure rather than as a food source. A small percentage of humanity survived by walling themselves in a city protected by extremely high walls, even taller than the biggest of titans.<br><br>\r\nFlash forward to the present and the city has not seen a titan in over 100 years. Teenage boy Eren and his foster sister Mikasa witness something horrific as the city walls are destroyed by a colossal titan that appears out of thin air. As the smaller titans flood the city, the two kids watch in horror as their mother is eaten alive. Eren vows that he will murder every single titan and take revenge for all of mankind.<br><br>\r\n(Source: MangaHelpers)",
+        "coverImage": {
+          "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg",
+          "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg"
+        },
+        "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/16498-8jpFCOcDmneX.jpg",
+        "genres": ["Action", "Drama", "Fantasy", "Mystery"],
+        "averageScore": 85,
+        "episodes": 25,
+        "status": "FINISHED",
+        "season": "SPRING",
+        "seasonYear": 2013,
+        "studios": {
+          "nodes": [
+            {
+              "name": "WIT STUDIO"
+            }
+          ]
+        },
+        "startDate": {
+          "year": 2013,
+          "month": 4
+        },
+        "relations": {
+          "edges": [
+            {
+              "relationType": "ADAPTATION",
+              "node": {
+                "id": 53390,
+                "idMal": 23390,
+                "type": "MANGA",
+                "format": "MANGA",
+                "title": {
+                  "romaji": "Shingeki no Kyojin",
+                  "english": "Attack on Titan"
+                },
+                "episodes": null,
+                "startDate": {
+                  "year": 2009,
+                  "month": 9
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "ALTERNATIVE",
+              "node": {
+                "id": 20691,
+                "idMal": 23775,
+                "type": "ANIME",
+                "format": "MOVIE",
+                "title": {
+                  "romaji": "Shingeki no Kyojin Zenpen: Guren no Yumiya",
+                  "english": "Attack on Titan Part I: Crimson Bow and Arrow"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2014,
+                  "month": 11
+                },
+                "seasonYear": 2014
+              }
+            },
+            {
+              "relationType": "ALTERNATIVE",
+              "node": {
+                "id": 20692,
+                "idMal": 23777,
+                "type": "ANIME",
+                "format": "MOVIE",
+                "title": {
+                  "romaji": "Shingeki no Kyojin Kouhen: Jiyuu no Tsubasa",
+                  "english": "Attack on Titan Part II: Wings of Freedom"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2015,
+                  "month": 6
+                },
+                "seasonYear": 2015
+              }
+            },
+            {
+              "relationType": "SEQUEL",
+              "node": {
+                "id": 20958,
+                "idMal": 25777,
+                "type": "ANIME",
+                "format": "TV",
+                "title": {
+                  "romaji": "Shingeki no Kyojin Season 2",
+                  "english": "Attack on Titan Season 2"
+                },
+                "episodes": 12,
+                "startDate": {
+                  "year": 2017,
+                  "month": 4
+                },
+                "seasonYear": 2017
+              }
+            },
+            {
+              "relationType": "SPIN_OFF",
+              "node": {
+                "id": 21281,
+                "idMal": 31374,
+                "type": "ANIME",
+                "format": "TV",
+                "title": {
+                  "romaji": "Shingeki! Kyojin Chuugakkou",
+                  "english": "Attack on Titan: Junior High"
+                },
+                "episodes": 12,
+                "startDate": {
+                  "year": 2015,
+                  "month": 10
+                },
+                "seasonYear": 2015
+              }
+            },
+            {
+              "relationType": "SIDE_STORY",
+              "node": {
+                "id": 18397,
+                "idMal": 18397,
+                "type": "ANIME",
+                "format": "OVA",
+                "title": {
+                  "romaji": "Shingeki no Kyojin OVA",
+                  "english": "Attack on Titan OVA"
+                },
+                "episodes": 3,
+                "startDate": {
+                  "year": 2013,
+                  "month": 12
+                },
+                "seasonYear": 2013
+              }
+            },
+            {
+              "relationType": "SUMMARY",
+              "node": {
+                "id": 119113,
+                "idMal": 42091,
+                "type": "ANIME",
+                "format": "MOVIE",
+                "title": {
+                  "romaji": "Shingeki no Kyojin: Chronicle",
+                  "english": "Attack on Titan ~Chronicle~"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2020,
+                  "month": 7
+                },
+                "seasonYear": 2020
+              }
+            },
+            {
+              "relationType": "PREQUEL",
+              "node": {
+                "id": 20811,
+                "idMal": 25781,
+                "type": "ANIME",
+                "format": "OVA",
+                "title": {
+                  "romaji": "Shingeki no Kyojin Gaiden: Kuinaki Sentaku",
+                  "english": "Attack on Titan: No Regrets"
+                },
+                "episodes": 2,
+                "startDate": {
+                  "year": 2014,
+                  "month": 12
+                },
+                "seasonYear": 2015
+              }
+            },
+            {
+              "relationType": "SIDE_STORY",
+              "node": {
+                "id": 99634,
+                "idMal": 36106,
+                "type": "ANIME",
+                "format": "OVA",
+                "title": {
+                  "romaji": "Shingeki no Kyojin: LOST GIRLS",
+                  "english": "Attack on Titan: Lost Girls"
+                },
+                "episodes": 3,
+                "startDate": {
+                  "year": 2017,
+                  "month": 12
+                },
+                "seasonYear": 2017
+              }
+            },
+            {
+              "relationType": "OTHER",
+              "node": {
+                "id": 19391,
+                "idMal": 19391,
+                "type": "ANIME",
+                "format": "SPECIAL",
+                "title": {
+                  "romaji": "Shingeki no Kyojin: Chimi Kyara Gekijou - Tondeke! Kunren Heidan",
+                  "english": "Attack on Titan Picture Drama"
+                },
+                "episodes": 9,
+                "startDate": {
+                  "year": 2013,
+                  "month": 7
+                },
+                "seasonYear": 2013
+              }
+            },
+            {
+              "relationType": "CHARACTER",
+              "node": {
+                "id": 143391,
+                "idMal": 43413,
+                "type": "ANIME",
+                "format": "ONA",
+                "title": {
+                  "romaji": "Chiyuki no Fashion Check",
+                  "english": null
+                },
+                "episodes": 9,
+                "startDate": {
+                  "year": 2020,
+                  "month": 3
+                },
+                "seasonYear": 2020
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "what": "anime",
+      "item": {
+        "id": 95479,
+        "name": "JUJUTSU KAISEN",
+        "first_air_date": "2020-10-03",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genre_ids": [16, 10765, 10759],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 95479,
+        "name": "JUJUTSU KAISEN",
+        "first_air_date": "2020-10-03",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genres": [
+          {
+            "id": 16,
+            "name": "Animation"
+          },
+          {
+            "id": 10765,
+            "name": "Sci-Fi & Fantasy"
+          },
+          {
+            "id": 10759,
+            "name": "Action & Adventure"
+          }
+        ],
+        "episode_run_time": [24],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 10,
+            "name": "Specials",
+            "air_date": "2021-01-09"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 59,
+            "name": "Season 1",
+            "air_date": "2020-10-03"
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 135856,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 1984409,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2020-10-03",
+              "name": "Ryomen Sukuna"
+            },
+            {
+              "id": 2432955,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2020-10-10",
+              "name": "For Myself"
+            },
+            {
+              "id": 2451209,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2020-10-17",
+              "name": "Girl of Steel"
+            },
+            {
+              "id": 2451210,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2020-10-24",
+              "name": "Curse Womb Must Die"
+            },
+            {
+              "id": 2451211,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2020-10-31",
+              "name": "Curse Womb Must Die -II-"
+            },
+            {
+              "id": 2451212,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2020-11-07",
+              "name": "After Rain"
+            },
+            {
+              "id": 2451213,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2020-11-14",
+              "name": "Assault"
+            },
+            {
+              "id": 2451214,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2020-11-21",
+              "name": "Boredom"
+            },
+            {
+              "id": 2451215,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2020-11-28",
+              "name": "Small Fry and Reverse Retribution"
+            },
+            {
+              "id": 2451216,
+              "season_number": 1,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2020-12-05",
+              "name": "Idle Transfiguration"
+            },
+            {
+              "id": 2451217,
+              "season_number": 1,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2020-12-12",
+              "name": "Narrow-minded"
+            },
+            {
+              "id": 2451218,
+              "season_number": 1,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2020-12-19",
+              "name": "To You, Someday"
+            },
+            {
+              "id": 2451219,
+              "season_number": 1,
+              "episode_number": 13,
+              "runtime": 24,
+              "air_date": "2020-12-26",
+              "name": "Tomorrow"
+            },
+            {
+              "id": 2451220,
+              "season_number": 1,
+              "episode_number": 14,
+              "runtime": 24,
+              "air_date": "2021-01-16",
+              "name": "Kyoto Sister School Exchange Event - Group Battle 0 -"
+            },
+            {
+              "id": 2451221,
+              "season_number": 1,
+              "episode_number": 15,
+              "runtime": 24,
+              "air_date": "2021-01-23",
+              "name": "Kyoto Sister School Exchange Event - Group Battle 1 -"
+            },
+            {
+              "id": 2451222,
+              "season_number": 1,
+              "episode_number": 16,
+              "runtime": 24,
+              "air_date": "2021-01-30",
+              "name": "Kyoto Sister School Exchange Event - Group Battle 2 -"
+            },
+            {
+              "id": 2451223,
+              "season_number": 1,
+              "episode_number": 17,
+              "runtime": 24,
+              "air_date": "2021-02-06",
+              "name": "Kyoto Sister School Exchange Event - Group Battle 3 -"
+            },
+            {
+              "id": 2451224,
+              "season_number": 1,
+              "episode_number": 18,
+              "runtime": 24,
+              "air_date": "2021-02-13",
+              "name": "Sage"
+            },
+            {
+              "id": 2451225,
+              "season_number": 1,
+              "episode_number": 19,
+              "runtime": 26,
+              "air_date": "2021-02-20",
+              "name": "Black Flash"
+            },
+            {
+              "id": 2451226,
+              "season_number": 1,
+              "episode_number": 20,
+              "runtime": 24,
+              "air_date": "2021-02-27",
+              "name": "Nonstandard"
+            },
+            {
+              "id": 2451227,
+              "season_number": 1,
+              "episode_number": 21,
+              "runtime": 24,
+              "air_date": "2021-03-06",
+              "name": "Jujutsu Koshien"
+            },
+            {
+              "id": 2451228,
+              "season_number": 1,
+              "episode_number": 22,
+              "runtime": 24,
+              "air_date": "2021-03-13",
+              "name": "The Origin of Blind Obedience"
+            },
+            {
+              "id": 2451229,
+              "season_number": 1,
+              "episode_number": 23,
+              "runtime": 24,
+              "air_date": "2021-03-20",
+              "name": "The Origin of Blind Obedience -II-"
+            },
+            {
+              "id": 2451230,
+              "season_number": 1,
+              "episode_number": 24,
+              "runtime": 24,
+              "air_date": "2021-03-27",
+              "name": "Accomplices"
+            },
+            {
+              "id": 4562708,
+              "season_number": 1,
+              "episode_number": 25,
+              "runtime": 24,
+              "air_date": "2023-07-06",
+              "name": "Hidden Inventory"
+            },
+            {
+              "id": 4562709,
+              "season_number": 1,
+              "episode_number": 26,
+              "runtime": 24,
+              "air_date": "2023-07-13",
+              "name": "Hidden Inventory 2"
+            },
+            {
+              "id": 4562710,
+              "season_number": 1,
+              "episode_number": 27,
+              "runtime": 24,
+              "air_date": "2023-07-20",
+              "name": "Hidden Inventory 3"
+            },
+            {
+              "id": 4562711,
+              "season_number": 1,
+              "episode_number": 28,
+              "runtime": 24,
+              "air_date": "2023-07-27",
+              "name": "Hidden Inventory 4"
+            },
+            {
+              "id": 4562712,
+              "season_number": 1,
+              "episode_number": 29,
+              "runtime": 24,
+              "air_date": "2023-08-03",
+              "name": "Premature Death"
+            },
+            {
+              "id": 4562713,
+              "season_number": 1,
+              "episode_number": 30,
+              "runtime": 24,
+              "air_date": "2023-08-31",
+              "name": "It's Like That"
+            },
+            {
+              "id": 4562714,
+              "season_number": 1,
+              "episode_number": 31,
+              "runtime": 24,
+              "air_date": "2023-09-07",
+              "name": "Evening Festival"
+            },
+            {
+              "id": 4562715,
+              "season_number": 1,
+              "episode_number": 32,
+              "runtime": 24,
+              "air_date": "2023-09-15",
+              "name": "Shibuya Incident"
+            },
+            {
+              "id": 4562716,
+              "season_number": 1,
+              "episode_number": 33,
+              "runtime": 24,
+              "air_date": "2023-09-22",
+              "name": "Shibuya Incident - Gate, Open"
+            },
+            {
+              "id": 4562717,
+              "season_number": 1,
+              "episode_number": 34,
+              "runtime": 24,
+              "air_date": "2023-09-29",
+              "name": "Pandemonium"
+            },
+            {
+              "id": 4562718,
+              "season_number": 1,
+              "episode_number": 35,
+              "runtime": 24,
+              "air_date": "2023-10-06",
+              "name": "Seance"
+            },
+            {
+              "id": 4562719,
+              "season_number": 1,
+              "episode_number": 36,
+              "runtime": 24,
+              "air_date": "2023-10-12",
+              "name": "Dull Knife"
+            },
+            {
+              "id": 4562720,
+              "season_number": 1,
+              "episode_number": 37,
+              "runtime": 24,
+              "air_date": "2023-10-19",
+              "name": "Red Scale"
+            },
+            {
+              "id": 4562721,
+              "season_number": 1,
+              "episode_number": 38,
+              "runtime": 24,
+              "air_date": "2023-10-26",
+              "name": "Fluctuations"
+            },
+            {
+              "id": 4562722,
+              "season_number": 1,
+              "episode_number": 39,
+              "runtime": 24,
+              "air_date": "2023-11-02",
+              "name": "Fluctuations (2)"
+            },
+            {
+              "id": 4562723,
+              "season_number": 1,
+              "episode_number": 40,
+              "runtime": 24,
+              "air_date": "2023-11-09",
+              "name": "Thunderclap"
+            },
+            {
+              "id": 4562725,
+              "season_number": 1,
+              "episode_number": 41,
+              "runtime": 24,
+              "air_date": "2023-11-16",
+              "name": "Thunderclap (2)"
+            },
+            {
+              "id": 4562726,
+              "season_number": 1,
+              "episode_number": 42,
+              "runtime": 24,
+              "air_date": "2023-11-23",
+              "name": "Right and Wrong"
+            },
+            {
+              "id": 4562727,
+              "season_number": 1,
+              "episode_number": 43,
+              "runtime": 24,
+              "air_date": "2023-11-30",
+              "name": "Right and Wrong (2)"
+            },
+            {
+              "id": 4562728,
+              "season_number": 1,
+              "episode_number": 44,
+              "runtime": 24,
+              "air_date": "2023-12-07",
+              "name": "Right and Wrong (3)"
+            },
+            {
+              "id": 4562729,
+              "season_number": 1,
+              "episode_number": 45,
+              "runtime": 24,
+              "air_date": "2023-12-14",
+              "name": "Metamorphosis"
+            },
+            {
+              "id": 4562730,
+              "season_number": 1,
+              "episode_number": 46,
+              "runtime": 24,
+              "air_date": "2023-12-22",
+              "name": "Metamorphosis (2)"
+            },
+            {
+              "id": 4562731,
+              "season_number": 1,
+              "episode_number": 47,
+              "runtime": 24,
+              "air_date": "2023-12-28",
+              "name": "Shibuya Incident - Gate, Close"
+            },
+            {
+              "id": 6663903,
+              "season_number": 1,
+              "episode_number": 48,
+              "runtime": 24,
+              "air_date": "2026-01-09",
+              "name": "Execution"
+            },
+            {
+              "id": 6701926,
+              "season_number": 1,
+              "episode_number": 49,
+              "runtime": 24,
+              "air_date": "2026-01-09",
+              "name": "One More Time"
+            },
+            {
+              "id": 6739239,
+              "season_number": 1,
+              "episode_number": 50,
+              "runtime": 24,
+              "air_date": "2026-01-16",
+              "name": "About the Culling Game"
+            },
+            {
+              "id": 6827061,
+              "season_number": 1,
+              "episode_number": 51,
+              "runtime": 28,
+              "air_date": "2026-01-23",
+              "name": "Perfect Preparation"
+            },
+            {
+              "id": 6827063,
+              "season_number": 1,
+              "episode_number": 52,
+              "runtime": 24,
+              "air_date": "2026-01-30",
+              "name": "Passion"
+            },
+            {
+              "id": 6827064,
+              "season_number": 1,
+              "episode_number": 53,
+              "runtime": 24,
+              "air_date": "2026-02-06",
+              "name": "Cog"
+            },
+            {
+              "id": 6827067,
+              "season_number": 1,
+              "episode_number": 54,
+              "runtime": 24,
+              "air_date": "2026-02-13",
+              "name": "Tokyo Colony No. 1"
+            },
+            {
+              "id": 6827069,
+              "season_number": 1,
+              "episode_number": 55,
+              "runtime": 24,
+              "air_date": "2026-02-27",
+              "name": "Tokyo Colony No. 1 (2)"
+            },
+            {
+              "id": 6827071,
+              "season_number": 1,
+              "episode_number": 56,
+              "runtime": 24,
+              "air_date": "2026-03-06",
+              "name": "Tokyo Colony No. 1 (3)"
+            },
+            {
+              "id": 6827072,
+              "season_number": 1,
+              "episode_number": 57,
+              "runtime": 24,
+              "air_date": "2026-03-13",
+              "name": "Tokyo Colony No. 1 (4)"
+            },
+            {
+              "id": 6827073,
+              "season_number": 1,
+              "episode_number": 58,
+              "runtime": 24,
+              "air_date": "2026-03-20",
+              "name": "Tokyo Colony No. 1 (5)"
+            },
+            {
+              "id": 6827074,
+              "season_number": 1,
+              "episode_number": 59,
+              "runtime": 29,
+              "air_date": "2026-03-27",
+              "name": "Sendai Colony"
+            }
+          ]
+        }
+      },
+      "groupData": null,
+      "anilistData": {
+        "id": 113415,
+        "idMal": 40748,
+        "format": "TV",
+        "title": {
+          "romaji": "Jujutsu Kaisen",
+          "english": "JUJUTSU KAISEN",
+          "native": "呪術廻戦"
+        },
+        "description": "A boy fights... for \"the right death.\"<br>\n<br>\nHardship, regret, shame: the negative feelings that humans feel become Curses that lurk in our everyday lives. The Curses run rampant throughout the world, capable of leading people to terrible misfortune and even death. What's more, the Curses can only be exorcised by another Curse.<br>\n<br>\nItadori Yuji is a boy with tremendous physical strength, though he lives a completely ordinary high school life. One day, to save a friend who has been attacked by Curses, he eats the finger of the Double-Faced Specter, taking the Curse into his own soul. From then on, he shares one body with the Double-Faced Specter. Guided by the most powerful of sorcerers, Gojou Satoru, Itadori is admitted to the Tokyo Metropolitan Technical High School of Sorcery, an organization that fights the Curses... and thus begins the heroic tale of a boy who became a Curse to exorcise a Curse, a life from which he could never turn back.\n<br><br>\n(Source: Crunchyroll)<br>\n<br>\n<i>Note: The first episode received an early web premiere on September 19th, 2020. The regular TV broadcast started on October 3rd, 2020.</i>",
+        "coverImage": {
+          "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx113415-LHBAeoZDIsnF.jpg",
+          "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-LHBAeoZDIsnF.jpg"
+        },
+        "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/113415-jQBSkxWAAk83.jpg",
+        "genres": ["Action", "Drama", "Supernatural"],
+        "averageScore": 83,
+        "episodes": 24,
+        "status": "FINISHED",
+        "season": "FALL",
+        "seasonYear": 2020,
+        "studios": {
+          "nodes": [
+            {
+              "name": "MAPPA"
+            }
+          ]
+        },
+        "startDate": {
+          "year": 2020,
+          "month": 10
+        },
+        "relations": {
+          "edges": [
+            {
+              "relationType": "ADAPTATION",
+              "node": {
+                "id": 101517,
+                "idMal": 113138,
+                "type": "MANGA",
+                "format": "MANGA",
+                "title": {
+                  "romaji": "Jujutsu Kaisen",
+                  "english": "Jujutsu Kaisen"
+                },
+                "episodes": null,
+                "startDate": {
+                  "year": 2018,
+                  "month": 3
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "PREQUEL",
+              "node": {
+                "id": 131573,
+                "idMal": 48561,
+                "type": "ANIME",
+                "format": "MOVIE",
+                "title": {
+                  "romaji": "Jujutsu Kaisen 0",
+                  "english": "JUJUTSU KAISEN 0"
+                },
+                "episodes": 1,
+                "startDate": {
+                  "year": 2021,
+                  "month": 12
+                },
+                "seasonYear": 2021
+              }
+            },
+            {
+              "relationType": "SEQUEL",
+              "node": {
+                "id": 145064,
+                "idMal": 51009,
+                "type": "ANIME",
+                "format": "TV",
+                "title": {
+                  "romaji": "Jujutsu Kaisen 2nd Season",
+                  "english": "JUJUTSU KAISEN Season 2"
+                },
+                "episodes": 23,
+                "startDate": {
+                  "year": 2023,
+                  "month": 7
+                },
+                "seasonYear": 2023
+              }
+            },
+            {
+              "relationType": "OTHER",
+              "node": {
+                "id": 147463,
+                "idMal": 38777,
+                "type": "ANIME",
+                "format": "ONA",
+                "title": {
+                  "romaji": "Jujutsu Kaisen PV",
+                  "english": null
+                },
+                "episodes": 3,
+                "startDate": {
+                  "year": 2018,
+                  "month": 12
+                },
+                "seasonYear": null
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "what": "anime",
+      "item": {
+        "id": 120089,
+        "name": "SPY x FAMILY",
+        "first_air_date": "2022-04-09",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genre_ids": [16, 10759, 35],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 120089,
+        "name": "SPY x FAMILY",
+        "first_air_date": "2022-04-09",
+        "original_language": "ja",
+        "origin_country": ["JP"],
+        "genres": [
+          {
+            "id": 16,
+            "name": "Animation"
+          },
+          {
+            "id": 10759,
+            "name": "Action & Adventure"
+          },
+          {
+            "id": 35,
+            "name": "Comedy"
+          }
+        ],
+        "episode_run_time": [24],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 3,
+            "name": "Specials",
+            "air_date": "2023-07-28"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 25,
+            "name": "Season 1",
+            "air_date": "2022-04-09"
+          },
+          {
+            "season_number": 2,
+            "episode_count": 12,
+            "name": "Season 2",
+            "air_date": "2023-10-07"
+          },
+          {
+            "season_number": 3,
+            "episode_count": 13,
+            "name": "Season 3",
+            "air_date": "2025-10-04"
+          },
+          {
+            "season_number": 4,
+            "episode_count": 0,
+            "name": "Season 4",
+            "air_date": null
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 184428,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 2773451,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 25,
+              "air_date": "2022-04-09",
+              "name": "OPERATION STRIX"
+            },
+            {
+              "id": 3629225,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 25,
+              "air_date": "2022-04-16",
+              "name": "SECURE A WIFE"
+            },
+            {
+              "id": 3629226,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 25,
+              "air_date": "2022-04-23",
+              "name": "PREPARE FOR THE INTERVIEW"
+            },
+            {
+              "id": 3629227,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 25,
+              "air_date": "2022-04-30",
+              "name": "THE PRESTIGIOUS SCHOOL'S INTERVIEW"
+            },
+            {
+              "id": 3629228,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 25,
+              "air_date": "2022-05-07",
+              "name": "WILL THEY PASS OR FAIL?"
+            },
+            {
+              "id": 3629229,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 25,
+              "air_date": "2022-05-14",
+              "name": "THE FRIENDSHIP SCHEME"
+            },
+            {
+              "id": 3629230,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 25,
+              "air_date": "2022-05-21",
+              "name": "THE TARGET'S SECOND SON"
+            },
+            {
+              "id": 3629231,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 25,
+              "air_date": "2022-05-28",
+              "name": "THE COUNTER-SECRET POLICE COVER OPERATION"
+            },
+            {
+              "id": 3629232,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 25,
+              "air_date": "2022-06-04",
+              "name": "SHOW OFF HOW IN LOVE YOU ARE"
+            },
+            {
+              "id": 3629233,
+              "season_number": 1,
+              "episode_number": 10,
+              "runtime": 25,
+              "air_date": "2022-06-11",
+              "name": "THE GREAT DODGEBALL PLAN"
+            },
+            {
+              "id": 3629234,
+              "season_number": 1,
+              "episode_number": 11,
+              "runtime": 25,
+              "air_date": "2022-06-18",
+              "name": "STELLA"
+            },
+            {
+              "id": 3629235,
+              "season_number": 1,
+              "episode_number": 12,
+              "runtime": 25,
+              "air_date": "2022-06-25",
+              "name": "PENGUIN PARK"
+            },
+            {
+              "id": 3917379,
+              "season_number": 1,
+              "episode_number": 13,
+              "runtime": 25,
+              "air_date": "2022-10-01",
+              "name": "PROJECT APPLE"
+            },
+            {
+              "id": 3917444,
+              "season_number": 1,
+              "episode_number": 14,
+              "runtime": 25,
+              "air_date": "2022-10-08",
+              "name": "DISARM THE TIME BOMB"
+            },
+            {
+              "id": 3917453,
+              "season_number": 1,
+              "episode_number": 15,
+              "runtime": 25,
+              "air_date": "2022-10-15",
+              "name": "A NEW FAMILY MEMBER"
+            },
+            {
+              "id": 3917468,
+              "season_number": 1,
+              "episode_number": 16,
+              "runtime": 25,
+              "air_date": "2022-10-22",
+              "name": "YOR'S KITCHEN / THE INFORMANT'S GREAT ROMANCE PLAN"
+            },
+            {
+              "id": 3917482,
+              "season_number": 1,
+              "episode_number": 17,
+              "runtime": 25,
+              "air_date": "2022-10-29",
+              "name": "CARRY OUT THE GRIFFIN PLAN / FULLMETAL LADY / OMELET RICE ♥"
+            },
+            {
+              "id": 3917484,
+              "season_number": 1,
+              "episode_number": 18,
+              "runtime": 25,
+              "air_date": "2022-11-05",
+              "name": "UNCLE THE PRIVATE TUTOR / DAYBREAK"
+            },
+            {
+              "id": 3917497,
+              "season_number": 1,
+              "episode_number": 19,
+              "runtime": 25,
+              "air_date": "2022-11-12",
+              "name": "A REVENGE PLOT AGAINST DESMOND / MAMA BECOMES THE WIND"
+            },
+            {
+              "id": 3917514,
+              "season_number": 1,
+              "episode_number": 20,
+              "runtime": 25,
+              "air_date": "2022-11-19",
+              "name": "INVESTIGATE THE GENERAL HOSPITAL / DECIPHER THE PERPLEXING CODE"
+            },
+            {
+              "id": 3917523,
+              "season_number": 1,
+              "episode_number": 21,
+              "runtime": 25,
+              "air_date": "2022-11-26",
+              "name": "NIGHTFALL / FIRST FIT OF JEALOUSY"
+            },
+            {
+              "id": 3917525,
+              "season_number": 1,
+              "episode_number": 22,
+              "runtime": 25,
+              "air_date": "2022-12-03",
+              "name": "THE UNDERGROUND TENNIS TOURNAMENT: THE CAMPBELLDON"
+            },
+            {
+              "id": 3917528,
+              "season_number": 1,
+              "episode_number": 23,
+              "runtime": 25,
+              "air_date": "2022-12-10",
+              "name": "THE UNWAVERING PATH"
+            },
+            {
+              "id": 3917534,
+              "season_number": 1,
+              "episode_number": 24,
+              "runtime": 25,
+              "air_date": "2022-12-17",
+              "name": "THE ROLE OF A MOTHER AND WIFE / SHOPPING WITH FRIENDS"
+            },
+            {
+              "id": 3917539,
+              "season_number": 1,
+              "episode_number": 25,
+              "runtime": 25,
+              "air_date": "2022-12-24",
+              "name": "FIRST CONTACT"
+            }
+          ]
+        },
+        "2": {
+          "id": 342836,
+          "season_number": 2,
+          "episodes": [
+            {
+              "id": 4698644,
+              "season_number": 2,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2023-10-07",
+              "name": "FOLLOW MAMA AND PAPA"
+            },
+            {
+              "id": 4698645,
+              "season_number": 2,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2023-10-14",
+              "name": "BOND'S STRATEGY TO STAY ALIVE / DAMIAN'S FIELD RESEARCH TRIP"
+            },
+            {
+              "id": 4698646,
+              "season_number": 2,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2023-10-21",
+              "name": "MISSION AND FAMILY / THE ELEGANT BONDMAN / THE HEART OF A CHILD / WAKING UP"
+            },
+            {
+              "id": 4698648,
+              "season_number": 2,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2023-10-28",
+              "name": "THE PASTRY OF KNOWLEDGE / THE INFORMANT'S GREAT ROMANCE PLAN II"
+            },
+            {
+              "id": 4698649,
+              "season_number": 2,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2023-11-04",
+              "name": "PLAN TO CROSS THE BORDER"
+            },
+            {
+              "id": 4698650,
+              "season_number": 2,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2023-11-11",
+              "name": "THE FEARSOME LUXURY CRUISE SHIP"
+            },
+            {
+              "id": 4698653,
+              "season_number": 2,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2023-11-18",
+              "name": "WHO IS THIS MISSION FOR?"
+            },
+            {
+              "id": 4698654,
+              "season_number": 2,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2023-11-25",
+              "name": "THE SYMPHONY UPON THE SHIP"
+            },
+            {
+              "id": 4698655,
+              "season_number": 2,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2023-12-02",
+              "name": "THE HAND THAT CONNECTS TO THE FUTURE"
+            },
+            {
+              "id": 4698657,
+              "season_number": 2,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2023-12-09",
+              "name": "ENJOY THE RESORT TO THE FULLEST / BRAGGING ABOUT VACATION"
+            },
+            {
+              "id": 4698659,
+              "season_number": 2,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2023-12-16",
+              "name": "BERLINT IN LOVE / NIGHTFALL'S DAILY LIFE"
+            },
+            {
+              "id": 4698660,
+              "season_number": 2,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2023-12-23",
+              "name": "PART OF THE FAMILY"
+            }
+          ]
+        },
+        "3": {
+          "id": 397697,
+          "season_number": 3,
+          "episodes": [
+            {
+              "id": 6493282,
+              "season_number": 3,
+              "episode_number": 1,
+              "runtime": 24,
+              "air_date": "2025-10-04",
+              "name": "Berlint Panic | The Informant and Nightfall"
+            },
+            {
+              "id": 6493283,
+              "season_number": 3,
+              "episode_number": 2,
+              "runtime": 24,
+              "air_date": "2025-10-11",
+              "name": "Avoid Getting Tonitrus Bolts | ■■■■'s Memories I"
+            },
+            {
+              "id": 6493322,
+              "season_number": 3,
+              "episode_number": 3,
+              "runtime": 24,
+              "air_date": "2025-10-18",
+              "name": "■■■■'s Memories II"
+            },
+            {
+              "id": 6493323,
+              "season_number": 3,
+              "episode_number": 4,
+              "runtime": 24,
+              "air_date": "2025-10-25",
+              "name": "Behind the Scandal | The Path to an Imperial Scholar"
+            },
+            {
+              "id": 6493324,
+              "season_number": 3,
+              "episode_number": 5,
+              "runtime": 24,
+              "air_date": "2025-11-01",
+              "name": "The Mommy-Friends Scheme"
+            },
+            {
+              "id": 6493325,
+              "season_number": 3,
+              "episode_number": 6,
+              "runtime": 24,
+              "air_date": "2025-11-08",
+              "name": "White Jealousy | The Eden College Busjacking Incident"
+            },
+            {
+              "id": 6576518,
+              "season_number": 3,
+              "episode_number": 7,
+              "runtime": 24,
+              "air_date": "2025-11-15",
+              "name": "The Red Circus"
+            },
+            {
+              "id": 6576519,
+              "season_number": 3,
+              "episode_number": 8,
+              "runtime": 24,
+              "air_date": "2025-11-22",
+              "name": "Take Down the Busjacker"
+            },
+            {
+              "id": 6576520,
+              "season_number": 3,
+              "episode_number": 9,
+              "runtime": 24,
+              "air_date": "2025-11-29",
+              "name": "Anya's Era Has Come"
+            },
+            {
+              "id": 6576522,
+              "season_number": 3,
+              "episode_number": 10,
+              "runtime": 24,
+              "air_date": "2025-12-07",
+              "name": "Austin's Troubles | A Normal Mixer | Moon Landing"
+            },
+            {
+              "id": 6576523,
+              "season_number": 3,
+              "episode_number": 11,
+              "runtime": 24,
+              "air_date": "2025-12-13",
+              "name": "Extreme Level 3 Situation"
+            },
+            {
+              "id": 6576524,
+              "season_number": 3,
+              "episode_number": 12,
+              "runtime": 24,
+              "air_date": "2025-12-20",
+              "name": "Battle to the Death in the Sewers"
+            },
+            {
+              "id": 6576525,
+              "season_number": 3,
+              "episode_number": 13,
+              "runtime": 24,
+              "air_date": "2025-12-27",
+              "name": "A World Where We Cannot Survive"
+            }
+          ]
+        },
+        "4": {
+          "id": 566622,
+          "season_number": 4,
+          "episodes": []
+        }
+      },
+      "groupData": null,
+      "anilistData": {
+        "id": 140960,
+        "idMal": 50265,
+        "format": "TV",
+        "title": {
+          "romaji": "SPY×FAMILY",
+          "english": "SPY x FAMILY",
+          "native": "SPY×FAMILY"
+        },
+        "description": "Everyone has a part of themselves they cannot show to anyone else.\n<br><br>\nAt a time when all nations of the world were involved in a fierce war of information happening behind closed doors, Ostania and Westalis had been in a state of cold war against one another for decades. The Westalis Intelligence Services' Eastern-Focused Division (WISE) sends their most talented spy, \"Twilight,\" on a top-secret mission to investigate the movements of Donovan Desmond, the chairman of Ostania's National Unity Party, who is threatening peace efforts between the two nations.\n<br><br>\nThis mission is known as \"Operation Strix.\" It consists of \"putting together a family in one week in order to infiltrate social gatherings organized by the elite school that Desmond's son attends.\" <br><br>\n\"Twilight\" takes on the identity of psychiatrist Loid Forger and starts looking for family members. But Anya, the daughter he adopts, turns out to have the ability to read people's minds, while his wife, Yor, is an assassin! With it being in each of their own interests to keep these facts hidden, they start living together while concealing their true identities from one another. <br>\nWorld peace is now in the hands of this brand-new family as they embark on an adventure full of surprises.\n<br><br>\n(Source: Crunchyroll)",
+        "coverImage": {
+          "extraLarge": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx140960-Kb6R5nYQfjmP.jpg",
+          "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx140960-Kb6R5nYQfjmP.jpg"
+        },
+        "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/140960-Z7xSvkRxHKfj.jpg",
+        "genres": ["Action", "Comedy", "Slice of Life", "Supernatural"],
+        "averageScore": 82,
+        "episodes": 12,
+        "status": "FINISHED",
+        "season": "SPRING",
+        "seasonYear": 2022,
+        "studios": {
+          "nodes": [
+            {
+              "name": "CloverWorks"
+            },
+            {
+              "name": "WIT STUDIO"
+            }
+          ]
+        },
+        "startDate": {
+          "year": 2022,
+          "month": 4
+        },
+        "relations": {
+          "edges": [
+            {
+              "relationType": "ADAPTATION",
+              "node": {
+                "id": 108556,
+                "idMal": 119161,
+                "type": "MANGA",
+                "format": "MANGA",
+                "title": {
+                  "romaji": "SPY×FAMILY",
+                  "english": "SPY x FAMILY"
+                },
+                "episodes": null,
+                "startDate": {
+                  "year": 2019,
+                  "month": 3
+                },
+                "seasonYear": null
+              }
+            },
+            {
+              "relationType": "SEQUEL",
+              "node": {
+                "id": 142838,
+                "idMal": 50602,
+                "type": "ANIME",
+                "format": "TV",
+                "title": {
+                  "romaji": "SPY×FAMILY Part 2",
+                  "english": "SPY x FAMILY Cour 2"
+                },
+                "episodes": 13,
+                "startDate": {
+                  "year": 2022,
+                  "month": 10
+                },
+                "seasonYear": 2022
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "what": "episode group (Netflix order)",
+      "item": {
+        "id": 71446,
+        "name": "Money Heist",
+        "first_air_date": "2017-05-02",
+        "original_language": "es",
+        "origin_country": ["ES"],
+        "genre_ids": [80, 18],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 71446,
+        "name": "Money Heist",
+        "first_air_date": "2017-05-02",
+        "original_language": "es",
+        "origin_country": ["ES"],
+        "genres": [
+          {
+            "id": 80,
+            "name": "Crime"
+          },
+          {
+            "id": 18,
+            "name": "Drama"
+          }
+        ],
+        "episode_run_time": [],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 22,
+            "name": "Specials",
+            "air_date": "2017-12-20"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 15,
+            "name": "Season 1",
+            "air_date": "2017-05-02"
+          },
+          {
+            "season_number": 2,
+            "episode_count": 16,
+            "name": "Season 2",
+            "air_date": "2019-07-19"
+          },
+          {
+            "season_number": 3,
+            "episode_count": 10,
+            "name": "Season 3",
+            "air_date": "2021-09-03"
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 87809,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 1308268,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 90,
+              "air_date": "2017-05-02",
+              "name": "Episode 1"
+            },
+            {
+              "id": 1311467,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 64,
+              "air_date": "2017-05-09",
+              "name": "Episode 2"
+            },
+            {
+              "id": 1311468,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 68,
+              "air_date": "2017-05-16",
+              "name": "Episode 3"
+            },
+            {
+              "id": 1311469,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 69,
+              "air_date": "2017-05-23",
+              "name": "Episode 4"
+            },
+            {
+              "id": 1311470,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 72,
+              "air_date": "2017-05-30",
+              "name": "Episode 5"
+            },
+            {
+              "id": 1325080,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 78,
+              "air_date": "2017-06-06",
+              "name": "Episode 6"
+            },
+            {
+              "id": 1328590,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 70,
+              "air_date": "2017-06-13",
+              "name": "Episode 7"
+            },
+            {
+              "id": 1330733,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 71,
+              "air_date": "2017-06-20",
+              "name": "Episode 8"
+            },
+            {
+              "id": 1332434,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 75,
+              "air_date": "2017-06-27",
+              "name": "Episode 9"
+            },
+            {
+              "id": 1380510,
+              "season_number": 1,
+              "episode_number": 10,
+              "runtime": 69,
+              "air_date": "2017-10-16",
+              "name": "Episode 10"
+            },
+            {
+              "id": 1383810,
+              "season_number": 1,
+              "episode_number": 11,
+              "runtime": 67,
+              "air_date": "2017-10-23",
+              "name": "Episode 11"
+            },
+            {
+              "id": 1388485,
+              "season_number": 1,
+              "episode_number": 12,
+              "runtime": 70,
+              "air_date": "2017-11-02",
+              "name": "Episode 12"
+            },
+            {
+              "id": 1391645,
+              "season_number": 1,
+              "episode_number": 13,
+              "runtime": 74,
+              "air_date": "2017-11-09",
+              "name": "Episode 13"
+            },
+            {
+              "id": 1394272,
+              "season_number": 1,
+              "episode_number": 14,
+              "runtime": 69,
+              "air_date": "2017-11-16",
+              "name": "Episode 14"
+            },
+            {
+              "id": 1396785,
+              "season_number": 1,
+              "episode_number": 15,
+              "runtime": 70,
+              "air_date": "2017-11-23",
+              "name": "Episode 15"
+            }
+          ]
+        },
+        "2": {
+          "id": 122186,
+          "season_number": 2,
+          "episodes": [
+            {
+              "id": 1758470,
+              "season_number": 2,
+              "episode_number": 1,
+              "runtime": 50,
+              "air_date": "2019-07-19",
+              "name": "We're Back"
+            },
+            {
+              "id": 1853893,
+              "season_number": 2,
+              "episode_number": 2,
+              "runtime": 42,
+              "air_date": "2019-07-19",
+              "name": "Aikido"
+            },
+            {
+              "id": 1853894,
+              "season_number": 2,
+              "episode_number": 3,
+              "runtime": 49,
+              "air_date": "2019-07-19",
+              "name": "48 Meters Underground"
+            },
+            {
+              "id": 1853895,
+              "season_number": 2,
+              "episode_number": 4,
+              "runtime": 43,
+              "air_date": "2019-07-19",
+              "name": "It's Dolphin Time"
+            },
+            {
+              "id": 1853896,
+              "season_number": 2,
+              "episode_number": 5,
+              "runtime": 50,
+              "air_date": "2019-07-19",
+              "name": "Boom, Boom, Ciao"
+            },
+            {
+              "id": 1853897,
+              "season_number": 2,
+              "episode_number": 6,
+              "runtime": 47,
+              "air_date": "2019-07-19",
+              "name": "Everything Seemed Insignificant"
+            },
+            {
+              "id": 1853898,
+              "season_number": 2,
+              "episode_number": 7,
+              "runtime": 45,
+              "air_date": "2019-07-19",
+              "name": "A Quick Vacation"
+            },
+            {
+              "id": 1853899,
+              "season_number": 2,
+              "episode_number": 8,
+              "runtime": 58,
+              "air_date": "2019-07-19",
+              "name": "Astray"
+            },
+            {
+              "id": 2208987,
+              "season_number": 2,
+              "episode_number": 9,
+              "runtime": 54,
+              "air_date": "2020-04-03",
+              "name": "Game Over"
+            },
+            {
+              "id": 2208988,
+              "season_number": 2,
+              "episode_number": 10,
+              "runtime": 46,
+              "air_date": "2020-04-03",
+              "name": "Berlin's Wedding"
+            },
+            {
+              "id": 2208989,
+              "season_number": 2,
+              "episode_number": 11,
+              "runtime": 44,
+              "air_date": "2020-04-03",
+              "name": "Anatomy Lesson"
+            },
+            {
+              "id": 2208990,
+              "season_number": 2,
+              "episode_number": 12,
+              "runtime": 55,
+              "air_date": "2020-04-03",
+              "name": "Pasodoble"
+            },
+            {
+              "id": 2208991,
+              "season_number": 2,
+              "episode_number": 13,
+              "runtime": 44,
+              "air_date": "2020-04-03",
+              "name": "5 Minutes Earlier"
+            },
+            {
+              "id": 2208992,
+              "season_number": 2,
+              "episode_number": 14,
+              "runtime": 47,
+              "air_date": "2020-04-03",
+              "name": "TKO"
+            },
+            {
+              "id": 2208993,
+              "season_number": 2,
+              "episode_number": 15,
+              "runtime": 54,
+              "air_date": "2020-04-03",
+              "name": "Strike the Tent"
+            },
+            {
+              "id": 2208994,
+              "season_number": 2,
+              "episode_number": 16,
+              "runtime": 62,
+              "air_date": "2020-04-03",
+              "name": "The Paris Plan"
+            }
+          ]
+        },
+        "3": {
+          "id": 201800,
+          "season_number": 3,
+          "episodes": [
+            {
+              "id": 3066132,
+              "season_number": 3,
+              "episode_number": 1,
+              "runtime": 50,
+              "air_date": "2021-09-03",
+              "name": "The End of the Road"
+            },
+            {
+              "id": 3101448,
+              "season_number": 3,
+              "episode_number": 2,
+              "runtime": 53,
+              "air_date": "2021-09-03",
+              "name": "Do You Believe in Reincarnation?"
+            },
+            {
+              "id": 3101449,
+              "season_number": 3,
+              "episode_number": 3,
+              "runtime": 50,
+              "air_date": "2021-09-03",
+              "name": "The Spectacle of Life"
+            },
+            {
+              "id": 3101450,
+              "season_number": 3,
+              "episode_number": 4,
+              "runtime": 52,
+              "air_date": "2021-09-03",
+              "name": "Your Place in Heaven"
+            },
+            {
+              "id": 3101451,
+              "season_number": 3,
+              "episode_number": 5,
+              "runtime": 56,
+              "air_date": "2021-09-03",
+              "name": "Live Many Lives"
+            },
+            {
+              "id": 3101452,
+              "season_number": 3,
+              "episode_number": 6,
+              "runtime": 54,
+              "air_date": "2021-12-03",
+              "name": "Escape Valve"
+            },
+            {
+              "id": 3101453,
+              "season_number": 3,
+              "episode_number": 7,
+              "runtime": 54,
+              "air_date": "2021-12-03",
+              "name": "Wishful Thinking"
+            },
+            {
+              "id": 3101454,
+              "season_number": 3,
+              "episode_number": 8,
+              "runtime": 50,
+              "air_date": "2021-12-03",
+              "name": "The Elegance Theory"
+            },
+            {
+              "id": 3101455,
+              "season_number": 3,
+              "episode_number": 9,
+              "runtime": 53,
+              "air_date": "2021-12-03",
+              "name": "Pillow Talk"
+            },
+            {
+              "id": 3101456,
+              "season_number": 3,
+              "episode_number": 10,
+              "runtime": 77,
+              "air_date": "2021-12-03",
+              "name": "A Family Tradition"
+            }
+          ]
+        }
+      },
+      "groupData": {
+        "groups": [
+          {
+            "name": "Part 1",
+            "order": 1,
+            "episodes": [
+              {
+                "id": 2264480,
+                "season_number": 0,
+                "episode_number": 1,
+                "runtime": 49,
+                "air_date": "2017-12-20",
+                "name": "Episode 1",
+                "order": 0
+              },
+              {
+                "id": 2264481,
+                "season_number": 0,
+                "episode_number": 2,
+                "runtime": 42,
+                "air_date": "2017-12-20",
+                "name": "Episode 2",
+                "order": 1
+              },
+              {
+                "id": 2264482,
+                "season_number": 0,
+                "episode_number": 3,
+                "runtime": 52,
+                "air_date": "2017-12-20",
+                "name": "Episode 3",
+                "order": 2
+              },
+              {
+                "id": 2264483,
+                "season_number": 0,
+                "episode_number": 4,
+                "runtime": 53,
+                "air_date": "2017-12-20",
+                "name": "Episode 4",
+                "order": 3
+              },
+              {
+                "id": 2264484,
+                "season_number": 0,
+                "episode_number": 5,
+                "runtime": 44,
+                "air_date": "2017-12-20",
+                "name": "Episode 5",
+                "order": 4
+              },
+              {
+                "id": 2264485,
+                "season_number": 0,
+                "episode_number": 6,
+                "runtime": 45,
+                "air_date": "2017-12-20",
+                "name": "Episode 6",
+                "order": 5
+              },
+              {
+                "id": 2264486,
+                "season_number": 0,
+                "episode_number": 7,
+                "runtime": 49,
+                "air_date": "2017-12-20",
+                "name": "Episode 7",
+                "order": 6
+              },
+              {
+                "id": 2264487,
+                "season_number": 0,
+                "episode_number": 8,
+                "runtime": 45,
+                "air_date": "2017-12-20",
+                "name": "Episode 8",
+                "order": 7
+              },
+              {
+                "id": 2264488,
+                "season_number": 0,
+                "episode_number": 9,
+                "runtime": 44,
+                "air_date": "2017-12-20",
+                "name": "Episode 9",
+                "order": 8
+              },
+              {
+                "id": 2264489,
+                "season_number": 0,
+                "episode_number": 10,
+                "runtime": 56,
+                "air_date": "2017-12-20",
+                "name": "Episode 10",
+                "order": 9
+              },
+              {
+                "id": 2264490,
+                "season_number": 0,
+                "episode_number": 11,
+                "runtime": 44,
+                "air_date": "2017-12-20",
+                "name": "Episode 11",
+                "order": 10
+              },
+              {
+                "id": 2264491,
+                "season_number": 0,
+                "episode_number": 12,
+                "runtime": 45,
+                "air_date": "2017-12-20",
+                "name": "Episode 12",
+                "order": 11
+              },
+              {
+                "id": 2264492,
+                "season_number": 0,
+                "episode_number": 13,
+                "runtime": 56,
+                "air_date": "2017-12-20",
+                "name": "Episode 13",
+                "order": 12
+              }
+            ]
+          },
+          {
+            "name": "Part 2",
+            "order": 2,
+            "episodes": [
+              {
+                "id": 2264493,
+                "season_number": 0,
+                "episode_number": 14,
+                "runtime": 44,
+                "air_date": "2018-04-06",
+                "name": "Episode 1",
+                "order": 0
+              },
+              {
+                "id": 2264494,
+                "season_number": 0,
+                "episode_number": 15,
+                "runtime": 43,
+                "air_date": "2018-04-06",
+                "name": "Episode 2",
+                "order": 1
+              },
+              {
+                "id": 2264495,
+                "season_number": 0,
+                "episode_number": 16,
+                "runtime": 45,
+                "air_date": "2018-04-06",
+                "name": "Episode 3",
+                "order": 2
+              },
+              {
+                "id": 2264496,
+                "season_number": 0,
+                "episode_number": 17,
+                "runtime": 52,
+                "air_date": "2018-04-06",
+                "name": "Episode 4",
+                "order": 3
+              },
+              {
+                "id": 2264497,
+                "season_number": 0,
+                "episode_number": 18,
+                "runtime": 44,
+                "air_date": "2018-04-06",
+                "name": "Episode 5",
+                "order": 4
+              },
+              {
+                "id": 2264498,
+                "season_number": 0,
+                "episode_number": 19,
+                "runtime": 47,
+                "air_date": "2018-04-06",
+                "name": "Episode 6",
+                "order": 5
+              },
+              {
+                "id": 2264499,
+                "season_number": 0,
+                "episode_number": 20,
+                "runtime": 45,
+                "air_date": "2018-04-06",
+                "name": "Episode 7",
+                "order": 6
+              },
+              {
+                "id": 2264500,
+                "season_number": 0,
+                "episode_number": 21,
+                "runtime": 50,
+                "air_date": "2018-04-06",
+                "name": "Episode 8",
+                "order": 7
+              },
+              {
+                "id": 2264501,
+                "season_number": 0,
+                "episode_number": 22,
+                "runtime": 46,
+                "air_date": "2018-04-06",
+                "name": "Episode 9",
+                "order": 8
+              }
+            ]
+          },
+          {
+            "name": "Part 3",
+            "order": 3,
+            "episodes": [
+              {
+                "id": 1758470,
+                "season_number": 2,
+                "episode_number": 1,
+                "runtime": 50,
+                "air_date": "2019-07-19",
+                "name": "We're Back",
+                "order": 0
+              },
+              {
+                "id": 1853893,
+                "season_number": 2,
+                "episode_number": 2,
+                "runtime": 42,
+                "air_date": "2019-07-19",
+                "name": "Aikido",
+                "order": 1
+              },
+              {
+                "id": 1853894,
+                "season_number": 2,
+                "episode_number": 3,
+                "runtime": 49,
+                "air_date": "2019-07-19",
+                "name": "48 Meters Underground",
+                "order": 2
+              },
+              {
+                "id": 1853895,
+                "season_number": 2,
+                "episode_number": 4,
+                "runtime": 43,
+                "air_date": "2019-07-19",
+                "name": "It's Dolphin Time",
+                "order": 3
+              },
+              {
+                "id": 1853896,
+                "season_number": 2,
+                "episode_number": 5,
+                "runtime": 50,
+                "air_date": "2019-07-19",
+                "name": "Boom, Boom, Ciao",
+                "order": 4
+              },
+              {
+                "id": 1853897,
+                "season_number": 2,
+                "episode_number": 6,
+                "runtime": 47,
+                "air_date": "2019-07-19",
+                "name": "Everything Seemed Insignificant",
+                "order": 5
+              },
+              {
+                "id": 1853898,
+                "season_number": 2,
+                "episode_number": 7,
+                "runtime": 45,
+                "air_date": "2019-07-19",
+                "name": "A Quick Vacation",
+                "order": 6
+              },
+              {
+                "id": 1853899,
+                "season_number": 2,
+                "episode_number": 8,
+                "runtime": 58,
+                "air_date": "2019-07-19",
+                "name": "Astray",
+                "order": 7
+              }
+            ]
+          },
+          {
+            "name": "Part 4",
+            "order": 4,
+            "episodes": [
+              {
+                "id": 2208987,
+                "season_number": 2,
+                "episode_number": 9,
+                "runtime": 54,
+                "air_date": "2020-04-03",
+                "name": "Game Over",
+                "order": 0
+              },
+              {
+                "id": 2208988,
+                "season_number": 2,
+                "episode_number": 10,
+                "runtime": 46,
+                "air_date": "2020-04-03",
+                "name": "Berlin's Wedding",
+                "order": 1
+              },
+              {
+                "id": 2208989,
+                "season_number": 2,
+                "episode_number": 11,
+                "runtime": 44,
+                "air_date": "2020-04-03",
+                "name": "Anatomy Lesson",
+                "order": 2
+              },
+              {
+                "id": 2208990,
+                "season_number": 2,
+                "episode_number": 12,
+                "runtime": 55,
+                "air_date": "2020-04-03",
+                "name": "Pasodoble",
+                "order": 3
+              },
+              {
+                "id": 2208991,
+                "season_number": 2,
+                "episode_number": 13,
+                "runtime": 44,
+                "air_date": "2020-04-03",
+                "name": "5 Minutes Earlier",
+                "order": 4
+              },
+              {
+                "id": 2208992,
+                "season_number": 2,
+                "episode_number": 14,
+                "runtime": 47,
+                "air_date": "2020-04-03",
+                "name": "TKO",
+                "order": 5
+              },
+              {
+                "id": 2208993,
+                "season_number": 2,
+                "episode_number": 15,
+                "runtime": 54,
+                "air_date": "2020-04-03",
+                "name": "Strike the Tent",
+                "order": 6
+              },
+              {
+                "id": 2208994,
+                "season_number": 2,
+                "episode_number": 16,
+                "runtime": 62,
+                "air_date": "2020-04-03",
+                "name": "The Paris Plan",
+                "order": 7
+              }
+            ]
+          },
+          {
+            "name": "Part 5",
+            "order": 5,
+            "episodes": [
+              {
+                "id": 3066132,
+                "season_number": 3,
+                "episode_number": 1,
+                "runtime": 50,
+                "air_date": "2021-09-03",
+                "name": "The End of the Road",
+                "order": 0
+              },
+              {
+                "id": 3101448,
+                "season_number": 3,
+                "episode_number": 2,
+                "runtime": 53,
+                "air_date": "2021-09-03",
+                "name": "Do You Believe in Reincarnation?",
+                "order": 1
+              },
+              {
+                "id": 3101449,
+                "season_number": 3,
+                "episode_number": 3,
+                "runtime": 50,
+                "air_date": "2021-09-03",
+                "name": "The Spectacle of Life",
+                "order": 2
+              },
+              {
+                "id": 3101450,
+                "season_number": 3,
+                "episode_number": 4,
+                "runtime": 52,
+                "air_date": "2021-09-03",
+                "name": "Your Place in Heaven",
+                "order": 3
+              },
+              {
+                "id": 3101451,
+                "season_number": 3,
+                "episode_number": 5,
+                "runtime": 56,
+                "air_date": "2021-09-03",
+                "name": "Live Many Lives",
+                "order": 4
+              },
+              {
+                "id": 3101452,
+                "season_number": 3,
+                "episode_number": 6,
+                "runtime": 54,
+                "air_date": "2021-12-03",
+                "name": "Escape Valve",
+                "order": 5
+              },
+              {
+                "id": 3101453,
+                "season_number": 3,
+                "episode_number": 7,
+                "runtime": 54,
+                "air_date": "2021-12-03",
+                "name": "Wishful Thinking",
+                "order": 6
+              },
+              {
+                "id": 3101454,
+                "season_number": 3,
+                "episode_number": 8,
+                "runtime": 50,
+                "air_date": "2021-12-03",
+                "name": "The Elegance Theory",
+                "order": 7
+              },
+              {
+                "id": 3101455,
+                "season_number": 3,
+                "episode_number": 9,
+                "runtime": 53,
+                "air_date": "2021-12-03",
+                "name": "Pillow Talk",
+                "order": 8
+              },
+              {
+                "id": 3101456,
+                "season_number": 3,
+                "episode_number": 10,
+                "runtime": 77,
+                "air_date": "2021-12-03",
+                "name": "A Family Tradition",
+                "order": 9
+              }
+            ]
+          }
+        ]
+      },
+      "anilistData": null
+    },
+    {
+      "what": "plain",
+      "item": {
+        "id": 95396,
+        "name": "Severance",
+        "first_air_date": "2022-02-17",
+        "original_language": "en",
+        "origin_country": ["US"],
+        "genre_ids": [18, 9648, 10765],
+        "media_type": "tv"
+      },
+      "details": {
+        "id": 95396,
+        "name": "Severance",
+        "first_air_date": "2022-02-17",
+        "original_language": "en",
+        "origin_country": ["US"],
+        "genres": [
+          {
+            "id": 18,
+            "name": "Drama"
+          },
+          {
+            "id": 9648,
+            "name": "Mystery"
+          },
+          {
+            "id": 10765,
+            "name": "Sci-Fi & Fantasy"
+          }
+        ],
+        "episode_run_time": [],
+        "seasons": [
+          {
+            "season_number": 0,
+            "episode_count": 1,
+            "name": "Specials",
+            "air_date": "2021-12-15"
+          },
+          {
+            "season_number": 1,
+            "episode_count": 9,
+            "name": "Season 1",
+            "air_date": "2022-02-17"
+          },
+          {
+            "season_number": 2,
+            "episode_count": 10,
+            "name": "Season 2",
+            "air_date": "2025-01-16"
+          },
+          {
+            "season_number": 3,
+            "episode_count": 0,
+            "name": "Season 3",
+            "air_date": null
+          }
+        ]
+      },
+      "seasons": {
+        "1": {
+          "id": 135726,
+          "season_number": 1,
+          "episodes": [
+            {
+              "id": 1982925,
+              "season_number": 1,
+              "episode_number": 1,
+              "runtime": 59,
+              "air_date": "2022-02-17",
+              "name": "Good News About Hell"
+            },
+            {
+              "id": 3396429,
+              "season_number": 1,
+              "episode_number": 2,
+              "runtime": 57,
+              "air_date": "2022-02-17",
+              "name": "Half Loop"
+            },
+            {
+              "id": 3396430,
+              "season_number": 1,
+              "episode_number": 3,
+              "runtime": 60,
+              "air_date": "2022-02-24",
+              "name": "In Perpetuity"
+            },
+            {
+              "id": 3396431,
+              "season_number": 1,
+              "episode_number": 4,
+              "runtime": 50,
+              "air_date": "2022-03-03",
+              "name": "The You You Are"
+            },
+            {
+              "id": 3396432,
+              "season_number": 1,
+              "episode_number": 5,
+              "runtime": 47,
+              "air_date": "2022-03-10",
+              "name": "The Grim Barbarity of Optics and Design"
+            },
+            {
+              "id": 3396433,
+              "season_number": 1,
+              "episode_number": 6,
+              "runtime": 44,
+              "air_date": "2022-03-17",
+              "name": "Hide and Seek"
+            },
+            {
+              "id": 3396434,
+              "season_number": 1,
+              "episode_number": 7,
+              "runtime": 53,
+              "air_date": "2022-03-24",
+              "name": "Defiant Jazz"
+            },
+            {
+              "id": 3396435,
+              "season_number": 1,
+              "episode_number": 8,
+              "runtime": 50,
+              "air_date": "2022-03-31",
+              "name": "What's for Dinner?"
+            },
+            {
+              "id": 3396436,
+              "season_number": 1,
+              "episode_number": 9,
+              "runtime": 44,
+              "air_date": "2022-04-07",
+              "name": "The We We Are"
+            }
+          ]
+        },
+        "2": {
+          "id": 401674,
+          "season_number": 2,
+          "episodes": [
+            {
+              "id": 5469028,
+              "season_number": 2,
+              "episode_number": 1,
+              "runtime": 54,
+              "air_date": "2025-01-16",
+              "name": "Hello, Ms. Cobel"
+            },
+            {
+              "id": 5469115,
+              "season_number": 2,
+              "episode_number": 2,
+              "runtime": 49,
+              "air_date": "2025-01-23",
+              "name": "Goodbye, Mrs. Selvig"
+            },
+            {
+              "id": 5469117,
+              "season_number": 2,
+              "episode_number": 3,
+              "runtime": 57,
+              "air_date": "2025-01-30",
+              "name": "Who Is Alive?"
+            },
+            {
+              "id": 5469118,
+              "season_number": 2,
+              "episode_number": 4,
+              "runtime": 54,
+              "air_date": "2025-02-06",
+              "name": "Woe's Hollow"
+            },
+            {
+              "id": 5469120,
+              "season_number": 2,
+              "episode_number": 5,
+              "runtime": 50,
+              "air_date": "2025-02-13",
+              "name": "Trojan's Horse"
+            },
+            {
+              "id": 5469123,
+              "season_number": 2,
+              "episode_number": 6,
+              "runtime": 52,
+              "air_date": "2025-02-20",
+              "name": "Attila"
+            },
+            {
+              "id": 5469128,
+              "season_number": 2,
+              "episode_number": 7,
+              "runtime": 53,
+              "air_date": "2025-02-27",
+              "name": "Chikhai Bardo"
+            },
+            {
+              "id": 5469133,
+              "season_number": 2,
+              "episode_number": 8,
+              "runtime": 41,
+              "air_date": "2025-03-06",
+              "name": "Sweet Vitriol"
+            },
+            {
+              "id": 5469139,
+              "season_number": 2,
+              "episode_number": 9,
+              "runtime": 48,
+              "air_date": "2025-03-13",
+              "name": "The After Hours"
+            },
+            {
+              "id": 5469142,
+              "season_number": 2,
+              "episode_number": 10,
+              "runtime": 80,
+              "air_date": "2025-03-20",
+              "name": "Cold Harbor"
+            }
+          ]
+        },
+        "3": {
+          "id": 447475,
+          "season_number": 3,
+          "episodes": []
+        }
+      },
+      "groupData": null,
+      "anilistData": null
+    }
+  ]
+}

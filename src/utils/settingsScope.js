@@ -17,6 +17,13 @@ export const PROFILE_KEYS = new Set([
   "autoplayNextEnabled",
   "autoplayNextDuration",
   "autoplayNextLayout",
+  // Our own player (Phase 4)
+  "playerSubPref",
+  "playerSubStyle",
+  "playerSubOffsets",
+  "playerAudioOriginal",
+  "playerSubsAlways",
+  "stillWatchingAfter",
   // Subtitles
   "subtitleDownload",
   "subtitleLang",

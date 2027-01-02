@@ -5,6 +5,8 @@ import Avatar from "./Avatar";
 import PinPad from "./PinPad";
 import ProfileEditor from "./ProfileEditor";
 import GuardPad from "./GuardPad";
+import PowerMenu, { PICKER_POWER_OPTIONS } from "../PowerMenu";
+import { PowerIcon } from "../Icons";
 import { useSession, sessionStore, adultsWithPin } from "../../store/session";
 
 export const MAX_PROFILES = 8;
@@ -19,6 +21,7 @@ export default function ProfilePicker() {
     kind: sessionStore.getState().pickerMode === "manage" ? "manage" : "pick",
   }));
   const [error, setError] = useState(null);
+  const [power, setPower] = useState(null); // the Power button, while its menu is open
 
   const enter = async (p) => {
     setError(null);
@@ -170,6 +173,26 @@ export default function ProfilePicker() {
           {managing ? t("profiles.done") : t("profiles.manage")}
         </button>
       </div>
+      {/* Bottom right (feedback.md): Exit · Sleep · Restart · Shut down
+          without opening a profile. */}
+      <button
+        type="button"
+        className="profiles-power"
+        data-picker-power
+        data-focus-fill
+        aria-label={t("rail.power")}
+        onClick={(e) => setPower(e.currentTarget)}
+      >
+        <PowerIcon />
+        <span>{t("rail.power")}</span>
+      </button>
+      {power && (
+        <PowerMenu
+          options={PICKER_POWER_OPTIONS}
+          returnFocus={power}
+          onClose={() => setPower(null)}
+        />
+      )}
     </div>
   );
 }

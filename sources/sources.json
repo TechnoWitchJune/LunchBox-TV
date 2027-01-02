@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "bundle_version": 6,
+  "updated": "2027-01-01",
+  "sources": [
+    {
+      "id": "vidsrc",
+      "label": "VidSrc",
+      "tag": null,
+      "note": null,
+      "docs": "https://vidsrc.to",
+      "base_url": "https://vidsrc.to",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/embed/movie/{id}",
+        "tv": "{base}/embed/tv/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": true,
+        "skip_reset_guard": false,
+        "needs_intercept": true,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "vidfast",
+      "label": "Vidfast",
+      "tag": null,
+      "note": null,
+      "docs": "https://vidfast.vc",
+      "base_url": "https://vidfast.vc",
+      "id_space": "tmdb",
+      "clean_user_agent": true,
+      "templates": {
+        "movie": "{base}/movie/{id}",
+        "tv": "{base}/tv/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {
+          "autoPlay": "true",
+          "poster": "true",
+          "title": "true",
+          "pip": "hide"
+        },
+        "color": {
+          "param": "theme",
+          "with_hash": false
+        },
+        "lang": {
+          "param": "sub"
+        }
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "cinelite",
+      "label": "CineLite",
+      "tag": null,
+      "note": null,
+      "docs": "https://embed.cinelite.st",
+      "base_url": "https://embed.cinelite.st",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/{id}",
+        "tv": "{base}/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {
+          "nosuggestionui": "true"
+        },
+        "color": {
+          "param": "color",
+          "with_hash": false
+        },
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "aether",
+      "label": "Aether",
+      "tag": null,
+      "note": "Multi Lang",
+      "docs": "https://rentry.co/aetherdomains",
+      "base_url": "https://aether.st",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/media/tmdb-movie-{id}",
+        "tv": "{base}/media/tmdb-tv-{id}",
+        "tv_ids": "{base}/media/tmdb-tv-{id}/{seasonId}/{episodeId}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "vidrift",
+      "label": "Vidrift",
+      "tag": null,
+      "note": "Multi Lang, Anime ✓",
+      "docs": "https://vidrift.net/docs",
+      "base_url": "https://embed.vidrift.net",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/embed/movie/{id}",
+        "tv": "{base}/embed/tv/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {
+          "title": "true",
+          "hide": "next,episodes,cast"
+        },
+        "color": {
+          "param": "brandColor",
+          "with_hash": false
+        },
+        "lang": {
+          "param": "sub"
+        }
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": ["vidrift.net", "vidrift.in"],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "vidnest",
+      "label": "Vidnest",
+      "tag": null,
+      "note": "Anime ✓",
+      "docs": "https://vidnest.org",
+      "base_url": "https://vidnest.org",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/movie/{id}",
+        "tv": "{base}/tv/{id}/{season}/{episode}",
+        "anime": "{base}/anime/{anilistId}/{episode}/{lang}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": true
+      }
+    },
+    {
+      "id": "devideosrc",
+      "label": "DeVideoSrc",
+      "tag": null,
+      "note": "🇩🇪",
+      "docs": "https://devideosrc.co/docs",
+      "base_url": "https://devideosrc.co",
+      "id_space": "imdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/custom/movie/{id}",
+        "tv": "{base}/custom/serial/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {
+          "autoplay": "1",
+          "muted": "0"
+        },
+        "color": {
+          "param": "color",
+          "with_hash": true
+        },
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": true,
+        "skip_reset_guard": true,
+        "needs_intercept": true,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "hianime",
+      "label": "HiAnime",
+      "tag": "ANIME",
+      "note": null,
+      "docs": null,
+      "base_url": "https://hianime.at",
+      "id_space": "none",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}",
+        "tv": "{base}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": true,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": true,
+        "anime_route": false
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "movienerds",
+      "label": "MovieNerds",
+      "tag": null,
+      "note": null,
+      "docs": "https://movienerds.site",
+      "base_url": "https://movienerds.site",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/movie/{id}",
+        "tv": "{base}/watch/tv/{id}?season={season}&episode={episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "youshows",
+      "label": "YouShows",
+      "tag": null,
+      "note": null,
+      "docs": "https://youshows.org",
+      "base_url": "https://youshows.org",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/watch/movie/{id}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": true,
+        "async": false,
+        "anime_route": false
+      }
+    },
+    {
+      "id": "atlantic",
+      "label": "Atlantic",
+      "tag": null,
+      "note": null,
+      "docs": "https://atlantic.st",
+      "base_url": "https://atlantic.st",
+      "id_space": "tmdb",
+      "clean_user_agent": false,
+      "templates": {
+        "movie": "{base}/embed/movie/{id}",
+        "tv": "{base}/embed/tv/{id}/{season}/{episode}"
+      },
+      "query_params": {
+        "fixed": {},
+        "color": null,
+        "lang": null
+      },
+      "embed": {
+        "supports_progress": false,
+        "progress_via_frames": false,
+        "skip_reset_guard": false,
+        "needs_intercept": false,
+        "popup_stub_hosts": [],
+        "movie_only": false,
+        "async": false,
+        "anime_route": false
+      }
+    }
+  ]
+}

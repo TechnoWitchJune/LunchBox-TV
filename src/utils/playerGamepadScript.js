@@ -1,7 +1,7 @@
 //   A / Cross          play / pause
 //   D-pad Left/Right    seek -10s / +10s (repeats while held)
 //   D-pad Up/Down       volume down / up (repeats while held)
-//   LB / RB             skip -15s / +15s
+//   LB / RB             skip -30s / +30s (Phase 4 decision 3)
 //   Y / Triangle        toggle fullscreen
 //   B / Circle          exit fullscreen, or request the host navigate back
 //                        (sets window.__gamepadExitRequested)
@@ -81,8 +81,8 @@ export const GAMEPAD_PLAYER_SCRIPT = `
   function onButtonDown(i) {
     if (i === BTN.A) togglePlay();
     else if (i === BTN.Y) toggleFullscreen();
-    else if (i === BTN.LB) seek(-15);
-    else if (i === BTN.RB) seek(15);
+    else if (i === BTN.LB) seek(-30);
+    else if (i === BTN.RB) seek(30);
     else if (i === BTN.B) {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(function() {});

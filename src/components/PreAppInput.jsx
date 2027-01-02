@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useGamepadNav } from "../utils/useGamepadNav";
 import { useKeyboardNav } from "../utils/useKeyboardNav";
 import { storage, STORAGE_KEYS } from "../utils/storage";
@@ -7,6 +7,7 @@ import HintBar from "./HintBar";
 import { initRouter } from "../router";
 import { ensureInitialFocus } from "../utils/focusEngine";
 import { getInputDevice } from "../utils/inputDevice";
+import { TOAST_EVENT } from "../utils/toast";
 
 /**
  * Controller + keyboard input for the screens before a profile is open
@@ -45,6 +46,35 @@ export default function PreAppInput() {
     <>
       <OnScreenKeyboard />
       <HintBar />
+      <PreAppToast />
     </>
+  );
+}
+
+/**
+ * Messages from before a profile opens (e.g. the picker's Power menu:
+ * "Couldn't put the computer to sleep"). <App> shows its own toasts, with
+ * Undo buttons; nothing here needs one.
+ */
+function PreAppToast() {
+  const [msg, setMsg] = useState(null);
+  useEffect(() => {
+    let timer = null;
+    const onToast = (e) => {
+      clearTimeout(timer);
+      setMsg(e.detail?.msg || null);
+      timer = setTimeout(() => setMsg(null), 2500);
+    };
+    window.addEventListener(TOAST_EVENT, onToast);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(TOAST_EVENT, onToast);
+    };
+  }, []);
+  if (!msg) return null;
+  return (
+    <div className="toast" role="status">
+      {msg}
+    </div>
   );
 }

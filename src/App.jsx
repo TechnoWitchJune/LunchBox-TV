@@ -19,6 +19,7 @@ import { resolveAccent } from "./utils/appearance";
 import { collectBackupData } from "./utils/backup";
 import { tmdbFetch, setApiErrorHandlers, imgUrl } from "./utils/api";
 import { clearAppCaches } from "./utils/storage";
+import { loadSourceCache } from "./utils/sourceCache";
 import {
   readDiscordRpcSettings,
   applyDiscordRpcEnabled,
@@ -74,6 +75,7 @@ const RowPage = lazy(() => import("./pages/RowPage"));
 const SearchPage = lazy(() => import("./pages/SearchPage"));
 import { useFollowChecks } from "./utils/useFollowChecks";
 import { OPEN_LIBRARY_TAB, saveTab } from "./utils/libraryView";
+import PreSearchHost from "./components/player/PreSearchHost";
 import {
   checkForUpdatesWithFallback,
   DEFAULT_UPDATE_SOURCE,
@@ -109,6 +111,10 @@ export default function App() {
   );
   // First-run subtitle keys step (after downloads), once per device.
   const [subtitlesGate, setSubtitlesGate] = useState("checking");
+  // The remembered sources (shared by every profile), for the stream search.
+  useEffect(() => {
+    if (window.electron?.library) loadSourceCache();
+  }, []);
   useEffect(() => {
     subtitlesSetupNeeded().then((need) =>
       setSubtitlesGate(need ? "show" : "done"),
@@ -891,6 +897,7 @@ export default function App() {
           >
             {page === "home" && (
               <HomePage
+                playerSettings={playerSettings}
                 trending={trending}
                 trendingTV={trendingTV}
                 loading={loadingHome}
@@ -1180,6 +1187,7 @@ export default function App() {
         <PageScrollbar />
         <OnScreenKeyboard />
         <HintBar />
+        <PreSearchHost />
       </div>
     </ErrorBoundary>
   );

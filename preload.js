@@ -12,6 +12,26 @@ contextBridge.exposeInMainWorld("electron", {
   },
   offM3u8Found: (h) => ipcRenderer.removeListener("m3u8-found", h),
 
+  // Media a player page requested, with which page (webContentsId) asked:
+  // cb receives { url, kind: "hls"|"file"|"vtt", webContentsId }
+  onMediaFound: (cb) => {
+    const h = (_, d) => cb(d);
+    ipcRenderer.on("media-found", h);
+    return () => ipcRenderer.removeListener("media-found", h);
+  },
+
+  // Stream relay (Phase 4, src/ipc/streamRelay.js)
+  relay: {
+    open: (o) => ipcRenderer.invoke("relay-open", o),
+    info: (id) => ipcRenderer.invoke("relay-info", id),
+    variants: (id) => ipcRenderer.invoke("relay-variants", id),
+    setVariant: (id, index) =>
+      ipcRenderer.invoke("relay-set-variant", id, index),
+    close: (id) => ipcRenderer.invoke("relay-close", id),
+  },
+  // A subtitle file's text ({ url, partition } → { ok, text })
+  subtitleText: (o) => ipcRenderer.invoke("subtitle-text", o),
+
   // A player page or frame on FMHY's unsafe list was blocked:
   // cb receives { url, domain, reason, mainFrame }
   onPlayerUnsafeBlocked: (cb) => {
@@ -161,6 +181,21 @@ contextBridge.exposeInMainWorld("electron", {
   clearAppCache: () => ipcRenderer.invoke("clear-app-cache"),
   queryVideoProgress: (webContentsId) =>
     ipcRenderer.invoke("query-video-progress", webContentsId),
+  // Source definitions (Phase 4 WP1): the bundle in effect at startup, the
+  // update check, and hand-set domains.
+  sourceDefs: {
+    initial: ipcRenderer.sendSync("source-defs-initial"),
+    onChanged: (cb) => {
+      const h = (_, bundle) => cb(bundle);
+      ipcRenderer.on("source-defs-changed", h);
+      return () => ipcRenderer.removeListener("source-defs-changed", h);
+    },
+    status: () => ipcRenderer.invoke("source-defs-status"),
+    updateNow: () => ipcRenderer.invoke("source-defs-update-now"),
+    setDomain: (id, url) =>
+      ipcRenderer.invoke("source-defs-set-domain", id, url),
+  },
+
   // FMHY registry (Phase 3)
   registry: {
     status: () => ipcRenderer.invoke("registry-status"),

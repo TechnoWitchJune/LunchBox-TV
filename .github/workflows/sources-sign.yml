@@ -1,0 +1,56 @@
+name: Sign source definitions
+
+# Phase 4 WP1 (design B.5): whatever lands on main in sources/sources.json is
+# signed here with the SOURCES_SIGNING_KEY secret, and the detached signature
+# (sources/sources.json.sig) is committed next to it. The app only takes a
+# downloaded bundle whose signature verifies against a key built into it
+# (src/ipc/sourceKeys.js), so merging to main is the trust gate and the
+# private key never leaves GitHub's secret store.
+on:
+  push:
+    branches: [main]
+    paths: ["sources/sources.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sources-sign
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: Sign sources.json
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Validate
+        run: node scripts/sources.cjs check
+      - name: Sign
+        env:
+          SOURCES_SIGNING_KEY: ${{ secrets.SOURCES_SIGNING_KEY }}
+        run: |
+          if [ -z "$SOURCES_SIGNING_KEY" ]; then
+            echo "::warning::SOURCES_SIGNING_KEY isn't set; remote source updates stay off"
+            exit 0
+          fi
+          node scripts/sources.cjs sign
+          node scripts/sources.cjs verify
+      - name: Commit the signature
+        run: |
+          test -f sources/sources.json.sig || exit 0
+          if [ -z "$(git status --porcelain -- sources/sources.json.sig)" ]; then
+            echo "signature unchanged"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sources/sources.json.sig
+          git commit -m "Sign sources/sources.json"
+          git push
