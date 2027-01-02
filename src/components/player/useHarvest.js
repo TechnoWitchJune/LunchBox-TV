@@ -29,6 +29,7 @@ import {
   recordAttempt,
   acceptStream,
   isCandidateUrl,
+  wrongTitle,
 } from "../../utils/harvest";
 import { storage, STORAGE_KEYS } from "../../utils/storage";
 import {
@@ -371,6 +372,17 @@ export function useHarvest({
       }
       if (!isCandidateUrl(m.url) || r.seen.has(m.url)) return;
       r.seen.add(m.url);
+      const wrong = wrongTitle(m.frameUrl, slot.expect);
+      if (wrong) {
+        log({
+          source: slot.id,
+          event: "reject",
+          why: wrong,
+          frame: String(m.frameUrl).slice(0, 160),
+          url: String(m.url).slice(0, 160),
+        });
+        return;
+      }
       slot.checking++;
       const { partition, maxHeight, runtimeS } = cb.current;
       try {

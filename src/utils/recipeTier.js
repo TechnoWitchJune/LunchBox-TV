@@ -11,8 +11,13 @@ import { RECIPE_SITES } from "./api";
 export const RECIPE_PREFIX = "fmhy:";
 /** The whole recipe search's time limit. */
 export const RECIPE_MS = 45000;
-/** How long "found nowhere" is remembered for a title / episode. */
+/** How long "found nowhere" is remembered for a title / episode: short
+ *  after one miss (sites have bad moments, and some give nothing on a
+ *  session's first visit), long once it has missed twice. */
+export const NOWHERE_FIRST_MS = 30 * 60 * 1000;
 export const NOWHERE_MS = 6 * 60 * 60 * 1000;
+/** Misses this far apart still count together. */
+const NOWHERE_MEMORY_MS = 24 * 60 * 60 * 1000;
 const NOWHERE_KEY = "lbxRecipeNowhere";
 const NOWHERE_MAX = 200;
 
@@ -43,7 +48,17 @@ export function buildRecipeTargets(o, sites = RECIPE_SITES) {
         url = s.tvUrl(o.tmdbId, o.season, o.episode);
     } catch {}
     if (url)
-      out.push({ id: RECIPE_PREFIX + s.id, url, cleanUa: !!s.cleanUserAgent });
+      out.push({
+        id: RECIPE_PREFIX + s.id,
+        url,
+        cleanUa: !!s.cleanUserAgent,
+        // What the page is for (harvest.js wrongTitle checks streams).
+        expect: {
+          type: o.type,
+          tmdbId: o.tmdbId,
+          ...(o.type === "tv" ? { season: o.season, episode: o.episode } : {}),
+        },
+      });
   }
   return out;
 }
@@ -64,20 +79,33 @@ const read = (ls) => {
   }
 };
 
-/** Did the recipe sites find nothing for `key` in the last NOWHERE_MS? */
+// An entry is { at, misses } (older builds stored just the time: 2 misses).
+const entryOf = (v) =>
+  Number.isFinite(v)
+    ? { at: v, misses: 2 }
+    : v && Number.isFinite(v.at)
+      ? v
+      : null;
+const holdFor = (e) => (e.misses >= 2 ? NOWHERE_MS : NOWHERE_FIRST_MS);
+
+/** Did the recipe sites find nothing for `key` recently enough to skip them? */
 export function isNowhere(key, now = Date.now(), ls = store()) {
-  const at = read(ls)[key];
-  return Number.isFinite(at) && now - at < NOWHERE_MS;
+  const e = entryOf(read(ls)[key]);
+  return !!e && now - e.at < holdFor(e);
 }
 
-/** Remember that no recipe site played `key`. */
+/** Remember that no recipe site played `key` (a second miss holds longer). */
 export function markNowhere(key, now = Date.now(), ls = store()) {
   if (!ls || !key) return;
   const all = read(ls);
-  all[key] = now;
+  const prev = entryOf(all[key]);
+  const misses =
+    prev && now - prev.at < NOWHERE_MEMORY_MS ? prev.misses + 1 : 1;
+  all[key] = { at: now, misses };
   const keep = Object.entries(all)
-    .filter(([, at]) => now - at < NOWHERE_MS)
-    .sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => [k, entryOf(v)])
+    .filter(([, e]) => e && now - e.at < NOWHERE_MEMORY_MS)
+    .sort((a, b) => b[1].at - a[1].at)
     .slice(0, NOWHERE_MAX);
   try {
     ls.setItem(NOWHERE_KEY, JSON.stringify(Object.fromEntries(keep)));

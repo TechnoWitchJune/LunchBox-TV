@@ -517,6 +517,14 @@ function setupPlayerSession(playerSession) {
             url,
             kind: isM3u8 ? "hls" : isFile ? "file" : "vtt",
             webContentsId: details.webContentsId,
+            // The frame that asked for it (the episode check reads its URL).
+            frameUrl: (() => {
+              try {
+                return details.frame?.url || null;
+              } catch {
+                return null;
+              }
+            })(),
           });
       }
       if (mw && !mw.isDestroyed()) {
@@ -666,8 +674,13 @@ function createWindow() {
         // Per-site CSS (e.g. show only the player on KinoHub)
         siteTweaks.attach(wc);
         // An ad may not navigate the player to another site (Phase 3 WP0)
-        installNavGuard(wc, (from, to) =>
-          console.warn("[player] blocked off-site navigation", from, "→", to),
+        installNavGuard(wc, (from, to, o) =>
+          console.warn(
+            `[player] blocked ${o?.frame ? "an inner frame leaving" : "off-site navigation"}`,
+            from,
+            "→",
+            to,
+          ),
         );
       }
     } catch {}
@@ -872,8 +885,13 @@ ipcMain.handle(
     // Block all popup windows from the streaming site and any nested frames
     installPopupHandler(pipWindow.webContents);
     siteTweaks.attach(pipWindow.webContents);
-    installNavGuard(pipWindow.webContents, (from, to) =>
-      console.warn("[pip] blocked off-site navigation", from, "→", to),
+    installNavGuard(pipWindow.webContents, (from, to, o) =>
+      console.warn(
+        `[pip] blocked ${o?.frame ? "an inner frame leaving" : "off-site navigation"}`,
+        from,
+        "→",
+        to,
+      ),
     );
 
     // If the site uses <webview> elements (unlikely but safe), block there too

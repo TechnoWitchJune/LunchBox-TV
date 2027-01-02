@@ -88,3 +88,53 @@ export const isCandidateUrl = (url) =>
   typeof url === "string" &&
   /^https?:\/\//i.test(url) &&
   !/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url);
+
+/**
+ * Whether the frame that asked for a stream is playing something else: a
+ * different movie or show, or another episode of this one. Pages can carry a
+ * second player (VidSrc loads a "featured" Avengers: Doomsday frame beside
+ * The Matrix's) or show a default episode (youshows embedded S1E1 for an
+ * S27E6 page), and the length check can't tell those apart. Only URLs that
+ * name a TMDB id in the usual embed shapes are judged
+ * (/movie/<id>, /tv/<id>/<s>/<e>, /tv/<id>?season=&episode=); anything
+ * else passes. Callers set `want` only for TMDB-keyed pages.
+ * @param frameUrl  the requesting frame's URL (media-found's frameUrl)
+ * @param want      { type: "movie" | "tv", tmdbId, season?, episode? }
+ * @returns why ("another title (movie 1003596)", "another episode (S1E1)")
+ *          or null
+ */
+export function wrongTitle(frameUrl, want) {
+  if (!frameUrl || !want?.tmdbId) return null;
+  let u;
+  try {
+    u = new URL(frameUrl);
+  } catch {
+    return null;
+  }
+  const id = String(want.tmdbId);
+  const path = u.pathname;
+  if (want.type === "movie") {
+    const m = path.match(/\/movie\/(\d+)(?:\/|$)/i);
+    return m && m[1] !== id ? `another title (movie ${m[1]})` : null;
+  }
+  // /tv/<id>/<s>/<e> (or series / show). Not Aether's tmdb-tv-<id>/…: those
+  // are TMDB season / episode ids, not numbers.
+  const m = path.match(
+    /\/(?:tv|series|show)\/(\d+)(?:\/(\d+)\/(\d+))?(?:\/|$)/i,
+  );
+  if (!m) return null;
+  if (m[1] !== id) return `another title (tv ${m[1]})`;
+  if (want.season == null || want.episode == null) return null;
+  let s = m[2] ?? null;
+  let e = m[3] ?? null;
+  if (s == null) {
+    const q = u.searchParams;
+    s = q.get("season") ?? q.get("s");
+    e = q.get("episode") ?? q.get("e") ?? q.get("ep");
+  }
+  if (s == null || e == null || !/^\d+$/.test(s) || !/^\d+$/.test(e))
+    return null;
+  return Number(s) === Number(want.season) && Number(e) === Number(want.episode)
+    ? null
+    : `another episode (S${Number(s)}E${Number(e)})`;
+}

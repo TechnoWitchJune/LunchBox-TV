@@ -30,7 +30,7 @@ import { bestSource, sourceCacheReady } from "./sourceCache";
  * @param o.apiKey      TMDB key (IMDb id lookup)
  * @param o.titleKey    for the chain's remembered winner
  * @param o.accentColor / o.subLang   as for getSourceUrl
- * @returns {Promise<Array<{ id, url, cleanUa }>>}
+ * @returns {Promise<Array<{ id, url, cleanUa, expect? }>>}
  */
 export async function buildHarvestTargets(o) {
   // The search orders by the show's board; wait for it to load at startup.
@@ -50,7 +50,9 @@ export async function buildHarvestTargets(o) {
     ids.map(async (id) => {
       try {
         let url = null;
+        let anime = false;
         if (o.isAnime && sourceSupportsAnime(id) && o.anilistId) {
+          anime = true;
           url = getAnimeSourceUrl(
             id,
             o.anilistId,
@@ -72,7 +74,26 @@ export async function buildHarvestTargets(o) {
             o.tvIds ?? null,
           );
         }
-        return url ? { id, url, cleanUa: sourceUsesCleanUa(id) } : null;
+        if (!url) return null;
+        // TMDB-keyed pages say what they're for (harvest.js wrongTitle);
+        // IMDb / Kinopoisk / AniList pages use other numbers.
+        const tmdbKeyed = !anime && sourceIdType(id) === "tmdb";
+        return {
+          id,
+          url,
+          cleanUa: sourceUsesCleanUa(id),
+          ...(tmdbKeyed
+            ? {
+                expect: {
+                  type: o.type,
+                  tmdbId: o.tmdbId,
+                  ...(o.type === "tv"
+                    ? { season: o.season ?? null, episode: o.episode ?? null }
+                    : {}),
+                },
+              }
+            : {}),
+        };
       } catch {
         return null; // no id for this source: skip it
       }

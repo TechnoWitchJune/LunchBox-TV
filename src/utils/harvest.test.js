@@ -4,6 +4,7 @@ import {
   recordAttempt,
   acceptStream,
   isCandidateUrl,
+  wrongTitle,
 } from "./harvest";
 
 describe("harvestOrder", () => {
@@ -74,4 +75,55 @@ it("isCandidateUrl skips local servers", () => {
   expect(isCandidateUrl("https://cdn.x/a.m3u8")).toBe(true);
   expect(isCandidateUrl("http://127.0.0.1:5000/a.m3u8")).toBe(false);
   expect(isCandidateUrl("blob:https://x")).toBe(false);
+});
+
+describe("wrongTitle", () => {
+  const ep = { type: "tv", tmdbId: 3562, season: 27, episode: 6 };
+  it("spots another episode (youshows' default S1E1)", () => {
+    expect(
+      wrongTitle("https://vidy.st/tv/3562/1/1?color=A855F7&autoplay=true", ep),
+    ).toBe("another episode (S1E1)");
+    expect(
+      wrongTitle("https://x.site/watch/tv/3562?season=1&episode=1", ep),
+    ).toBe("another episode (S1E1)");
+  });
+  it("spots another title (VidSrc's featured Avengers frame beside The Matrix)", () => {
+    const movie = { type: "movie", tmdbId: 603 };
+    expect(
+      wrongTitle(
+        "https://player.vidmario.net/embed/movie/1003596?showNextEpisode=true",
+        movie,
+      ),
+    ).toBe("another title (movie 1003596)");
+    expect(wrongTitle("https://vidy.st/tv/999/1/1", ep)).toBe(
+      "another title (tv 999)",
+    );
+  });
+  it("passes the right title / episode", () => {
+    expect(
+      wrongTitle(
+        "https://player.vidmario.net/embed/movie/603?showNextEpisode=true",
+        { type: "movie", tmdbId: 603 },
+      ),
+    ).toBe(null);
+    expect(
+      wrongTitle("https://youshows.org/watch/tv/3562?season=27&episode=6", ep),
+    ).toBe(null);
+    expect(wrongTitle("https://vidy.st/tv/3562/27/6", ep)).toBe(null);
+  });
+  it("doesn't judge what it can't read", () => {
+    expect(wrongTitle("https://api.cdn.net/hls/abc.m3u8", ep)).toBe(null);
+    expect(wrongTitle("https://x.site/tv/3562", ep)).toBe(null); // no s/e
+    expect(
+      wrongTitle("https://aether.st/media/tmdb-tv-3562/10795/254764", ep),
+    ).toBe(null);
+    expect(
+      wrongTitle("https://x.site/movie/tt0133093", {
+        type: "movie",
+        tmdbId: 603,
+      }),
+    ).toBe(null);
+    expect(wrongTitle(null, ep)).toBe(null);
+    expect(wrongTitle("https://vidy.st/tv/3562/1/1", null)).toBe(null);
+  });
 });

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "bundle_version": 5,
+  "bundle_version": 6,
   "updated": "2027-01-01",
   "sources": [
     {
@@ -279,7 +279,7 @@
       "clean_user_agent": false,
       "templates": {
         "movie": "{base}/movie/{id}",
-        "tv": "{base}/tv/{id}?season={season}&episode={episode}"
+        "tv": "{base}/watch/tv/{id}?season={season}&episode={episode}"
       },
       "query_params": {
         "fixed": {},
@@ -307,8 +307,7 @@
       "id_space": "tmdb",
       "clean_user_agent": false,
       "templates": {
-        "movie": "{base}/watch/movie/{id}",
-        "tv": "{base}/watch/tv/{id}?season={season}&episode={episode}"
+        "movie": "{base}/watch/movie/{id}"
       },
       "query_params": {
         "fixed": {},
@@ -321,7 +320,7 @@
         "skip_reset_guard": false,
         "needs_intercept": false,
         "popup_stub_hosts": [],
-        "movie_only": false,
+        "movie_only": true,
         "async": false,
         "anime_route": false
       }

@@ -532,7 +532,7 @@ Decided by the user: all three are part of Phase 4, built in this order.
     - vsembed's playlist is plain text at a URL with no `.m3u8` (`/plp/…`), which URL-based detection can't see. If a future source does this, detection needs content sniffing.
     - The nav guard checks only the top frame. An ad can still take over a full-size inner frame (vsembed → viator.com).
   - Original item: The search's centre click (`player-pointer` → `sendInputEvent`) doesn't reach play buttons inside cross-site frames. A DevTools-protocol click (`Input.dispatchMouseEvent`) does. Fix it, then re-measure Frembed and KinoHub (0/86 today).
-- [x] **F3 — built (2027-01-01).** The recipe sites are in the bundle's new `recipes` list (bundle v5, checked like sources: `sourceSchema.js`). They are **movienerds**, **youshows** and **atlantic**: these three reach everything the 27 recipe sites and the candidate hosts add on the panel (current sources 70/86 → 78/86). In `DirectPlayer`, when the source search gives up, a second search runs on the recipe pages. It has its own limit (`RECIPE_MS` 45 s) and uses board keys `fmhy:<site>`. If that finds nothing too, the web player takes over, and "found nowhere" is remembered per episode for 6 h (`utils/recipeTier.js`), so a re-open skips the recipe sites. Kid profiles and dub runs skip them. Scenarios: `direct-fallback.mjs` (offline: recipes searched, nowhere remembered, skipped on re-open) and `recipe-live.mjs` (live).
+- [x] **F3 — built (2027-01-01).** The recipe sites are in the bundle's new `recipes` list (bundle v5, checked like sources: `sourceSchema.js`). They are **movienerds**, **youshows** and **atlantic**: these three reach everything the 27 recipe sites and the candidate hosts add on the panel (current sources 70/86 → 78/86). **Correction (2027-01-01):** some of that gain was wrong-episode streams. youshows' and movienerds' TV URLs played S1E1 (see "Follow-up" under "Loose ends investigated"), so the real gain is lower until the panel is re-run with the episode check. In `DirectPlayer`, when the source search gives up, a second search runs on the recipe pages. It has its own limit (`RECIPE_MS` 45 s) and uses board keys `fmhy:<site>`. If that finds nothing too, the web player takes over, and "found nowhere" is remembered per episode for 6 h (`utils/recipeTier.js`), so a re-open skips the recipe sites. Kid profiles and dub runs skip them. Scenarios: `direct-fallback.mjs` (offline: recipes searched, nowhere remembered, skipped on re-open) and `recipe-live.mjs` (live).
   - Dead on the panel, left out: coreflix.tv, zoryva.me, movi47.site (0 plays). Weak, all on surge.flooderrr.store: 7stream, cine-nest, kinora, vidlink.
   - Cost: a title that's nowhere now waits up to ~45 s more before the web player, once per 6 h.
   - **Live (2027-01-01, `recipe-live.mjs`):** This Old House S24E1 played from `fmhy:atlantic` in 56–69 s (3 of 3 runs). Top Chef S12E1 now plays on VidNest, one of the regular sources. NOVA S27E1, Modern Marvels S12E1 and MasterChef S8E1 played nowhere today, though the panel had found them earlier the same day. Site availability moves quickly, which is the case for H6's regular re-checks.
@@ -575,8 +575,32 @@ Scenarios: `tools/scenarios/time-visit.mjs`, `nav-frames.mjs` and `nav-playlists
 - **Both had `Content-Type: application/vnd.apple.mpegurl`**, and none was found only by reading the body. So a Content-Type check would catch every case seen.
 - vsembed's old `/plp/` playlist no longer appears; vsembed now only loads `stellarconductornexus.com`, with no stream.
 
+**Follow-up (built 2027-01-01):** item 1's cause was wrong. The real problem was **wrong-episode false positives**.
+- **youshows:** its TV pages always embed `vidy.st/tv/<id>/1/1`. It has no episode links; the episode is picked inside vidy's own player.
+  - For NOVA it served the same 5,186 s stream for S27E1, S27E9 and S1E1. Severance S1E1 and S1E3 gave the same 3,519 s stream.
+  - The "ad gate" only showed on that fallback server (warmsquare), and it was S1E1 too.
+  - youshows is now **movie-only** (bundle v6).
+- **movienerds:** our template `/tv/{id}?season=…` is the show's details page, which auto-plays S1E1.
+  - Its episode pages are `/watch/tv/{id}?season=…&episode=…`. There, Severance E1 is 3,435 s and E3 is 3,400 s, matching atlantic's E3.
+  - Template fixed (bundle v6).
+- **So NOVA S27 and Modern Marvels S12 are on none of our sites.** The panel's "unique gain" from youshows and movienerds was S1E1 streams that passed the length check. atlantic honours episodes.
+- **Built:**
+  - **The wrong-title check (`wrongTitle` in `utils/harvest.js`).** `media-found` now carries the URL of the frame that asked for the stream.
+    - A stream is turned down when its frame names a different TMDB movie or show, or this show's other season/episode. It's logged as "another title (movie 1003596)" or "another episode (S1E1)".
+    - It applies to recipe sites and to TMDB-keyed sources. IMDb, Kinopoisk and anime routes use other numbers, so they're left alone.
+    - It caught youshows live before the bundle fix.
+    - Why titles too: VidSrc's movie page loads a second "featured" player for Avengers: Doomsday (TMDB 1003596, 152 min) beside The Matrix (136 min), and the length check passes either. In 4 tries the winning VidSrc stream came from the 603 frame, but the check makes sure.
+    - No false rejects live: Severance S1E3, Breaking Bad S1E1 and The Matrix all played.
+  - **Softer "found nowhere"** (`recipeTier.js`): one miss skips the recipe sites for 30 min; a second miss within a day skips them for 6 h. Old entries read as two misses.
+  - **The inner-frame guard** (rule R in `navGuard.js`, `will-frame-navigate`). Logged as "[player] blocked an inner frame leaving". Live re-run of the 12 pages: it blocked VidSrc's takeover, blocked nothing else, and every source that played before still played.
+- **Tried, then taken out:** a per-site reload-once with a longer page limit, and letting a site's frame ads through (youshows' gate). Both were built for youshows' warmsquare path, which only ever gave S1E1.
+- **For the dev tool (H6):**
+  - A recipe must give different streams for two episodes. Identical lengths mean it ignores the episode.
+  - The panel should use the episode check before it credits a play.
+  - Re-probe the recipe candidates this way before trusting their unique gain.
+
 **Side findings:**
-- VidSrc movie 603 now goes through `keepfast.st` and also loaded TMDB id 1003596, which may be a different title.
+- VidSrc movie 603 now goes through `keepfast.st`, and its page also loads a player for TMDB 1003596 (Avengers: Doomsday), a "featured" second player. The wrong-title check (below) covers it.
 - Vidrift gave no stream for The Matrix in two runs.
 - The recipe templates in the bundle match the panel's.
 
