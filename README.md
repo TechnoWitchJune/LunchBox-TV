@@ -8,16 +8,18 @@ LunchBox TV is a fork of [Streambert](https://github.com/truelockmc/streambert) 
 documented-API stream sources, and builds a 10-foot controller UI, profiles and an
 FMHY-backed source registry on top. Huge thanks to the upstream author and contributors.
 
-> **Status:** early development. Phases 0–3 (foundation, profiles, library and home, controller
-> and TV UI, branding, theming, the FMHY registry and source fallback) are done; Phase 2's
-> on-a-real-TV check is still to come.
+> **Status:** early development. Phases 0–4 (foundation, profiles, library and home, controller
+> and TV UI, branding, theming, the FMHY registry and source fallback, and our own player) are
+> done; the on-a-real-TV check is still to come.
 
 ## Features
 
 - **Profiles:** several profiles, each with its own history, lists and settings. Adult PINs, kid
   profiles and age limits. A first-run setup covers the TMDB token, downloads and subtitles.
-- **Home:** Continue Watching, Watch Later, Recommended, trending and top rated, as carousels or a
-  paged grid, all styled the same. Recommended is driven by your Library and what you've watched.
+- **Home:** Continue Watching, Watch Later, Recommended, trending and top rated, as shelves of two
+  rows of cards (Cards per row in Settings). The cards are sized so a whole shelf fills the screen,
+  and **See all** opens a shelf's full page. Recommended is driven by your Library and what you've
+  watched.
 - **Library:** **Add to Library** (the shelf button on any details page) collects titles in
   Library › All, its first tab. Also Watch Later, Continue Watching, New Episodes, History, your own
   playlists and Downloaded, each with its own sort and filter. Every removal can be undone.
@@ -26,7 +28,8 @@ FMHY-backed source registry on top. Huge thanks to the upstream author and contr
   what's new and coming up. One toast at startup sums it up, and a desktop alert can too.
 - **Search:** results open as a grid straight away. Filters and sorts can be combined freely:
   genre, year, rating, language, cast or crew, and hiding watched titles; sort by popularity,
-  rating, date or title.
+  rating, date or title. With a controller, search is a compact keyboard beside live results.
+  Back (B, Esc) or the Back to top button returns from the results to the search field.
 - **Details pages:** expandable descriptions, cast, trailers, seasons and episodes, and resume where
   you left off.
 - **Controller first:** D-pad/stick navigation everywhere, with a focus engine that remembers
@@ -39,13 +42,24 @@ FMHY-backed source registry on top. Huge thanks to the upstream author and contr
   and a high-contrast theme.
 - **Appearance:** themes (built-in or JSON files, contrast-checked), accent presets or a custom
   colour, and a background image or gradient. The logo and highlights follow the accent.
-- **Source fallback:** if a source doesn't play what you picked, the player moves on to the next one
-  by itself (a source that's down is left within a couple of seconds), and remembers the one that
-  worked for that title. If none play, it offers FMHY-listed sites that are up, opened in the player
-  with an on-screen controller cursor. Kid profiles don't get those sites.
+- **Our own player:** titles play in the app's own player, not a site's page. It has quality
+  (Auto caps to the screen), audio and subtitle tracks that switch without pausing, subtitle
+  styling, "Always start with subtitles", skip intro (AniSkip for anime), an Up Next countdown
+  across seasons, and a "Still watching?" check. Resume is accurate to a couple of seconds.
+  **Find a better stream** (in Audio & subtitles) switches to a sharper or faster source at the
+  same spot.
+- **Finding a stream:** hidden pages search the sources for a stream, a few at once, and the one
+  that plays a show is tried first next time. The search starts while you're on a details page
+  and before the next episode, so Play usually starts in a second or two. A stream that isn't the
+  title, episode or length you picked is turned down. A stream that dies mid-play moves to another
+  source at the same spot. When no source has it, a few FMHY sites are searched the same way.
+  After that, the source's own page plays in the web player, and then FMHY-listed sites that are
+  up are offered, with an on-screen controller cursor. Kid profiles don't get the FMHY sites.
+- **Sources as signed data:** the source list is a data file, and updates to it are downloaded
+  and checked against a signature, so a changed domain doesn't need an app update.
 - **Ad blocking and safety:** filter-list ad blocking (EasyList, EasyPrivacy, uBlock Origin lists)
-  in the player and trailers, ads can't navigate the player to another site, and sites on FMHY's
-  unsafe list are blocked with the reason.
+  in the player and trailers. Ads can't navigate the player, or a player frame inside it, to
+  another site. Sites on FMHY's unsafe list are blocked with the reason.
 - **FMHY site list:** FMHY's streaming list and unsafe list download in the background every
   12 hours (Settings › Sources & accounts shows the status, with Download now).
 - **Downloads** through vid-dl, with progress and subtitle fetching.
@@ -113,7 +127,8 @@ Third-party code and data are credited in [THIRD_PARTY.md](THIRD_PARTY.md).
 ## Privacy
 
 LunchBox TV collects no data and depends on no central service of ours. The streaming sources,
-TMDB, GitHub (for update checks and FMHY's lists) and jsDelivr (FMHY's fallback mirror) may still collect data. Built-in ad/tracker blocking helps but is not perfect.
+TMDB, AniList and AniSkip (anime seasons and intro times), GitHub (update checks, FMHY's lists and
+source updates) and jsDelivr (the fallback mirror for both lists) may still collect data. Built-in ad/tracker blocking helps but is not perfect.
 
 ## Legal
 
